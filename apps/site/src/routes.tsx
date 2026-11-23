@@ -36,7 +36,7 @@ export const ROUTES: Route[] = [
     path: "/",
     title: "YouAsked: in-app feature requests that tell users when you ship",
     description:
-      "Feature requests inside your web, iOS and Android apps (React, React Native, Swift, Kotlin, Vue, Svelte and more). Users ask and vote, you hear it on Telegram, Slack or Discord, and everyone who asked is told when you ship.",
+      "Collect feature requests and votes inside your web, iOS or Android app. YouAsked connects to coding agents through MCP and tells users when their requests ship.",
     component: HomeV5,
     faq: LANDING_FAQ,
     priority: 1,
@@ -185,17 +185,20 @@ export function jsonLdFor(route: Route): object[] {
       {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
+        "@id": `${SITE}/#app`,
         name: "YouAsked",
         url: SITE,
         applicationCategory: "DeveloperApplication",
         operatingSystem: "Web",
         description: route.description,
         image: `${SITE}/og.png`,
+        publisher: { "@id": `${SITE}/#organization` },
         offers: offers(),
       },
       {
         "@context": "https://schema.org",
         "@type": "Organization",
+        "@id": `${SITE}/#organization`,
         name: "YouAsked",
         url: SITE,
         logo: `${SITE}/apple-touch-icon.png`,
@@ -220,6 +223,7 @@ export function jsonLdFor(route: Route): object[] {
       out.push({
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
+        "@id": `${SITE}/#app`,
         name: "YouAsked",
         url: SITE,
         applicationCategory: "DeveloperApplication",

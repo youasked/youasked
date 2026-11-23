@@ -61,8 +61,9 @@ for (const page of pages) {
 }
 
 // ---- sitemap: our pages, plus every public board when the API can be reached (skipped silently otherwise)
-const today = new Date().toISOString().slice(0, 10);
-const entries = pages.filter((p) => !p.hidden).map((p) => ({ loc: `${SITE}${p.path === "/" ? "/" : p.path}`, lastmod: today, priority: p.priority }));
+// A rebuild is not a content edit. Omit lastmod for static pages until there is
+// a reliable content timestamp; public boards have an actual updatedAt below.
+const entries = pages.filter((p) => !p.hidden).map((p) => ({ loc: `${SITE}${p.path === "/" ? "/" : p.path}`, priority: p.priority }));
 const apiBase = process.env.SITEMAP_API || API;
 let boards = 0;
 try {
@@ -81,7 +82,7 @@ try {
 writeFileSync(
   new URL("sitemap.xml", dist),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries
-    .map((e) => `  <url><loc>${e.loc}</loc><lastmod>${e.lastmod}</lastmod><priority>${e.priority}</priority></url>`)
+    .map((e) => `  <url><loc>${esc(e.loc)}</loc>${e.lastmod ? `<lastmod>${e.lastmod}</lastmod>` : ""}<priority>${e.priority}</priority></url>`)
     .join("\n")}\n</urlset>\n`,
 );
 writeFileSync(new URL("robots.txt", dist), `User-agent: *\nAllow: /\nDisallow: /lab/\n\nSitemap: ${SITE}/sitemap.xml\n`);
