@@ -203,19 +203,18 @@ export function workspaceStatements(db: D1Database, accountId: string, name: str
   };
 }
 
-export async function acceptPendingInvites(db: D1Database, accountId: string, email: string): Promise<void> {
+export async function acceptPendingInvites(db: D1Database, accountId: string, email: string, inviteId?: string) {
+  // Membership and acceptance must use the same set of still-valid invites.
   const t = Date.now();
-  const { results } = await db
-    .prepare("SELECT id, workspace_id, role FROM invites WHERE lower(email) = ? AND accepted_at IS NULL AND expires_at > ?")
-    .bind(email.toLowerCase(), t)
-    .all<{ id: string; workspace_id: string; role: string }>();
-  if (!results.length) return;
-  await db.batch(
-    results.flatMap((inv) => [
-      db.prepare("INSERT INTO members (workspace_id, account_id, role, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (workspace_id, account_id) DO NOTHING").bind(inv.workspace_id, accountId, inv.role, t),
-      db.prepare("UPDATE invites SET accepted_at = ? WHERE id = ?").bind(t, inv.id),
-    ]),
-  );
+  const where = "lower(email) = ? AND accepted_at IS NULL AND expires_at > ?" + (inviteId ? " AND id = ?" : "");
+  const args = [email.toLowerCase(), t, ...(inviteId ? [inviteId] : [])];
+  const [, accepted] = await db.batch<{ workspace_id: string }>([
+    db.prepare(`INSERT INTO members (workspace_id, account_id, role, created_at)
+      SELECT workspace_id, ?, role, ? FROM invites WHERE ${where}
+      ON CONFLICT (workspace_id, account_id) DO NOTHING`).bind(accountId, t, ...args),
+    db.prepare(`UPDATE invites SET accepted_at = ? WHERE ${where} RETURNING workspace_id`).bind(t, ...args),
+  ]);
+  return accepted.results;
 }
 
 /** Used by the dashboard routes to send an invite email. */

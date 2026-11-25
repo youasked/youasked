@@ -281,12 +281,9 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
 
   dash.post("/invites/:id/accept", async (c) => {
     const me = c.get("account");
-    const inv = await c.env.DB.prepare("SELECT * FROM invites WHERE id = ? AND accepted_at IS NULL AND expires_at > ?")
-      .bind(c.req.param("id"), Date.now())
-      .first<{ id: string; workspace_id: string; email: string; role: Role }>();
-    if (!inv || inv.email.toLowerCase() !== me.email.toLowerCase()) fail(404, "not_found");
-    await acceptPendingInvites(c.env.DB, me.id, me.email);
-    return c.json({ workspaceId: inv.workspace_id });
+    const [invite] = await acceptPendingInvites(c.env.DB, me.id, me.email, c.req.param("id"));
+    if (!invite) fail(404, "not_found");
+    return c.json({ workspaceId: invite.workspace_id });
   });
 
   dash.delete("/workspaces/:wid/members/:accountId", async (c) => {
