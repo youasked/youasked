@@ -197,7 +197,7 @@ type StripeSub = {
 const KEY_RE = /^youasked_(solo|pro|studio)_(month|year)(_founding)?$/;
 
 /** Copies a subscription's state onto its workspace. Safe to run twice, and in any order. */
-async function applySubscription(env: Env, sub: StripeSub, deleted: boolean): Promise<void> {
+async function applySubscription(env: Env, sub: StripeSub): Promise<void> {
   const db = env.DB;
   const ws =
     (sub.metadata?.workspace_id
@@ -208,8 +208,6 @@ async function applySubscription(env: Env, sub: StripeSub, deleted: boolean): Pr
     console.warn(`[stripe] subscription ${sub.id} matches no workspace`);
     return;
   }
-  // A late "deleted" for an old subscription must not wipe out the current one.
-  if (deleted && ws.stripe_subscription_id && ws.stripe_subscription_id !== sub.id) return;
 
   const item = sub.items?.data[0];
   const match = KEY_RE.exec(item?.price?.lookup_key ?? "");
@@ -217,17 +215,19 @@ async function applySubscription(env: Env, sub: StripeSub, deleted: boolean): Pr
   const interval = match?.[2] ?? (item?.price?.recurring?.interval === "year" ? "year" : item?.price?.recurring?.interval === "month" ? "month" : ws.billing_interval);
   const foundingNow = Boolean(match?.[3]) || sub.metadata?.founding === "1";
   const periodEnd = item?.current_period_end ?? sub.current_period_end;
-  const status = deleted ? "canceled" : sub.status;
+  const status = sub.status;
 
-  await db
+  // Check at write time in case the workspace resubscribed while Stripe was responding.
+  const update = await db
     .prepare(
       `UPDATE workspaces SET plan = ?, billing_interval = ?, subscription_status = ?, stripe_customer_id = COALESCE(stripe_customer_id, ?),
          stripe_subscription_id = ?, current_period_end = COALESCE(?, current_period_end),
          founding = CASE WHEN founding = 1 OR ? = 1 THEN 1 ELSE 0 END
-       WHERE id = ?`,
+       WHERE id = ? AND (? <> 'canceled' OR stripe_subscription_id IS NULL OR stripe_subscription_id = ?)`,
     )
-    .bind(plan, interval, status, sub.customer, sub.id, periodEnd ? periodEnd * 1000 : null, foundingNow ? 1 : 0, ws.id)
+    .bind(plan, interval, status, sub.customer, sub.id, periodEnd ? periodEnd * 1000 : null, foundingNow ? 1 : 0, ws.id, status, sub.id)
     .run();
+  if (!update.meta.changes) return;
 
   // Tell the developer about money moving. Compared with what was stored, so the duplicate events
   // Stripe sends (checkout completed, subscription created) only produce one message.
@@ -332,17 +332,17 @@ stripeHook.post("/stripe", async (c) => {
       await c.env.DB.prepare("UPDATE workspaces SET stripe_customer_id = COALESCE(stripe_customer_id, ?) WHERE id = ?").bind(customer, wid).run();
     }
     // The subscription events carry the details; fetching here covers the case where they arrive late.
-    if (c.env.STRIPE_SECRET_KEY && typeof obj.subscription === "string") {
+    if (typeof obj.subscription === "string") {
       const sub = await stripe<StripeSub>(c.env, "GET", `/subscriptions/${obj.subscription}`);
       if (wid) sub.metadata = { ...sub.metadata, workspace_id: wid };
-      await applySubscription(c.env, sub, false);
+      await applySubscription(c.env, sub);
     }
   } else if (event.type.startsWith("customer.subscription.")) {
     // Events can arrive late or out of order, so read the subscription as it is now rather than
     // trusting the event's copy. A cancelled one still reads back, with status "canceled".
-    const sub = c.env.STRIPE_SECRET_KEY && typeof obj.id === "string" ? await stripe<StripeSub>(c.env, "GET", `/subscriptions/${obj.id}`).catch(() => null) : null;
-    const current = sub ?? (obj as unknown as StripeSub);
-    await applySubscription(c.env, current, current.status === "canceled" || (!sub && event.type === "customer.subscription.deleted"));
+    if (typeof obj.id !== "string") fail(400, "missing_subscription_id");
+    const sub = await stripe<StripeSub>(c.env, "GET", `/subscriptions/${obj.id}`);
+    await applySubscription(c.env, sub);
   }
   return c.json({ received: true });
 });
