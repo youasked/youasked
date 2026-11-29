@@ -108,6 +108,20 @@ await deliver(address, { from: "dan@example.com", subject: "Payment question", t
 const people = JSON.parse(sql(`SELECT u.external_id AS x FROM requests r JOIN users u ON u.id = r.author_id WHERE r.title = 'Payment question'`))[0].results;
 ok(people[0]?.x === "u:host-42", "an email from a signed-in couple joins their own history", JSON.stringify(people));
 
+// ── reply emails for conversations from the app: signed by who replied, answerable by email ───────
+const bad = await admin("PATCH", "/app", { appUrl: "http://keepthisday.com" });
+ok(bad.status === 400, "the app link must be https", JSON.stringify(bad));
+await admin("PATCH", "/app", { appUrl: "https://keepthisday.com/host" });
+ok((await admin("GET", "/app")).body.appUrl === "https://keepthisday.com/host", "the app link is saved");
+const fromApp = signed.body.request;
+const answered = await admin("POST", `/requests/${fromApp.id}/comments`, { body: "Yes, two venues work.", as: "Aden Teo" });
+ok(answered.status === 200, "the team replies to the app conversation", JSON.stringify(answered));
+const author = JSON.parse(sql(`SELECT author_name AS a FROM comments WHERE id = '${answered.body.id}'`))[0].results;
+ok(author[0]?.a === "Aden", "the reply is signed with the replier's first name", JSON.stringify(author));
+await deliver(thread(fromApp.number), { from: "dan@example.com", subject: `Re: Aden replied to "${fromApp.title}"`, text: "Great, thanks!\n\nOn Mon, Aden wrote:\n> Yes, two venues work." });
+const inThread = JSON.parse(sql(`SELECT body FROM comments WHERE request_id = '${fromApp.id}' AND is_team = 0`))[0].results;
+ok(inThread.length === 1 && inThread[0].body.startsWith("Great, thanks!") && !inThread[0].body.includes("two venues"), "answering the reply email lands in the app conversation, quotes removed", JSON.stringify(inThread));
+
 // ── turning it off, unknown addresses ────────────────────────────────────────────────────────────
 await admin("PATCH", "/app", { emailInbox: false });
 const before = (await requests()).length;

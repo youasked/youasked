@@ -157,7 +157,7 @@ export async function addTeamComment(
   r: RequestRow,
   body: string,
   mail?: Mail,
-  opts: { everyone?: boolean; images?: string[]; bucket?: R2Bucket } = {},
+  opts: { everyone?: boolean; images?: string[]; bucket?: R2Bucket; author?: string | null } = {},
 ): Promise<{ id: string; notified: number; conversations: number }> {
   const targets = [r];
   if (opts.everyone) {
@@ -171,7 +171,7 @@ export async function addTeamComment(
     // The first conversation takes the uploaded files; every other one gets its own copy, so deleting
     // one conversation never takes an image away from another.
     const images = i === 0 ? (opts.images ?? []) : await copyImages(db, opts.bucket, opts.images ?? [], target);
-    const out = await postTeamComment(db, target, body, mail, images);
+    const out = await postTeamComment(db, target, body, mail, images, opts.author ?? null);
     first ||= out.id;
     notified += out.notified;
   }
@@ -194,11 +194,11 @@ async function copyImages(db: D1Database, bucket: R2Bucket | undefined, ids: str
   return out;
 }
 
-async function postTeamComment(db: D1Database, r: RequestRow, body: string, mail?: Mail, images: string[] = []): Promise<{ id: string; notified: number }> {
+async function postTeamComment(db: D1Database, r: RequestRow, body: string, mail?: Mail, images: string[] = [], author: string | null = null): Promise<{ id: string; notified: number }> {
   const id = newId("cmt");
   const t = Date.now();
   const results = await db.batch([
-    db.prepare("INSERT INTO comments (id, request_id, user_id, is_team, body, created_at) VALUES (?, ?, NULL, 1, ?, ?)").bind(id, r.id, body, t),
+    db.prepare("INSERT INTO comments (id, request_id, user_id, is_team, body, author_name, created_at) VALUES (?, ?, NULL, 1, ?, ?, ?)").bind(id, r.id, body, author, t),
     db.prepare("UPDATE requests SET comment_count = comment_count + 1, updated_at = ? WHERE id = ?").bind(t, r.id),
     db
       .prepare(
@@ -210,7 +210,7 @@ async function postTeamComment(db: D1Database, r: RequestRow, body: string, mail
       .bind(r.id, id, t),
     ...images.map((u) => db.prepare("UPDATE uploads SET comment_id = ?, request_id = ? WHERE id = ?").bind(id, r.id, u)),
   ]);
-  if (mail) mail.waitUntil(emailReply(mail.env, r, body, id, images));
+  if (mail) mail.waitUntil(emailReply(mail.env, r, body, id, images, author));
   if (mail) mail.waitUntil(emitReply(mail, r, { id, body, images }));
   return { id, notified: results[2]?.meta.changes ?? 0 };
 }

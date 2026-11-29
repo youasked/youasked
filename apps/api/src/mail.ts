@@ -59,7 +59,13 @@ async function canEmail(env: Env, appId: string): Promise<boolean> {
   return (await entitlements(env, app)).live;
 }
 
-async function deliver(env: Env, people: Person[], r: RequestRow, kind: string, compose: (p: Person, unsubscribeUrl: string) => { subject: string; text: string; html: string }) {
+type Composed = { subject: string; text: string; html: string; fromName?: string; replyTo?: string };
+
+async function deliver(env: Env, people: Person[], r: RequestRow, kind: string, compose: (p: Person, unsubscribeUrl: string) => Composed) {
+  return deliverEach(env, people, r, kind, async (p, u) => compose(p, u));
+}
+
+async function deliverEach(env: Env, people: Person[], r: RequestRow, kind: string, compose: (p: Person, unsubscribeUrl: string) => Promise<Composed>) {
   if (!people.length || !(await canEmail(env, r.app_id))) return;
   const day = Math.floor(Date.now() / 86_400_000);
   for (const p of people) {
@@ -73,9 +79,9 @@ async function deliver(env: Env, people: Person[], r: RequestRow, kind: string, 
       }
       if (!(await claim(env.DB, r.id, p.id, kind))) continue;
       const unsub = `${apiOrigin(env)}/v1/unsubscribe?token=${encodeURIComponent(await unsubscribeToken(env, p.id))}`;
-      const { subject, text, html } = compose(p, unsub);
+      const { subject, text, html, fromName, replyTo } = await compose(p, unsub);
       const body = `${text}\n\n--\nDon't want these? Unsubscribe: ${unsub}`;
-      await sendEmail(env, { to: p.email, subject, text: body, html });
+      await sendEmail(env, { to: p.email, subject, text: body, html, fromName, replyTo });
     } catch (err) {
       console.error("[mail] failed", err);
     }
@@ -95,6 +101,7 @@ export async function emailShipped(env: Env, r: RequestRow): Promise<void> {
   if (!people.length) return;
   const app = await appNameOf(env.DB, r.app_id);
   const page = await sharePageOf(env, r);
+  const appUrl = (await env.DB.prepare("SELECT app_url FROM apps WHERE id = ?").bind(r.app_id).first<{ app_url: string | null }>())?.app_url ?? null;
   await deliver(env, people, r, "shipped", (p, unsubscribe) => {
     const first = p.name ? p.name.split(/\s+/)[0] : null;
     const asked = p.id === r.author_id;
@@ -106,7 +113,8 @@ export async function emailShipped(env: Env, r: RequestRow): Promise<void> {
       `\n\nThanks for helping shape it.`;
     return {
       subject: `Live in ${app}: ${r.title}`,
-      text,
+      fromName: `${app} via YouAsked`,
+      text: text + (!page && appUrl ? `\n\nOpen ${app}: ${appUrl}` : ""),
       html: requestEmail({
         app,
         tag: "Just shipped",
@@ -119,14 +127,57 @@ export async function emailShipped(env: Env, r: RequestRow): Promise<void> {
         quote: { caption: asked ? "Your request" : "The request you voted for", text: r.title, big: true },
         note: r.ship_note ? { caption: `A note from the ${app} team`, text: r.ship_note } : null,
         closing: "Thanks for helping shape it.",
-        cta: page ? { label: "See what shipped", href: page } : null,
+        cta: page ? { label: "See what shipped", href: page } : appUrl ? { label: `Open ${app}`, href: appUrl } : null,
         unsubscribe,
       }),
     };
   });
 }
 
-export async function emailReply(env: Env, r: RequestRow, body: string, commentId: string, images: string[] = []): Promise<void> {
+/** What a reply email says. Pure, so it can be tested and previewed. */
+export function composeReply(o: {
+  app: string;
+  title: string;
+  body: string;
+  /** First name of the person who replied, when known. */
+  who: string | null;
+  /** The person's first name, for the greeting. */
+  first: string | null;
+  /** The last thing they wrote (their latest message, else the request). */
+  wrote: string;
+  images: string[];
+  /** Their reply goes straight back into the conversation when set. */
+  replyTo: string | null;
+  appUrl: string | null;
+  unsubscribe: string;
+}): { subject: string; fromName: string; text: string; html: string } {
+  const by = o.who ? `${o.who} from ${o.app}` : `The ${o.app} team`;
+  const answer = o.replyTo ? `Reply to this email to answer ${o.who ?? "them"}.` : `You can answer from the feedback sheet in ${o.app}.`;
+  const wrote = o.wrote.length > 600 ? `${o.wrote.slice(0, 600).trimEnd()}…` : o.wrote;
+  const pics = o.images.length ? `\n\n${o.images.length === 1 ? "Image" : "Images"}:\n${o.images.join("\n")}` : "";
+  return {
+    subject: `${o.who ?? o.app} replied to "${o.title}"`,
+    fromName: o.who ? `${o.who} from ${o.app}` : `${o.app} via YouAsked`,
+    text:
+      `${o.first ? `Hi ${o.first},\n\n` : ""}${by} replied to "${o.title}".\n\nYou wrote:\n${wrote}\n\n${o.who ? `${o.who}'s reply` : "Their reply"}:\n${o.body}${pics}\n\n${answer}` +
+      (o.appUrl ? `\n\nOpen ${o.app}: ${o.appUrl}` : ""),
+    html: requestEmail({
+      app: o.app,
+      tag: "New reply",
+      title: `${by} replied.`,
+      preheader: (o.body || (o.images.length === 1 ? "Sent you an image." : `Sent you ${o.images.length} images.`)).replace(/\s+/g, " ").slice(0, 110),
+      greeting: o.first ? `Hi ${o.first},` : null,
+      quote: { caption: "You wrote", text: wrote },
+      note: { caption: o.who ? `${o.who}’s reply` : "Their reply", text: o.body },
+      images: o.images,
+      closing: answer,
+      cta: o.appUrl ? { label: `Open ${o.app}`, href: o.appUrl } : null,
+      unsubscribe: o.unsubscribe,
+    }),
+  };
+}
+
+export async function emailReply(env: Env, r: RequestRow, body: string, commentId: string, images: string[] = [], author: string | null = null): Promise<void> {
   const ctx = parseContext(r.context);
   if (ctx?.via === "email") return emailReplyAsEmail(env, r, { subject: ctx.subject ?? r.title }, body, commentId, images);
   const { results } = await env.DB.prepare(
@@ -136,29 +187,32 @@ export async function emailReply(env: Env, r: RequestRow, body: string, commentI
     .bind(r.author_id, r.id)
     .all<Person>();
   if (!results.length) return;
-  const app = await appNameOf(env.DB, r.app_id);
+  const a = await env.DB.prepare("SELECT name, email_inbox, email_token, app_url, persona FROM apps WHERE id = ?")
+    .bind(r.app_id)
+    .first<Pick<AppRow, "name" | "email_inbox" | "email_token" | "app_url" | "persona">>();
+  if (!a) return;
+  const who = author ?? personaName(a.persona);
+  // Answers come back into this conversation through the app's email inbox, when it has one.
+  const replyTo = a.email_inbox ? replyAddress(env, a, r.number) : null;
   const links = images.map((id) => `${apiOrigin(env)}/v1/uploads/${id}`);
-  await deliver(env, results, r, `reply:${commentId}`, (p, unsubscribe) => {
-    const first = p.name ? p.name.split(/\s+/)[0] : null;
-    return {
-      subject: `${app} replied to "${r.title}"`,
-      text: `${first ? `Hi ${first},\n\n` : ""}The ${app} team replied to "${r.title}":\n\n${body}${links.length ? `\n\n${links.length === 1 ? "Image" : "Images"}:\n${links.join("\n")}` : ""}\n\nYou can answer from the feedback sheet in the app.`,
-      html: requestEmail({
-        app,
-        tag: "New reply",
-        title: `The ${app} team replied.`,
-        preheader: (body || (links.length === 1 ? "Sent you an image." : `Sent you ${links.length} images.`)).replace(/\s+/g, " ").slice(0, 110),
-        kicker: "A reply to your request",
-        greeting: first ? `Hi ${first},` : null,
-        intro: "They answered your request:",
-        quote: { caption: "Your request", text: r.title },
-        note: { caption: "Their reply", text: body },
-        images: links,
-        closing: "You can answer from the feedback sheet in the app.",
-        unsubscribe,
-      }),
-    };
+  await deliverEach(env, results, r, `reply:${commentId}`, async (p, unsubscribe) => {
+    const last = await env.DB.prepare("SELECT body FROM comments WHERE request_id = ? AND user_id = ? AND is_team = 0 ORDER BY created_at DESC LIMIT 1")
+      .bind(r.id, p.id)
+      .first<{ body: string }>();
+    const wrote = last?.body?.trim() || (p.id === r.author_id ? r.body?.trim() || r.title : r.title);
+    const mail = composeReply({ app: a.name, title: r.title, body, who, first: p.name ? p.name.split(/\s+/)[0] : null, wrote, images: links, replyTo, appUrl: a.app_url ?? null, unsubscribe });
+    return { ...mail, replyTo: replyTo ?? undefined };
   });
+}
+
+/** The persona's first name ("Aden from Keep This Day"), when the app set one. */
+function personaName(raw: string | null | undefined): string | null {
+  try {
+    const name = raw ? (JSON.parse(raw) as { name?: string | null }).name : null;
+    return name?.trim().split(/\s+/)[0] || null;
+  } catch {
+    return null;
+  }
 }
 
 /**

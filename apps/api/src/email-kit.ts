@@ -26,7 +26,7 @@ function button(label: string, href: string): string {
 }
 
 const para = (t: string, color = INK2) => `<p style="margin:0 0 16px;font-family:${SANS};font-size:16px;line-height:1.65;color:${color}">${esc(t)}</p>`;
-const label = (t: string) => `<p style="margin:0 0 6px;font-family:${SANS};font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:${MUTED}">${esc(t)}</p>`;
+const label = (t: string) => `<p style="margin:0 0 6px;font-family:${SANS};font-size:13px;font-weight:700;color:${MUTED}">${esc(t)}</p>`;
 
 /** A quiet quote card: a small caption over the text, with a cobalt rule down the side. */
 function quote(caption: string, text: string, big = false): string {
@@ -42,7 +42,7 @@ function brandedMasthead(): string {
 
 /** For mail to people who use someone else's app: the app's name leads, YouAsked stays in the footer. */
 function appMasthead(app: string, tag: string): string {
-  return mastheadCell(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="left" style="font-family:${SERIF};font-weight:700;font-size:22px;line-height:1.2;letter-spacing:-0.4px;color:#ffffff">${esc(app)}</td><td align="right" style="font-family:${SANS};font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#9fb0ff;white-space:nowrap;padding-left:12px">${esc(tag)}</td></tr></table>`);
+  return mastheadCell(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="left" style="font-family:${SERIF};font-weight:700;font-size:22px;line-height:1.2;letter-spacing:-0.4px;color:#ffffff">${esc(app)}</td><td align="right" style="font-family:${SANS};font-size:14px;font-weight:600;color:#9fb0ff;white-space:nowrap;padding-left:12px">${esc(tag)}</td></tr></table>`);
 }
 
 function card(inner: string): string {
@@ -58,7 +58,7 @@ ${lines.map((l) => `<p style="margin:0 0 6px;font-family:${SANS};font-size:13px;
 }
 
 const h1 = (t: string) => `<h1 class="h1" style="margin:0 0 18px;font-family:${SERIF};font-weight:600;font-size:34px;line-height:1.12;letter-spacing:-0.8px;color:${INK}">${esc(t)}</h1>`;
-const kicker = (t: string, dot = false) => `<p style="margin:0 0 14px;font-family:${SANS};font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:${dot ? LIVE : COBALT}">${dot ? `<span style="color:${LIVE}">&#9679;</span>&nbsp;&nbsp;` : ""}${esc(t)}</p>`;
+const kicker = (t: string, dot = false) => `<p style="margin:0 0 14px;font-family:${SANS};font-size:14px;font-weight:700;color:${dot ? LIVE : COBALT}">${dot ? `<span style="color:${LIVE}">&#9679;</span>&nbsp;&nbsp;` : ""}${esc(t)}</p>`;
 const fallbackLink = (url: string) => `<p style="margin:22px 0 0;padding-top:18px;border-top:1px solid ${LINE};font-family:${SANS};font-size:13px;line-height:1.6;color:${MUTED}">Button not working? Paste this link into your browser:<br><a href="${esc(url)}" style="color:${COBALT};text-decoration:underline;word-break:break-all">${esc(url)}</a></p>`;
 
 /** Sign-in link and workspace invite: from YouAsked itself, to people with an account. */
@@ -87,10 +87,10 @@ export function requestEmail(o: {
   tag: string;
   title: string;
   preheader: string;
-  kicker: string;
+  kicker?: string | null;
   live?: boolean;
   greeting: string | null;
-  intro: string;
+  intro?: string | null;
   quote: { caption: string; text: string; big?: boolean };
   note?: { caption: string; text: string } | null;
   /** Public image URLs shown under the note as tappable thumbnails (a reply with screenshots). */
@@ -102,7 +102,7 @@ export function requestEmail(o: {
   const body =
     appMasthead(o.app, o.tag) +
     card(
-      `${kicker(o.kicker, o.live)}${h1(o.title)}${o.greeting ? para(o.greeting, INK) : ""}${para(o.intro)}${quote(o.quote.caption, o.quote.text, o.quote.big)}${o.note && o.note.text ? quote(o.note.caption, o.note.text) : ""}${o.images?.length ? images(o.images) : ""}${para(o.closing)}${o.cta ? button(o.cta.label, o.cta.href) : ""}`,
+      `${o.kicker ? kicker(o.kicker, o.live) : ""}${h1(o.title)}${o.greeting ? para(o.greeting, INK) : ""}${o.intro ? para(o.intro) : ""}${quote(o.quote.caption, o.quote.text, o.quote.big)}${o.note && o.note.text ? quote(o.note.caption, o.note.text) : ""}${o.images?.length ? images(o.images) : ""}${para(o.closing)}${o.cta ? button(o.cta.label, o.cta.href) : ""}`,
     ) +
     footer([`You’re getting this because you shared an idea in ${o.app}.`], [{ label: "Unsubscribe", href: o.unsubscribe }], true);
   return shell({ title: o.title, preheader: o.preheader, body });

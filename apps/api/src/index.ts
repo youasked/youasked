@@ -33,7 +33,7 @@ import listening, { runListening } from "./listening";
 import { telegramConnect } from "./telegram-bot";
 import signup from "./signup";
 import hooks, { sendDigests } from "./hooks";
-import { appUserId, cleanText, decodeBase64Url, newId, safeEqual, similarity, verifySignature } from "./lib";
+import { appUserId, cleanText, decodeBase64Url, newId, replierName, safeEqual, similarity, verifySignature } from "./lib";
 import { handleEmail, inboundProof, inboxAddress, inboxDomain, newInboxToken, type SetupMessage } from "./inbox";
 import type { Mail } from "./mail";
 import quality, { findSimilar, purgeRequest, unsubscribe } from "./quality";
@@ -429,6 +429,7 @@ admin.get("/app", (c) => {
     persona: readPersona(a.persona),
     privateMode: Boolean(a.private_mode),
     emailInbox: emailInboxInfo(c.env, a),
+    appUrl: a.app_url ?? null,
   });
 });
 
@@ -446,6 +447,17 @@ function emailInboxInfo(env: Env, a: AppRow) {
     lastEmailAt: a.email_last_at ?? null,
     setup,
   };
+}
+
+/** An https link to the app for reply emails, or null when it isn't one. */
+function appLink(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 300) return null;
+  try {
+    const u = new URL(value.trim());
+    return u.protocol === "https:" && u.hostname.includes(".") && !u.username && !u.password ? u.toString() : null;
+  } catch {
+    return null;
+  }
 }
 
 admin.patch("/app", async (c) => {
@@ -466,6 +478,8 @@ admin.patch("/app", async (c) => {
     emailInbox?: boolean;
     /** Who the widget's messages come from, or null to clear it. The photo is set with POST /app/avatar. */
     persona?: Partial<Persona> | null;
+    /** Where the button in reply emails opens the app (an https link), or null for no button. */
+    appUrl?: string | null;
   }>();
   if (body.moderation !== undefined && body.moderation !== "off" && body.moderation !== "approve") fail(400, "bad_moderation");
   const a = c.get("app");
@@ -505,6 +519,11 @@ admin.patch("/app", async (c) => {
     // A photo we host that is no longer used goes.
     const old = ownUpload(before?.avatar);
     if (old && old !== ownUpload(next?.avatar)) c.executionCtx.waitUntil(c.env.UPLOADS.delete(old));
+  }
+  if (body.appUrl !== undefined) {
+    const url = body.appUrl === null || body.appUrl === "" ? null : appLink(body.appUrl);
+    if (body.appUrl && !url) fail(400, "bad_app_url");
+    await c.env.DB.prepare("UPDATE apps SET app_url = ? WHERE id = ?").bind(url, a.id).run();
   }
   if (body.privateMode !== undefined) {
     // Conversations written while private stay private (requests.private) if this is switched off later.
@@ -730,17 +749,27 @@ admin.post("/requests/:id/comments", async (c) => {
   let text: unknown;
   let everyone = false;
   let ids: string[] = [];
+  // Who is replying: `as` in the body, or the dashboard proxy's x-youasked-as (the signed-in member).
+  let as: unknown = (() => {
+    try {
+      return decodeURIComponent(c.req.header("x-youasked-as") ?? "");
+    } catch {
+      return "";
+    }
+  })();
   if ((c.req.header("content-type") ?? "").toLowerCase().startsWith("multipart/form-data")) {
     const form = await c.req.formData().catch(() => null);
     if (!form) fail(400, "bad_request");
     text = form.get("body");
+    as = form.get("as") ?? as;
     everyone = form.get("everyone") === "true";
     const files = form.getAll("images").filter((f): f is File => typeof f !== "string");
     if (files.length > MAX_REPLY_IMAGES) fail(400, "too_many_images");
     for (const f of files) ids.push((await storeTeamImage(c, await f.arrayBuffer(), f.type.toLowerCase())).id);
   } else {
-    const input = await c.req.json<{ body?: string; everyone?: boolean; attachments?: unknown }>();
+    const input = await c.req.json<{ body?: string; everyone?: boolean; attachments?: unknown; as?: string }>();
     text = input.body;
+    if (input.as !== undefined) as = input.as;
     everyone = input.everyone === true;
     ids = (Array.isArray(input.attachments) ? input.attachments : []).filter((x): x is string => typeof x === "string" && /^upl_[a-z0-9]{24}$/.test(x));
     ids = [...new Set(ids)];
@@ -757,7 +786,7 @@ admin.post("/requests/:id/comments", async (c) => {
       .all<{ id: string }>();
     if (results.length !== ids.length) fail(400, "bad_attachment");
   }
-  const out = await addTeamComment(c.env.DB, r, body, mailOf(c), { everyone, images: ids, bucket: c.env.UPLOADS });
+  const out = await addTeamComment(c.env.DB, r, body, mailOf(c), { everyone, images: ids, bucket: c.env.UPLOADS, author: replierName(as) });
   const files = await commentFilesFor(c.env.DB, [out.id], new URL(c.req.url).origin);
   return c.json({ ...out, attachments: files.get(out.id) ?? [] });
 });

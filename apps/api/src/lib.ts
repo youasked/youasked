@@ -40,6 +40,12 @@ export function decodeBase64Url(input: string): string {
 }
 
 /** Trims, collapses runs of spaces and drops control characters (keeps newlines). */
+/** The first name a team reply is signed with ("Aden Teo" -> "Aden"), or null. */
+export function replierName(value: unknown): string | null {
+  const first = cleanText(value, 80).replace(/\n/g, " ").trim().split(/\s+/)[0] ?? "";
+  return first.length >= 1 && first.length <= 40 ? first : null;
+}
+
 export function cleanText(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
   return value

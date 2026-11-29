@@ -27,6 +27,7 @@ export function Settings({ app }: { app: WorkspaceApp }) {
 
   const [name, setName] = useState("");
   const [origins, setOrigins] = useState("");
+  const [link, setLink] = useState("");
   const [dialog, setDialog] = useState<"rotate" | null>(null);
   const [newSecret, setNewSecret] = useState<string | null>(null);
 
@@ -34,6 +35,7 @@ export function Settings({ app }: { app: WorkspaceApp }) {
     if (!d) return;
     setName(d.name);
     setOrigins((d.allowedOrigins ?? []).join("\n"));
+    setLink(d.appUrl ?? "");
   }, [d]);
 
   const patch = async (body: Partial<Record<string, unknown>>, ok?: string) => {
@@ -102,6 +104,12 @@ export function Settings({ app }: { app: WorkspaceApp }) {
 
           <h2 className="group">Email</h2>
           <EmailInboxSettings app={app} info={d} entitled={Boolean(app.live) || Boolean(d.emailInbox?.enabled)} onChange={(next) => info.set((x) => ({ ...x, emailInbox: next }))} />
+          <Row title="Link to your app" hint="When you reply or ship something, the email gets a button that opens this link. Leave empty for no button." stack>
+            <div className="inline-form">
+              <input className="input" type="url" inputMode="url" aria-label="Link to your app" placeholder="https://acme.app" value={link} maxLength={300} onChange={(e) => setLink(e.target.value)} />
+              <Button disabled={link.trim() === (d.appUrl ?? "") || (link.trim() !== "" && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(link.trim()))} onClick={() => patch({ appUrl: link.trim() || null }, link.trim() ? "Link saved" : "Button removed")}>Save</Button>
+            </div>
+          </Row>
 
           <h2 className="group">Who can ask</h2>
           <Row title="Require signed users" hint="Only people your app signs in can ask and vote. Your server signs each user with the secret key.">

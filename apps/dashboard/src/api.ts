@@ -100,6 +100,8 @@ export type AppInfo = {
   persona?: Persona | null;
   /** Support email forwarded into YouAsked (paid plans). */
   emailInbox?: EmailInbox;
+  /** Where the button in reply emails opens the app, or null for no button. */
+  appUrl?: string | null;
 };
 
 export type EmailInbox = {

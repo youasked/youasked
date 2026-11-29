@@ -11,7 +11,7 @@ import {
   type AuthVars,
 } from "./auth";
 import { billing, foundingLeft } from "./billing";
-import { cleanText, newId } from "./lib";
+import { cleanText, newId, replierName } from "./lib";
 import { adminOnly, forwardPath, proxiedPath } from "./dash-guard";
 import { connections } from "./mcp-oauth";
 import { PLANS, TEST_MODE_APPS, isLive, type WorkspaceRow } from "./plans";
@@ -325,8 +325,11 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
     const rest = full.slice(prefix.length);
     if (!canManage(role) && adminOnly(rest, c.req.method)) fail(403, "forbidden");
     const headers = new Headers(c.req.raw.headers);
-    for (const h of ["cookie", "origin", "referer", "authorization"]) headers.delete(h);
+    for (const h of ["cookie", "origin", "referer", "authorization", "x-youasked-as"]) headers.delete(h);
     headers.set("authorization", `Bearer ${app.secret_key}`);
+    // A reply from the dashboard is signed with the member's own first name (reply emails lead with it).
+    const who = replierName(c.get("account").name);
+    if (who) headers.set("x-youasked-as", encodeURIComponent(who));
     const hasBody = !["GET", "HEAD"].includes(c.req.method);
     const forwarded = new Request(`${url.origin}/v1/admin${forwardPath(rest)}${url.search}`, {
       method: c.req.method,

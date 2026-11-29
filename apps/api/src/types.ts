@@ -92,6 +92,8 @@ export type AppRow = {
   email_last_at?: number | null;
   /** JSON: who the widget's messages come from (name, role, photo, welcome note). NULL means not set. */
   persona?: string | null;
+  /** Where reply emails' button opens the app (https), or null. */
+  app_url?: string | null;
 };
 
 export type UserRow = {
