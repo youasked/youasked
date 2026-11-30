@@ -445,7 +445,11 @@ select.input { appearance: none; background-image: url("data:image/svg+xml;utf8,
   .detail-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .detail-side { position: static; order: -1; }
   .detail-main h1 { font-size: 26px; }
-  .detail-side .facts { grid-template-columns: 1fr 1fr; }
+  /* minmax(0, 1fr): a long unbroken value (the User ID) can't widen its column and squeeze the
+     other one to a word per line (Aden's iPhone, 30 Nov 2026). The User ID gets a full row. */
+  .detail-side .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .detail-side .facts > div { min-width: 0; }
+  .detail-side .facts > div:has(> dd.app-user-id) { grid-column: 1 / -1; }
   .side-block.actions { grid-template-columns: 1fr 1fr; }
   .side-block.actions .danger-text { grid-column: span 2; }
 }
