@@ -7,7 +7,7 @@ import { replyAddress } from "./inbox";
 import { siteUrl } from "./public";
 import { alert } from "./alert";
 import { entitlements } from "./plans";
-import { hmacHex } from "./lib";
+import { endsWithSignature, hmacHex, opensWithGreeting } from "./lib";
 import { parseContext, type AppRow, type Env, type RequestRow } from "./types";
 
 /** What actions.ts needs to send mail after a change without blocking the response. */
@@ -152,6 +152,7 @@ export function composeReply(o: {
   unsubscribe: string;
 }): { subject: string; fromName: string; text: string; html: string } {
   const by = o.who ? `${o.who} from ${o.app}` : `The ${o.app} team`;
+  const greet = Boolean(o.first) && !opensWithGreeting(o.body);
   const answer = o.replyTo ? `Reply to this email to answer ${o.who ?? "them"}.` : `You can answer from the feedback sheet in ${o.app}.`;
   const wrote = o.wrote.length > 600 ? `${o.wrote.slice(0, 600).trimEnd()}…` : o.wrote;
   const pics = o.images.length ? `\n\n${o.images.length === 1 ? "Image" : "Images"}:\n${o.images.join("\n")}` : "";
@@ -159,14 +160,14 @@ export function composeReply(o: {
     subject: `${o.who ?? o.app} replied to "${o.title}"`,
     fromName: o.who ? `${o.who} from ${o.app}` : `${o.app} via YouAsked`,
     text:
-      `${o.first ? `Hi ${o.first},\n\n` : ""}${by} replied to "${o.title}".\n\nYou wrote:\n${wrote}\n\n${o.who ? `${o.who}'s reply` : "Their reply"}:\n${o.body}${pics}\n\n${answer}` +
+      `${greet ? `Hi ${o.first},\n\n` : ""}${by} replied to "${o.title}".\n\nYou wrote:\n${wrote}\n\n${o.who ? `${o.who}'s reply` : "Their reply"}:\n${o.body}${pics}\n\n${answer}` +
       (o.appUrl ? `\n\nOpen ${o.app}: ${o.appUrl}` : ""),
     html: requestEmail({
       app: o.app,
       tag: "New reply",
       title: `${by} replied.`,
       preheader: (o.body || (o.images.length === 1 ? "Sent you an image." : `Sent you ${o.images.length} images.`)).replace(/\s+/g, " ").slice(0, 110),
-      greeting: o.first ? `Hi ${o.first},` : null,
+      greeting: greet ? `Hi ${o.first},` : null,
       quote: { caption: "You wrote", text: wrote },
       note: { caption: o.who ? `${o.who}’s reply` : "Their reply", text: o.body },
       images: o.images,
@@ -230,17 +231,18 @@ async function emailReplyAsEmail(env: Env, r: RequestRow, o: { subject: string }
     .run();
   if (!logged.meta.changes) return; // already sent
   const links = images.map((id) => `${apiOrigin(env)}/v1/uploads/${id}`);
-  const first = person.name ? person.name.split(/\s+/)[0] : null;
+  const first = person.name && !opensWithGreeting(body) ? person.name.split(/\s+/)[0] : null;
   const subject = /^re:/i.test(o.subject) ? o.subject : `Re: ${o.subject}`;
   const replyTo = replyAddress(env, a, r.number) ?? undefined;
-  const sign = `${a.name} team`;
-  const text = `${first ? `Hi ${first},\n\n` : ""}${body}${links.length ? `\n\n${links.join("\n")}` : ""}\n\n${sign}\n\n${replyTo ? "Just reply to this email to answer." : ""}`;
+  // a reply that greets or signs off itself gets neither added again
+  const sign = endsWithSignature(body) ? "" : `${a.name} team`;
+  const text = `${first ? `Hi ${first},\n\n` : ""}${body}${links.length ? `\n\n${links.join("\n")}` : ""}${sign ? `\n\n${sign}` : ""}\n\n${replyTo ? "Just reply to this email to answer." : ""}`;
   const paras = body.split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>").replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#2563eb">$1</a>')}</p>`).join("");
   const pics = links.map((u) => `<p style="margin:0 0 14px"><a href="${esc(u)}"><img src="${esc(u)}" alt="" style="max-width:100%;border-radius:10px;border:1px solid #e5e7eb"></a></p>`).join("");
   const html = `<!doctype html><html><body style="margin:0;padding:0;background:#ffffff">
 <div style="max-width:560px;margin:0 auto;padding:28px 22px;font:16px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827">
 ${first ? `<p style="margin:0 0 14px">Hi ${esc(first)},</p>` : ""}${paras}${pics}
-<p style="margin:18px 0 0;color:#374151">${esc(sign)}</p>
+${sign ? `<p style="margin:18px 0 0;color:#374151">${esc(sign)}</p>` : ""}
 <div style="margin-top:28px;padding-top:14px;border-top:1px solid #eef0f3;font-size:13px;color:#9ca3af">${replyTo ? "Just reply to this email to answer. " : ""}You wrote about “${esc(o.subject.replace(/^re:\s*/i, ""))}”.</div>
 </div></body></html>`;
   const sent = await sendEmail(env, { to: person.email, subject, text, html, fromName: `${a.name} via YouAsked`, replyTo });

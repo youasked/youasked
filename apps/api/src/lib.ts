@@ -46,6 +46,17 @@ export function replierName(value: unknown): string | null {
   return first.length >= 1 && first.length <= 40 ? first : null;
 }
 
+/** The reply already greets the person ("Hi Kay," / "Hello!"), so the email must not add its own "Hi <name>,". */
+export function opensWithGreeting(body: string): boolean {
+  return /^\s*(hi|hello|hey|hiya|dear|good (morning|afternoon|evening))\b/i.test(body);
+}
+
+/** The reply ends with a short sign-off line ("Aden", "Thanks, Aden"), so the email must not add "<App> team". */
+export function endsWithSignature(body: string): boolean {
+  const last = body.trim().split(/\n{2,}/).pop()?.trim() ?? "";
+  return last.length > 0 && last.length <= 40 && !last.includes("\n") && !/[.?!:]$/.test(last) && !/^https?:\/\//.test(last);
+}
+
 export function cleanText(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
   return value

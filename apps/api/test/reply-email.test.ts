@@ -3,7 +3,7 @@
 // email when the app has an inbox, a button when the app has a link, and no spaced capitals.
 import assert from "node:assert/strict";
 import { composeReply } from "../src/mail";
-import { replierName } from "../src/lib";
+import { endsWithSignature, opensWithGreeting, replierName } from "../src/lib";
 
 const base = { app: "Keep This Day", title: "How do I prevent plus ones?", body: "Good question.\n\nAden", first: "Yusra", wrote: "Also, how do I see it in the count?", images: [], unsubscribe: "https://api.youasked.dev/v1/unsubscribe?token=x" };
 
@@ -37,3 +37,21 @@ assert.equal(replierName("  Zoë  "), "Zoë");
 assert.equal(replierName(""), null);
 assert.equal(replierName(null), null);
 console.log("reply-email: ok");
+
+// a reply that already greets the person gets no second "Hi <name>," (YA-29: "Hi Kaydee, / Hi Kay,")
+const greeted = composeReply({ ...base, body: "Hi Yusra,\n\nGood question.\n\nAden", who: "Aden", replyTo: null, appUrl: null });
+assert.doesNotMatch(greeted.text, /^Hi Yusra,\n\nAden from/);
+const noName = composeReply({ ...base, body: "Hi Yusra,\n\nGood question.\n\nAden", who: "Aden", replyTo: null, appUrl: null, first: null });
+assert.equal(greeted.html, noName.html);
+assert.equal(greeted.text, noName.text);
+assert.match(full.text, /^Hi Yusra,/);
+assert.equal(opensWithGreeting("Hi Kay,\n\nThanks"), true);
+assert.equal(opensWithGreeting("  hello!"), true);
+assert.equal(opensWithGreeting("Dear Kay"), true);
+assert.equal(opensWithGreeting("Highly likely, yes."), false);
+assert.equal(opensWithGreeting("Thanks for asking."), false);
+assert.equal(endsWithSignature("Yes to both.\n\nAden"), true);
+assert.equal(endsWithSignature("Yes.\n\nThanks, Aden"), true);
+assert.equal(endsWithSignature("Yes to both, it works today."), false);
+assert.equal(endsWithSignature("Here it is:\n\nhttps://keepthisday.com/ai"), false);
+console.log("reply-email greeting: ok");
