@@ -15,7 +15,10 @@ notify_fail() {
 trap notify_fail ERR
 STAMP=$(date +%Y-%m-%d)
 cd "$HOME/youasked/apps/api"
-npx wrangler d1 export youasked --remote --output "$DIR/youasked-$STAMP.sql" >/dev/null 2>&1
+# Not `wrangler d1 export`: that locks the database for its whole run and every API request in that window got a 500.
+# backup-d1-dump.mjs reads all tables in one batch of plain SELECTs (one consistent snapshot, no lock).
+node "$HOME/youasked/scripts/backup-d1-dump.mjs" "$DIR/youasked-$STAMP.sql.tmp" >/dev/null 2>&1
+mv "$DIR/youasked-$STAMP.sql.tmp" "$DIR/youasked-$STAMP.sql"
 gzip -f "$DIR/youasked-$STAMP.sql"
 find "$DIR" -name 'youasked-*.sql.gz' -mtime +30 -delete
 echo "$(date '+%F %T') backed up $(du -h "$DIR/youasked-$STAMP.sql.gz" | cut -f1)" >> "$DIR/backup.log"

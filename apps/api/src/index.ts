@@ -356,6 +356,12 @@ app.onError((err, c) => {
   // The route pattern, not the raw path, so ids don't make every error its own alert.
   const route = `${c.req.method} ${c.req.routePath || new URL(c.req.url).pathname}`;
   const message = err instanceof Error ? err.message : String(err);
+  // D1 refuses every query for the ~10s the nightly backup's export runs (scripts/backup-d1.sh, 03:15 SGT).
+  // That's expected and brief: tell the caller to retry instead of alerting on a 500.
+  if (/long-running export/i.test(message)) {
+    c.header("Retry-After", "15");
+    return c.json({ error: "busy" }, 503);
+  }
   c.executionCtx.waitUntil(alert(c.env, `error:${route}:${message.slice(0, 80)}`, `500 on ${route}\n${message.slice(0, 500)}`));
   return c.json({ error: "internal" }, 500);
 });
