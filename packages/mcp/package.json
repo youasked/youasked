@@ -1,5 +1,6 @@
 {
   "name": "@youasked/mcp",
+  "mcpName": "io.github.youasked/youasked",
   "version": "0.3.0",
   "description": "MCP server for YouAsked: let your coding agent read feature requests, reply, and ship them.",
   "license": "MIT",

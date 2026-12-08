@@ -1,0 +1,38 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.youasked/youasked",
+  "description": "MCP server for YouAsked: let your coding agent read feature requests, reply, and ship them.",
+  "title": "YouAsked",
+  "websiteUrl": "https://youasked.dev/mcp",
+  "repository": {
+    "url": "https://github.com/youasked/youasked",
+    "source": "github",
+    "subfolder": "packages/mcp"
+  },
+  "version": "0.3.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@youasked/mcp",
+      "version": "0.3.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "YOUASKED_SECRET_KEY",
+          "description": "Your YouAsked secret key (ya_sec_...), found in .env.local after running npx youasked init. It scopes the server to one app.",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "YOUASKED_API_URL",
+          "description": "Optional. API address for a self-hosted YouAsked server.",
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}
