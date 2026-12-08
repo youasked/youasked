@@ -36,7 +36,7 @@ export const ROUTES: Route[] = [
     path: "/",
     title: "YouAsked: in-app feature requests that tell users when you ship",
     description:
-      "Collect feature requests and votes inside your web, iOS or Android app. YouAsked connects to coding agents through MCP and tells users when their requests ship.",
+      "YouAsked is in-app feedback for indie developers and apps built with AI coding agents: users ask and vote inside your app, you hear it on Telegram, Slack or Discord, and everyone who asked is told when you ship.",
     component: HomeV5,
     faq: LANDING_FAQ,
     priority: 1,
@@ -156,6 +156,9 @@ export function routeFor(pathname: string): Route {
 
 /* ---------------------------------------------------------------- structured data */
 
+/** Date the plan prices last changed. */
+const PRICING_UPDATED = "2026-11-09";
+
 const abs = (path: string) => `${SITE}${path === "/" ? "/" : path}`;
 
 function offers() {
@@ -182,6 +185,15 @@ export function jsonLdFor(route: Route): object[] {
   const out: object[] = [];
   if (route.path === "/") {
     out.push(
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "@id": `${SITE}/#website`,
+        name: "YouAsked",
+        url: SITE,
+        description: route.description,
+        publisher: { "@id": `${SITE}/#organization` },
+      },
       {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
@@ -220,6 +232,16 @@ export function jsonLdFor(route: Route): object[] {
       });
     }
     if (route.path === "/pricing") {
+      out.push({
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "@id": `${SITE}/pricing#page`,
+        url: abs("/pricing"),
+        name: route.title,
+        // Last change to the plan prices (api/src/plans.ts, commit a6d1f70).
+        dateModified: PRICING_UPDATED,
+        isPartOf: { "@id": `${SITE}/#website` },
+      });
       out.push({
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",

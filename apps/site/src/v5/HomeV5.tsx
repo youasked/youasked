@@ -49,8 +49,8 @@ function Hero() {
           It's live.
         </h1>
         <p className="h5-lede">
-          Feature requests that live inside your app. People ask and vote where they already are, you hear it on your phone, and
-          everyone who asked is told when you ship.
+          YouAsked is in-app feature requests for indie developers and apps built with AI coding agents. People ask and vote where
+          they already are, you hear it on Telegram, Slack or Discord, and everyone who asked is told when you ship.
         </p>
         <div className="h5-cta">
           <a className="pill pill-primary" href="https://app.youasked.dev">
