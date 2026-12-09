@@ -109,6 +109,12 @@ ok((await admin("GET", `/requests/${late.id}`)).body.linked?.root.id === mine.id
 await admin("POST", `/requests/${late.id}/unlink`);
 ok((await admin("GET", `/requests/${mine.id}`)).body.request.votes === 2, "unlinking takes the person off the count");
 
+// Deleting a filed conversation takes the person off the count too.
+await admin("POST", `/requests/${late.id}/link`, { into: mine.id });
+ok((await admin("GET", `/requests/${mine.id}`)).body.request.votes === 3, "re-linking counts the person again");
+await admin("DELETE", `/requests/${late.id}`);
+ok((await admin("GET", `/requests/${mine.id}`)).body.request.votes === 2, "deleting a linked conversation takes the person off the count");
+
 // Private stays private after the app goes public again.
 await admin("PATCH", "/app", { privateMode: false });
 const pubList = (await sam("GET", "/requests?status=all")).body.requests;

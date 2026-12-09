@@ -3,7 +3,7 @@
 // because this router shares the prefix with the main admin router.
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { loadRequestById, ref } from "./actions";
+import { loadRequestById, recount, ref } from "./actions";
 import { cleanText, similarity } from "./lib";
 import { overLimit } from "./spam";
 import { verifyUnsubscribeToken } from "./mail";
@@ -74,6 +74,8 @@ export async function purgeRequest(env: Env, r: RequestRow): Promise<void> {
     // Conversations filed under this one become their own again.
     env.DB.prepare("UPDATE requests SET linked_to = NULL WHERE linked_to = ?").bind(r.id),
     env.DB.prepare("DELETE FROM requests WHERE id = ?").bind(r.id),
+    // A conversation filed under a request counted as one person there; take it off the count.
+    ...(r.linked_to ? [recount(env.DB, r.linked_to, Date.now())] : []),
   ]);
   if (files.length) await env.UPLOADS.delete(files.map((f) => f.id));
   await removeRequests(env, [r.id]);
