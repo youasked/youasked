@@ -15,7 +15,7 @@ YouAsked is in beta. Plans are Solo, Pro and Studio (flat price, unlimited end u
 - A chat-style sheet: users type a request, see similar ones to vote on instead, and get a reply bubble when it's posted.
 - The team gets each request in Telegram (with buttons), Slack or Discord, and replies reach the requester in the app.
 - Requests have numbers (YA-12). "closes YA-12" in a commit or merged pull request marks it shipped and tells everyone who asked.
-- Agents can list, read, reply to and ship requests through the MCP server.
+- Agents can list, read, reply to and ship requests through the MCP server. In ChatGPT, YouAsked is an official plugin: https://chatgpt.com/plugins/plugin_asdk_app_6afb198a785881918c35d7fd771853d4
 - From any request, "Build it" hands it to a coding agent: assign the GitHub issue to Copilot's coding agent, mention @claude for the Claude Code GitHub Action, or open Cursor with the prompt filled in. Merging the pull request with "closes YA-12" ships it.
 
 ## Key facts

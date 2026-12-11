@@ -199,7 +199,7 @@ export function jsonLdFor(route: Route): object[] {
         name: "YouAsked",
         url: SITE,
         logo: `${SITE}/apple-touch-icon.png`,
-        sameAs: ["https://github.com/youasked/youasked", "https://www.npmjs.com/package/@youasked/react"],
+        sameAs: ["https://github.com/youasked/youasked", "https://www.npmjs.com/package/@youasked/react", "https://chatgpt.com/plugins/plugin_asdk_app_6afb198a785881918c35d7fd771853d4"],
       },
     );
   } else {

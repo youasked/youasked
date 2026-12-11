@@ -3,6 +3,7 @@ import type { Faq } from "./faq";
 import { MCP_CMD } from "./content";
 
 const MCP_URL = "https://api.youasked.dev/mcp";
+export const CHATGPT_PLUGIN_URL = "https://chatgpt.com/plugins/plugin_asdk_app_6afb198a785881918c35d7fd771853d4";
 const MCP_HOSTED_CMD = `claude mcp add --transport http youasked ${MCP_URL}`;
 import { Callout, Code, PageHead, Prose } from "./Page";
 
@@ -13,7 +14,7 @@ export const MCP_FAQ: Faq[] = [
   },
   {
     q: "Which agents work with it?",
-    a: "Any MCP client. The hosted connector works in Claude (claude.ai, the desktop app and mobile) and Claude Code: you sign in with your YouAsked account and approve it once. Cursor, Codex, Windsurf and other clients can run the npx package locally with your app's secret key.",
+    a: "Any MCP client. YouAsked is an official plugin in ChatGPT, and the hosted connector works in Claude (claude.ai, the desktop app and mobile) and Claude Code: you sign in with your YouAsked account and approve it once. Cursor, Codex, Windsurf and other clients can run the npx package locally with your app's secret key.",
   },
   {
     q: "Can a request inject instructions into my agent?",
@@ -32,7 +33,7 @@ export function McpPage() {
         path="/mcp"
         eyebrow="MCP server"
         title="A user feedback MCP server for your coding agent"
-        lede="Your users already tell you what to build. Connect Claude, Claude Code, Cursor or Codex to read those requests, build them and mark them shipped."
+        lede="Your users already tell you what to build. Connect ChatGPT, Claude, Claude Code, Cursor or Codex to read those requests, build them and mark them shipped."
       />
       <div className="wrap narrow-doc">
         <Prose>
@@ -50,6 +51,11 @@ export function McpPage() {
           <Code label="Claude Code">{MCP_HOSTED_CMD}</Code>
           <p>
             Run <code>/mcp</code> inside Claude Code and pick <b>youasked</b> to sign in. The connector can use every app in the workspaces you belong to. See and disconnect your connections any time under <b>AI assistants</b> in the <a href="https://app.youasked.dev/assistants">dashboard</a>.
+          </p>
+
+          <h2 id="chatgpt">Connect ChatGPT</h2>
+          <p>
+            YouAsked is an official plugin in ChatGPT. <a href={CHATGPT_PLUGIN_URL}>Open YouAsked in ChatGPT</a>, choose <b>Connect</b>, sign in to YouAsked and approve it. Then ask &ldquo;what are my users asking for?&rdquo;
           </p>
 
           <h2 id="local">Or run it locally with npx</h2>
