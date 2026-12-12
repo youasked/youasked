@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { COMPARISONS, VS_CHECKED } from "./Compare";
 import { FaqList } from "./Sections";
 import type { Faq } from "./faq";
 import { Callout, PageHead, Prose } from "./Page";
@@ -16,11 +17,11 @@ const ours = {
   studioF: `${money(price("studio", "month", true))}`,
 };
 
-const OUR_PRICE = `Solo ${ours.solo}, Pro ${ours.pro}, Studio ${ours.studio} a month. Founding prices of ${ours.soloF}, ${ours.proF} and ${ours.studioF} for the first ${FOUNDING_SLOTS} paying workspaces.`;
+export const OUR_PRICE = `Solo ${ours.solo}, Pro ${ours.pro}, Studio ${ours.studio} a month. Founding prices of ${ours.soloF}, ${ours.proF} and ${ours.studioF} for the first ${FOUNDING_SLOTS} paying workspaces.`;
 
-type Row = [label: string, rival: ReactNode, us: ReactNode];
+export type Row = [label: string, rival: ReactNode, us: ReactNode];
 
-function Compare({ rival, rows }: { rival: string; rows: Row[] }) {
+export function Compare({ rival, rows }: { rival: string; rows: Row[] }) {
   return (
     <div className="tbl-wrap">
       <table className="tbl tbl-vs">
@@ -47,7 +48,7 @@ function Compare({ rival, rows }: { rival: string; rows: Row[] }) {
   );
 }
 
-function Lists({ rival, better, worse }: { rival: string; better: ReactNode[]; worse: ReactNode[] }) {
+export function Lists({ rival, better, worse }: { rival: string; better: ReactNode[]; worse: ReactNode[] }) {
   return (
     <div className="vs-lists">
       <div className="vs-card">
@@ -285,11 +286,12 @@ export function FeaturebasePage() {
 const OTHERS: [name: string, free: string, paid: string, note: string][] = [
   ["UserJot", "Yes: 2 boards, 3 team members", "$29 and $59 a month", "Flat tiers, unlimited end users, roadmap and changelog"],
   ["Frill", "No", "$25, $49, $149 and $349 a month", "Flat tiers, 14-day trial. The entry plan caps active ideas at 50"],
-  ["Nolt", "No", "About $29 and $69 a month", "Per board. Price from public listings, not confirmed on the vendor page"],
+  ["Nolt", "No, 10-day trial", "$29 and $69 a month billed yearly, $39 and $89 monthly", "Flat, unlimited users and admins. 1 board on Essential, 5 on Pro"],
   ["Upvoty", "No", "$15, $25 and $49 a month", "Flat. MCP only on the top plan"],
   ["Sleekplan", "Yes: one admin, unlimited items", "From $13 a month on yearly billing", "Seats plus usage add-ons"],
   ["Quackback", "Yes: 1 seat, 1 board, 50 posts", "$29 to $99 a month on yearly billing", "Open source (AGPL), MCP server from the $29 plan"],
-  ["Fider", "Free up to 250 items", "$25 a month hosted", "Open source and basic: no roadmap, changelog or AI"],
+  ["WishKit", "Yes: 1 project, 5 requests", "$15 and $39 a month ($12.50 and $32.50 billed yearly)", "Native SwiftUI SDK for Apple platforms, web script tag"],
+  ["Fider", "Free up to 250 items", "$25 a month hosted", "Open source (AGPL-3.0), free to self-host with Docker"],
 ];
 
 export const HUB_FAQ: Faq[] = [
@@ -314,17 +316,18 @@ export function AlternativesPage() {
       />
       <div className="wrap narrow-doc">
         <Prose>
-          <p className="fine">Prices were checked on {CHECKED} from vendor pricing pages unless noted. They change, so confirm on the vendor&rsquo;s site.</p>
+          <p className="fine">
+            Prices were checked on {CHECKED} from vendor pricing pages unless noted; Nolt, Upvoty, Frill, WishKit and Fider again on {VS_CHECKED}. They change, so confirm on the
+            vendor&rsquo;s site.
+          </p>
           <h2>In-depth comparisons</h2>
           <div className="vs-links">
-            <a className="vs-link" href="/alternatives/canny">
-              <b>YouAsked vs Canny</b>
-              <span>Tracked-user pricing against a flat plan, and a portal against an in-app sheet.</span>
-            </a>
-            <a className="vs-link" href="/vs/featurebase">
-              <b>YouAsked vs Featurebase</b>
-              <span>A seat-priced support suite against a flat feature-request tool.</span>
-            </a>
+            {COMPARISONS.map((c) => (
+              <a className="vs-link" href={c.href} key={c.href}>
+                <b>YouAsked vs {c.name}</b>
+                <span>{c.line}</span>
+              </a>
+            ))}
           </div>
 
           <h2>Other tools</h2>
@@ -360,13 +363,13 @@ export function AlternativesPage() {
           <h2>How to choose</h2>
           <ul>
             <li>
-              <b>You want a free plan:</b> Canny, Featurebase, UserJot or Sleekplan, within their limits.
+              <b>You want a free plan:</b> Canny, Featurebase, UserJot, Sleekplan or WishKit, within their limits.
             </li>
             <li>
               <b>You need help center and AI support too:</b> Featurebase.
             </li>
             <li>
-              <b>You want to self-host:</b> Quackback or Fider, or the YouAsked server under its source-available licence.
+              <b>You want to self-host:</b> Quackback or Fider (both AGPL open source), or the YouAsked server under its source-available licence.
             </li>
             <li>
               <b>You build with Claude Code, Codex or Cursor, and want requests inside your app with a flat price:</b> YouAsked.
