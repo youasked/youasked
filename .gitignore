@@ -20,3 +20,6 @@ packages/android/local.properties
 .build/
 .swiftpm/
 packages/swift/Example/*.xcodeproj
+
+# internal growth notes (repo is public)
+docs/growth-1211/
