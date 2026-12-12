@@ -205,6 +205,13 @@ function offers() {
   );
 }
 
+/** "Add YouAsked feature requests to an Expo app", from the sidebar label. */
+function howToName(nav: string) {
+  if (nav === "Any website") return "Add YouAsked feature requests to any website";
+  const name = nav.replace(/ \(.*\)$/, "");
+  return `Add YouAsked feature requests to ${/^[aeiou]/i.test(name) ? "an" : "a"} ${name} app`;
+}
+
 export function jsonLdFor(route: Route): object[] {
   const out: object[] = [];
   if (route.path === "/") {
@@ -276,7 +283,7 @@ export function jsonLdFor(route: Route): object[] {
         out.push({
           "@context": "https://schema.org",
           "@type": "HowTo",
-          name: doc.title,
+          name: howToName(doc.nav),
           description: doc.lede,
           totalTime: "PT5M",
           step: docs.tocFor(source)
