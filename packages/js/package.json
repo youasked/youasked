@@ -1,7 +1,7 @@
 {
   "name": "@youasked/js",
   "version": "0.5.0",
-  "description": "In-app feature requests for any website: plain HTML, Vue, Svelte, Angular, Nuxt, Astro, Webflow, WordPress. Users ask and vote, you hear it on your phone, and everyone who asked is told when you ship.",
+  "description": "In-app feature requests and voting for any website: plain HTML, Vue, Svelte, Angular, Nuxt, Astro, Webflow, WordPress. Users ask and vote, and everyone who asked is told when you ship.",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
@@ -27,14 +27,17 @@
     "prepublishOnly": "npm run build"
   },
   "keywords": [
-    "feature requests",
-    "feedback",
-    "roadmap",
+    "feature-requests",
+    "feature-voting",
+    "user-feedback",
+    "feedback-widget",
     "vue",
     "svelte",
     "angular",
-    "web component",
-    "script tag"
+    "astro",
+    "web-components",
+    "script-tag",
+    "youasked"
   ],
   "homepage": "https://youasked.dev/docs/web",
   "repository": {

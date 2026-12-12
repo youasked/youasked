@@ -1,7 +1,7 @@
 {
   "name": "@youasked/react-native",
   "version": "0.4.0",
-  "description": "Feature requests your users can vote on, as a native bottom sheet for React Native and Expo, with a 'you asked, it's live' moment when you ship.",
+  "description": "In-app feature requests and voting for React Native and Expo, as a native bottom sheet: users ask and vote, and everyone who asked is told when you ship.",
   "license": "MIT",
   "sideEffects": false,
   "main": "./dist/index.js",
@@ -64,11 +64,13 @@
     "react-native",
     "expo",
     "feature-requests",
-    "feedback",
-    "roadmap",
-    "changelog",
+    "feature-voting",
+    "user-feedback",
+    "in-app-feedback",
+    "feedback-sdk",
     "bottom-sheet",
-    "voting"
+    "roadmap",
+    "youasked"
   ],
   "publishConfig": {
     "access": "public"

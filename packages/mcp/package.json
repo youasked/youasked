@@ -1,7 +1,8 @@
 {
   "name": "@youasked/mcp",
   "version": "0.3.0",
-  "description": "MCP server for YouAsked: let your coding agent read feature requests, reply, and ship them.",
+  "mcpName": "dev.youasked/youasked",
+  "description": "MCP server for YouAsked: let Claude Code, Cursor or Codex read your users' feature requests, reply, and mark them shipped.",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -41,10 +42,14 @@
   },
   "keywords": [
     "mcp",
+    "mcp-server",
+    "model-context-protocol",
     "feature-requests",
-    "feedback",
+    "user-feedback",
     "claude-code",
-    "codex"
+    "cursor",
+    "codex",
+    "youasked"
   ],
   "publishConfig": {
     "access": "public"

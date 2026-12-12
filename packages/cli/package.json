@@ -1,7 +1,7 @@
 {
   "name": "youasked",
   "version": "0.3.1",
-  "description": "Add YouAsked feature requests to your app in one command: npx youasked init",
+  "description": "Add in-app feature requests and voting to your app in one command: npx youasked init. Detects Next.js, React, Expo and web projects.",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -34,10 +34,14 @@
     "url": "https://github.com/youasked/youasked/issues"
   },
   "keywords": [
-    "feature-requests",
-    "feedback",
     "cli",
-    "roadmap"
+    "feature-requests",
+    "user-feedback",
+    "nextjs",
+    "react",
+    "expo",
+    "setup",
+    "youasked"
   ],
   "publishConfig": {
     "access": "public"

@@ -1,7 +1,7 @@
 {
   "name": "@youasked/react",
   "version": "0.12.0",
-  "description": "Feature requests your users can vote on, and a 'you asked, it's live' moment when you ship.",
+  "description": "In-app feature requests and voting for React and Next.js: users ask and vote inside your app, and everyone who asked is told when you ship.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -56,10 +56,14 @@
     "react",
     "nextjs",
     "feature-requests",
-    "feedback",
-    "widget",
+    "feature-voting",
+    "user-feedback",
+    "in-app-feedback",
+    "feedback-widget",
     "roadmap",
-    "changelog"
+    "changelog",
+    "shadcn",
+    "youasked"
   ],
   "publishConfig": {
     "access": "public"
