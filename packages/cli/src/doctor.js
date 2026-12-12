@@ -36,10 +36,11 @@ export async function doctor({ flags, cwd }) {
   if (sec.startsWith("ya_sec_")) ok(`${p.secretVar} is set`);
   else warn(`${p.secretVar} is not set. Only needed for signed users, the dashboard and the MCP server.`);
 
-  if (hasDependency(p, "@youasked/react")) {
-    ok("@youasked/react is in package.json");
-    if (!exists(path.join(cwd, "node_modules", "@youasked", "react"))) warn("…but isn't in node_modules yet. Run your package manager's install.");
-  } else fail(`@youasked/react isn't installed. Run ${cyan(`${p.pm} ${p.pm === "npm" ? "install" : "add"} @youasked/react`)}.`);
+  // The widget package for this kind of project: @youasked/react, @youasked/react-native or @youasked/js.
+  if (hasDependency(p, p.sdk)) {
+    ok(`${p.sdk} is in package.json`);
+    if (!exists(path.join(cwd, "node_modules", ...p.sdk.split("/")))) warn("…but isn't in node_modules yet. Run your package manager's install.");
+  } else fail(`${p.sdk} isn't installed. Run ${cyan(`${p.pm} ${p.pm === "npm" ? "install" : "add"} ${p.sdk}`)}.`);
 
   const wired = findWiring(cwd);
   if (wired) ok(`The widget is wired up in ${wired}`);
@@ -50,7 +51,7 @@ export async function doctor({ flags, cwd }) {
     if (mode === "live") ok(`${target} accepts your publishable key. The app is ${bold("live")}.`);
     else if (mode === "test") {
       ok(`${target} accepts your publishable key.`);
-      warn(`The app is in ${bold("test mode")}: it works on localhost only. To go live, claim it and pick a plan at https://app.youasked.dev`);
+      warn(`The app is in ${bold("test mode")}: it works on localhost and in dev builds only. To go live, claim it and pick a plan at https://app.youasked.dev`);
     } else if (mode === "invalid") fail(`${target} rejected your publishable key. Is it from a different server?`);
     else fail(`Couldn't reach ${target}.`);
   }
