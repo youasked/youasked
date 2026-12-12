@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AskAbout, AskBar, FeatureCard, RequestButton } from "@youasked/react";
 import { AGENT_PROMPT } from "../content";
 import { GUARANTEE_DAYS, money, price } from "../plans-view";
+import { CompareStrip } from "../Compare";
 import { CopyButton } from "../ui";
 import { Agents, Demo, Faq, PricingRow, SiteFooter, SiteNav } from "../v3/HomeV3";
 import { CARDS, Phone, type Card } from "./Phone";
@@ -27,6 +28,11 @@ export function HomeV5() {
         <Places />
         <Agents />
         <PricingRow />
+        <section className="v3-section v3-rule">
+          <div className="v3-wrap">
+            <CompareStrip />
+          </div>
+        </section>
         <Faq />
         <Closing />
       </main>
@@ -43,6 +49,7 @@ function Hero() {
       </div>
       <div className="h5-in">
         <img className="h5-mark" src="/brand/mark-glass.png" alt="" width={168} height={183} />
+        <p className="h5-kicker">In-app feature requests and voting for React, React Native, SwiftUI and Compose apps</p>
         <h1>
           You asked.
           <br />

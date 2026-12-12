@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { COMPARISONS } from "./Compare";
 import { docByPath } from "./docs/manifest";
 
 /** Breadcrumb trail for each subpage, shown on the page and used for BreadcrumbList JSON-LD. */
@@ -22,8 +23,10 @@ export const CRUMBS: Record<string, [name: string, href: string][]> = {
 };
 
 export function crumbsFor(path: string): [name: string, href: string][] {
-  const doc = path.startsWith("/docs/") ? docByPath(path) : undefined;
+  const doc = path.startsWith("/docs/") || path.startsWith("/guides/") ? docByPath(path) : undefined;
   if (doc) return [["Docs", "/docs"], [doc.nav, path]];
+  const vs = path.startsWith("/alternatives/") && !CRUMBS[path] ? COMPARISONS.find((c) => c.href === path) : undefined;
+  if (vs) return [["Alternatives", "/alternatives"], [vs.name, path]];
   return CRUMBS[path] ?? [];
 }
 

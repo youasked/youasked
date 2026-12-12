@@ -1,3 +1,4 @@
+import { CompareStrip } from "./Compare";
 import { useState } from "react";
 import { FaqList } from "./Sections";
 import { PRICING_FAQ } from "./faq";
@@ -189,6 +190,11 @@ export function PricingPage() {
             Yearly is {monthsFree("solo")} months free: {money(price("solo", "year", true))}, {money(price("pro", "year", true))} and{" "}
             {money(price("studio", "year", true))} a year at the founding price.
           </p>
+        </div>
+      </section>
+      <section className="page-section">
+        <div className="wrap">
+          <CompareStrip heading="Comparing prices with other tools?" />
         </div>
       </section>
       <section className="page-section" id="faq">

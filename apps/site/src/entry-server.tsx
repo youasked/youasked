@@ -14,6 +14,9 @@ setDocsModule(Docs);
 /** Repo-relative source file per page path, so the build can date each page by its last commit. */
 export const sources = [...ROUTES].filter((r) => r.source).map((r) => ({ path: r.path, source: r.source! }));
 
+/** Text for each page's social preview image (drawn by scripts/og-pages.mjs). */
+export const cards = ROUTES.filter((r) => r.card && !r.hidden).map((r) => ({ path: r.path, ...r.card! }));
+
 /** Pages with their head data. `dates` (path -> YYYY-MM-DD) feeds dateModified in the structured data. */
 export function pagesFor(dates: Record<string, string>) {
   (globalThis as { __YA_DATES__?: Record<string, string> }).__YA_DATES__ = dates;

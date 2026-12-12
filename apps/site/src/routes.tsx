@@ -5,6 +5,7 @@ import { AlternativesPage, CANNY_FAQ, CannyPage, FEATUREBASE_FAQ, FeaturebasePag
 import { ChangelogPage, ENTRIES } from "./ChangelogPage";
 import { docsModule } from "./docs/load";
 import { DOCS, docPath, type DocPage } from "./docs/manifest";
+import { RIVALS, RivalPage, VS_CHECKED_ISO, rivalFaq, rivalPath, type Rival } from "./Vs";
 import { Home } from "./Home";
 import { HomeV3 } from "./v3/HomeV3";
 import { HomeV5 } from "./v5/HomeV5";
@@ -34,7 +35,26 @@ export type Route = {
   source?: string;
   /** For docs pages: the manifest entry. */
   doc?: DocPage;
+  /** When the facts on the page were last checked, for dateModified. */
+  modified?: string;
+  /** Text on the page's social preview image. Pages without one share the site's og.png. */
+  card?: { eyebrow: string; title: string; sub?: string };
 };
+
+function rivalRoute(r: Rival): Route {
+  const Page = () => <RivalPage rival={r} />;
+  return {
+    path: rivalPath(r),
+    title: r.title,
+    description: r.description,
+    component: Page,
+    faq: rivalFaq(r),
+    priority: 0.7,
+    source: "apps/site/src/Vs.tsx",
+    card: { eyebrow: "Compare", title: `YouAsked vs ${r.name}`, sub: r.lede.split(". ")[0] + "." },
+    modified: VS_CHECKED_ISO,
+  };
+}
 
 function docRoute(page: DocPage): Route {
   const Page = () => {
@@ -46,9 +66,10 @@ function docRoute(page: DocPage): Route {
     title: page.seoTitle,
     description: page.description,
     component: Page,
-    priority: page.slug ? (page.group === "SDKs" ? 0.8 : 0.7) : 0.9,
+    priority: page.slug ? (page.group === "SDKs" || page.slug.startsWith("guides/") ? 0.8 : 0.7) : 0.9,
     source: `apps/site/src/docs/pages/${page.slug || "index"}.md`,
     doc: page,
+    card: { eyebrow: page.slug.startsWith("guides/") ? "Guide" : page.slug ? `Docs · ${page.group}` : "Docs", title: page.slug ? page.title : "YouAsked docs", sub: page.lede },
   };
 }
 
@@ -86,6 +107,7 @@ export const ROUTES: Route[] = [
     description:
       "Solo, Pro and Studio plans with unlimited users and votes. Founding prices, free test mode on localhost and a 14-day money-back guarantee.",
     component: PricingPage,
+    card: { eyebrow: "Pricing", title: "Flat plans. Unlimited users and votes.", sub: "Try it free on localhost, then pick a plan when you go live. 14-day money-back guarantee." },
     source: "apps/site/src/Pricing.tsx",
     faq: PRICING_FAQ,
     priority: 0.9,
@@ -97,6 +119,7 @@ export const ROUTES: Route[] = [
     description:
       "An MCP server that lets your coding agent list user feature requests, read them, reply and mark them shipped. One line to add to Claude Code, Cursor or Codex.",
     component: McpPage,
+    card: { eyebrow: "MCP server", title: "Your coding agent reads what users ask for", sub: "List requests, reply and mark them shipped from Claude Code, Cursor or Codex." },
     source: "apps/site/src/McpPage.tsx",
     faq: MCP_FAQ,
     priority: 0.8,
@@ -107,6 +130,7 @@ export const ROUTES: Route[] = [
     description:
       "Canny, Featurebase, UserJot, Frill, Nolt, Upvoty, Sleekplan and open-source options compared honestly, with prices checked in November 2026 and where YouAsked fits.",
     component: AlternativesPage,
+    card: { eyebrow: "Compare", title: "Feature request tool alternatives", sub: "Canny, Featurebase, Frill, Nolt, Upvoty and open-source options, compared honestly." },
     source: "apps/site/src/Alternatives.tsx",
     faq: HUB_FAQ,
     priority: 0.8,
@@ -117,6 +141,7 @@ export const ROUTES: Route[] = [
     description:
       "Canny charges by tracked users; YouAsked is flat with unlimited users and votes. An honest comparison of pricing, in-app widgets, agents and MCP, and where Canny is the better pick.",
     component: CannyPage,
+    card: { eyebrow: "Compare", title: "YouAsked vs Canny", sub: "Canny prices by tracked users. YouAsked is one flat price with unlimited users and votes." },
     source: "apps/site/src/Alternatives.tsx",
     faq: CANNY_FAQ,
     priority: 0.8,
@@ -127,15 +152,18 @@ export const ROUTES: Route[] = [
     description:
       "Featurebase prices per seat and per AI resolution; YouAsked is one flat plan. Compare pricing, scope, MCP and in-app feedback, and see where Featurebase is the better fit.",
     component: FeaturebasePage,
+    card: { eyebrow: "Compare", title: "YouAsked vs Featurebase", sub: "Featurebase prices per seat and per AI resolution. YouAsked is one flat price." },
     source: "apps/site/src/Alternatives.tsx",
     faq: FEATUREBASE_FAQ,
     priority: 0.8,
   },
+  ...RIVALS.map(rivalRoute),
   {
     path: "/changelog",
     title: "YouAsked changelog: what we shipped",
     description: "What's new in YouAsked, newest first: public boards, share cards, pricing and more.",
     component: ChangelogPage,
+    card: { eyebrow: "Changelog", title: "What we shipped", sub: "New in YouAsked, newest first." },
     source: "apps/site/src/ChangelogPage.tsx",
     priority: 0.5,
   },
@@ -262,6 +290,19 @@ export function jsonLdFor(route: Route): object[] {
       });
     }
     const docs = docsModule();
+    if (route.path.startsWith("/alternatives") || route.path.startsWith("/vs/")) {
+      const modified = route.modified ?? dateFor(route.path);
+      out.push({
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        name: route.title,
+        description: route.description,
+        url: abs(route.path),
+        inLanguage: "en",
+        ...(modified ? { dateModified: modified } : {}),
+        publisher: { "@type": "Organization", name: "YouAsked", url: SITE },
+      });
+    }
     if (route.doc && docs) {
       const doc = route.doc;
       const source = docs.sourceFor(doc);

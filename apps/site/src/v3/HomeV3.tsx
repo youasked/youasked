@@ -1,5 +1,6 @@
 // The homepage. The hero film follows one real request through Graiden (our expense tracker), Telegram
 // and a commit; the sections below run the real YouAsked components in Graiden's colours.
+import { COMPARISONS } from "../Compare";
 import { useEffect, useState, type ReactNode } from "react";
 import { AskAbout, AskBar, FeatureBoard, FeatureCard, RequestButton, YouAsked } from "@youasked/react";
 import { AGENT_PROMPT, MCP_CMD } from "../content";
@@ -55,11 +56,48 @@ export function HomeV3() {
 export const CONTACT_EMAIL = "hello@youasked.dev";
 const MENU: [label: string, href: string][] = [
   ["How it works", "/#how"],
-  ["Pricing", "/pricing"],
   ["Docs", "/docs"],
-  ["FAQ", "/#faq"],
+  ["Pricing", "/pricing"],
+  ["MCP", "/mcp"],
+  ["Alternatives", "/alternatives"],
   ["Changelog", "/changelog"],
-  ["Contact", `mailto:${CONTACT_EMAIL}`],
+];
+
+const FOOTER: [heading: string, links: [label: string, href: string][]][] = [
+  [
+    "Product",
+    [
+      ["How it works", "/#how"],
+      ["Pricing", "/pricing"],
+      ["Changelog", "/changelog"],
+      ["MCP server", "/mcp"],
+      ["Install with an agent", "/install.md"],
+    ],
+  ],
+  [
+    "Docs",
+    [
+      ["Quickstart", "/docs"],
+      ["Next.js", "/docs/nextjs"],
+      ["React", "/docs/react"],
+      ["Expo and React Native", "/docs/expo"],
+      ["iOS (SwiftUI)", "/docs/ios"],
+      ["Android (Compose)", "/docs/android"],
+      ["Any website", "/docs/web"],
+      ["REST API", "/docs/api"],
+    ],
+  ],
+  ["Compare", [["All alternatives", "/alternatives"], ...COMPARISONS.map((c): [string, string] => [`vs ${c.name}`, c.href])]],
+  [
+    "Company",
+    [
+      ["Contact", `mailto:${CONTACT_EMAIL}`],
+      ["Support", "/support"],
+      ["GitHub", "https://github.com/youasked/youasked"],
+      ["Privacy", "/privacy"],
+      ["Terms", "/terms"],
+    ],
+  ],
 ];
 
 /** The bar goes dark while it sits over a dark hero (marked data-dark), and light everywhere else. */
@@ -425,17 +463,22 @@ export function SiteFooter() {
   return (
     <footer className="v3-footer">
       <div className="v3-wrap v3-footer-in">
-        <Wordmark />
-        <nav aria-label="Footer">
-          <a href="/docs">Docs</a>
-          <a href="/pricing">Pricing</a>
-          <a href="/mcp">MCP</a>
-          <a href="/alternatives">Alternatives</a>
-          <a href="/changelog">Changelog</a>
-          <a href={`mailto:${CONTACT_EMAIL}`}>Contact</a>
-          <a href="/privacy">Privacy</a>
-          <a href="/terms">Terms</a>
-        </nav>
+        <div className="v3-footer-brand">
+          <Wordmark />
+          <p>In-app feature requests and voting for web, iOS and Android apps.</p>
+        </div>
+        {FOOTER.map(([heading, links]) => (
+          <nav key={heading} aria-label={heading}>
+            <h2>{heading}</h2>
+            <ul>
+              {links.map(([label, href]) => (
+                <li key={href}>
+                  <a href={href}>{label}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
       </div>
     </footer>
   );

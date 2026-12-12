@@ -4,10 +4,11 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { execFileSync } from "node:child_process";
+import { renderPageCards } from "./og-pages.mjs";
 
 const dist = new URL("../dist/", import.meta.url);
 const ssr = new URL("../dist-ssr/entry-server.js", import.meta.url);
-const { render, pagesFor, sources, markdownPages, SITE, API } = await import(ssr.href);
+const { render, pagesFor, sources, markdownPages, cards, SITE, API } = await import(ssr.href);
 
 // Each page's lastmod is the last commit that touched its source file (today if it has uncommitted changes).
 const today = new Date().toISOString().slice(0, 10);
@@ -25,6 +26,7 @@ for (const { path, source } of sources) {
   dates[path] = date || today;
 }
 const pages = pagesFor(dates);
+const images = await renderPageCards(cards, dist, SITE);
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 // JSON inside <script>: stop "</script>" and "<!--" in the data from ending the block.
@@ -35,6 +37,7 @@ const template = readFileSync(new URL("index.html", dist), "utf8");
 function headFor(page) {
   const url = `${SITE}${page.path === "/" ? "/" : page.path}`;
   if (page.hidden) return { tags: `\n    <meta name="robots" content="noindex" />` };
+  const image = `${SITE}${images[page.path] ?? "/og.png"}`;
   const tags = [
     `<link rel="canonical" href="${url}" />`,
     `<meta property="og:type" content="website" />`,
@@ -42,21 +45,24 @@ function headFor(page) {
     `<meta property="og:title" content="${esc(page.title)}" />`,
     `<meta property="og:description" content="${esc(page.description)}" />`,
     `<meta property="og:url" content="${url}" />`,
-    `<meta property="og:image" content="${SITE}/og.png" />`,
+    `<meta property="og:image" content="${image}" />`,
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${esc(page.title)}" />`,
     `<meta name="twitter:description" content="${esc(page.description)}" />`,
-    `<meta name="twitter:image" content="${SITE}/og.png" />`,
+    `<meta name="twitter:image" content="${image}" />`,
     ...page.jsonLd.map((d) => `<script type="application/ld+json">${ldJson(d)}</script>`),
   ];
   return { tags: "\n    " + tags.join("\n    ") };
 }
 
+const twinFor = Object.fromEntries(markdownPages.map((md) => [md.path, `/${md.file}`]));
+
 function build(page) {
   const { tags } = headFor(page);
   let html = template
+    .replace('href="/index.md" title="This page as Markdown"', `href="${twinFor[page.path] ?? "/index.md"}" title="${twinFor[page.path] ? "This page" : "YouAsked"} as Markdown"`)
     .replace(/<title>.*?<\/title>/, `<title>${esc(page.title)}</title>`)
     .replace(/(<meta\s+name="description"\s+content=")[^"]*"/, `$1${esc(page.description)}"`)
     .replace(/<meta property="og:title"[^>]*>\s*/, "")
@@ -126,4 +132,4 @@ for (const f of readdirSync(dist, { recursive: true }).filter((f) => /\.(md|txt)
   writeFileSync(path, text);
 }
 rmSync(new URL("../dist-ssr/", import.meta.url), { recursive: true, force: true });
-console.log(`prerendered ${pages.length} pages (${bytes} bytes), ${markdownPages.length} markdown twins, ${entries.length} sitemap urls, ${boards} public boards`);
+console.log(`prerendered ${pages.length} pages (${bytes} bytes), ${Object.keys(images).length} preview images, ${markdownPages.length} markdown twins, ${entries.length} sitemap urls, ${boards} public boards`);
