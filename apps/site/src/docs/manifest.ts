@@ -212,6 +212,26 @@ export const DOCS: DocPage[] = [
     lede: "Each person sees only their own conversations with your team, like a support chat inside your app.",
   },
   {
+    slug: "guides/close-the-loop-with-commits",
+    nav: "Close the loop",
+    group: "Guides",
+    title: "Tell users when their feature ships",
+    seoTitle: "Notify users when a feature request ships, from a commit | YouAsked",
+    description:
+      "Close the loop on feature requests: write closes YA-12 in a commit or pull request and everyone who asked or voted is told in your app, by email or by webhook.",
+    lede: "Write closes YA-12 in a commit, and everyone who asked for it hears it shipped, without you keeping a list.",
+  },
+  {
+    slug: "guides/feature-requests-for-vibe-coded-apps",
+    nav: "Vibe-coded apps",
+    group: "Guides",
+    title: "Feature requests for apps built with AI agents",
+    seoTitle: "User feedback for apps built with Claude Code, Cursor or Codex | YouAsked",
+    description:
+      "Add in-app feature requests to an app built with a coding agent: one prompt to install, an MCP server so the agent reads what users ask for, and closes YA-12 to tell them it shipped.",
+    lede: "Your agent installs it, reads what people ask for, builds it, and the commit tells everyone who asked.",
+  },
+  {
     slug: "api",
     nav: "REST API",
     group: "Reference",
@@ -251,8 +271,9 @@ export const DOCS: DocPage[] = [
   },
 ];
 
-export const docPath = (slug: string) => (slug ? `/docs/${slug}` : "/docs");
-export const docMdPath = (slug: string) => (slug ? `/docs/${slug}.md` : "/docs.md");
+/** Docs live under /docs; long-form guides (slugs starting "guides/") under /guides. */
+export const docPath = (slug: string) => (slug.startsWith("guides/") ? `/${slug}` : slug ? `/docs/${slug}` : "/docs");
+export const docMdPath = (slug: string) => `${docPath(slug)}.md`;
 export const docBySlug = (slug: string) => DOCS.find((d) => d.slug === slug);
 export const docByPath = (path: string) => DOCS.find((d) => docPath(d.slug) === path);
 
