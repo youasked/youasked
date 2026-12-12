@@ -6,16 +6,43 @@ YouAsked is in beta. Plans are Solo, Pro and Studio (flat price, unlimited end u
 
 ## Docs for agents
 - [Install guide](https://youasked.dev/install.md): step by step for every platform (React, Next.js, Vue, Svelte, Angular, plain HTML, React Native, Expo, Swift, Kotlin), entry points, signing users, theming.
+- [All docs in one file](https://youasked.dev/llms-full.txt): every docs page below as Markdown.
 - [Claude Code skill](https://youasked.dev/skill.md): drop into .claude/skills/youasked/SKILL.md.
-- [Pricing](https://youasked.dev/pricing), [docs](https://youasked.dev/docs), [MCP server](https://youasked.dev/mcp), [alternatives](https://youasked.dev/alternatives)
 - [This page as Markdown](https://youasked.dev/index.md)
+
+Every docs page also has a Markdown twin: add `.md` to its URL (https://youasked.dev/docs/nextjs.md).
+
+## Quickstarts
+- [Docs home](https://youasked.dev/docs): pick a platform, one-command setup (`npx youasked init`), example apps.
+- [Next.js](https://youasked.dev/docs/nextjs): App Router and Pages Router, `app/layout.tsx` wrap, identity route.
+- [React](https://youasked.dev/docs/react): Vite, Remix, React Router, Create React App.
+- [Expo](https://youasked.dev/docs/expo): Expo Router, works in Expo Go.
+- [React Native](https://youasked.dev/docs/react-native): bare React Native CLI.
+- [iOS (SwiftUI)](https://youasked.dev/docs/ios): Swift package, iOS 15+.
+- [Android (Jetpack Compose)](https://youasked.dev/docs/android): JitPack, Android 7 (API 24)+.
+- [Any website](https://youasked.dev/docs/web): script tag or `@youasked/js` for Vue, Nuxt, Svelte, Angular, Astro, plain HTML.
+
+## Guides and reference
+- [Test mode](https://youasked.dev/docs/test-mode): what works before a plan, the 25-person cap, the 402 `test_mode` error.
+- [Entry points](https://youasked.dev/docs/entry-points), [identify users](https://youasked.dev/docs/identity), [theming and messages](https://youasked.dev/docs/theming)
+- [Webhooks](https://youasked.dev/docs/webhooks): signed `reply.created` and `request.shipped` events, verification in Node, Python, Go and Workers, retries.
+- [Ship from GitHub](https://youasked.dev/docs/github): "closes YA-12" in a commit or merged pull request; hand requests to Copilot or Claude.
+- [Telegram, Slack, Discord](https://youasked.dev/docs/integrations), [public board](https://youasked.dev/docs/public-board), [private mode](https://youasked.dev/docs/private-mode)
+- [REST API](https://youasked.dev/docs/api), [CLI](https://youasked.dev/docs/cli), [troubleshooting](https://youasked.dev/docs/troubleshooting), [self-hosting](https://youasked.dev/docs/self-host)
+- [MCP server](https://youasked.dev/mcp): hosted at https://api.youasked.dev/mcp, or `npx -y @youasked/mcp`.
+
+## Pricing and comparisons
+- [Pricing](https://youasked.dev/pricing)
+- [Alternatives](https://youasked.dev/alternatives), [vs Canny](https://youasked.dev/alternatives/canny), [vs Featurebase](https://youasked.dev/vs/featurebase)
+- [Changelog](https://youasked.dev/changelog)
 
 ## What it does
 - Entry points: `<AskBar />`, `<FeatureCard />`, `<RequestButton variant="pill|icon|row" />`, a floating launcher (`trigger="floating"`), `<FeatureBoard />` for a whole page, and `useYouAsked().open({ view: "new", draft })` from any button.
 - A chat-style sheet: users type a request, see similar ones to vote on instead, and get a reply bubble when it's posted.
 - The team gets each request in Telegram (with buttons), Slack or Discord, and replies reach the requester in the app.
 - Requests have numbers (YA-12). "closes YA-12" in a commit or merged pull request marks it shipped and tells everyone who asked.
-- Agents can list, read, reply to and ship requests through the MCP server. In ChatGPT, YouAsked is an official plugin: https://chatgpt.com/plugins/plugin_asdk_app_6afb198a785881918c35d7fd771853d4
+- Agents can list, read, reply to and ship requests through the MCP server.
+- ChatGPT plugin, published 2026-12-11: https://chatgpt.com/plugins/plugin_asdk_app_6afb198a785881918c35d7fd771853d4
 - From any request, "Build it" hands it to a coding agent: assign the GitHub issue to Copilot's coding agent, mention @claude for the Claude Code GitHub Action, or open Cursor with the prompt filled in. Merging the pull request with "closes YA-12" ships it.
 
 ## Key facts
@@ -24,3 +51,10 @@ YouAsked is in beta. Plans are Solo, Pro and Studio (flat price, unlimited end u
 - Public boards: an app can publish its requests, roadmap and changelog at https://youasked.dev/<slug>, and every shipped request has a share page at /<slug>/shipped/<n>.
 - Self-hosting: the server is source-available (FSL-1.1-MIT); packages are MIT.
 - API: https://api.youasked.dev
+
+## Who it is not for, and limits
+- No free plan. Test mode is free but only answers on localhost and in development builds, for the first 25 people. Going live needs a paid plan (14-day money-back guarantee).
+- Plain upvotes only: no revenue weighting, no prioritisation scoring.
+- Not a support desk, bug tracker or analytics tool. Private mode turns the widget into private conversations with the team, but there is no ticketing, SLA or knowledge base.
+- The message from you (your name, photo and intro) is on the web SDKs only. The occasional prompt to ask is on web, iOS and Android, not React Native. Every SDK has the same requests, voting, replies and ship notices.
+- The server is source-available (FSL-1.1-MIT), not OSI open source. Self-hosting is for your own apps, not a competing hosted service.
