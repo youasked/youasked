@@ -3,6 +3,7 @@ import { createRoot, hydrateRoot } from "react-dom/client";
 import { Site } from "./App";
 import { loadDocsModule } from "./docs/load";
 import { routeFor } from "./routes";
+import "./fonts.css";
 import "./styles.css";
 import "./pages.css";
 
