@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { docByPath } from "./docs/manifest";
 
 /** Breadcrumb trail for each subpage, shown on the page and used for BreadcrumbList JSON-LD. */
 export const CRUMBS: Record<string, [name: string, href: string][]> = {
@@ -20,7 +21,9 @@ export const CRUMBS: Record<string, [name: string, href: string][]> = {
   ],
 };
 
-export function crumbsFor(path: string) {
+export function crumbsFor(path: string): [name: string, href: string][] {
+  const doc = path.startsWith("/docs/") ? docByPath(path) : undefined;
+  if (doc) return [["Docs", "/docs"], [doc.nav, path]];
   return CRUMBS[path] ?? [];
 }
 

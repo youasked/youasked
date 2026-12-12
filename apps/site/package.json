@@ -13,6 +13,7 @@
   "dependencies": {
     "@youasked/react": "*",
     "gsap": "^3.12.5",
+    "marked": "^18.4.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

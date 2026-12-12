@@ -3,7 +3,8 @@
 import type { ComponentType } from "react";
 import { AlternativesPage, CANNY_FAQ, CannyPage, FEATUREBASE_FAQ, FeaturebasePage, HUB_FAQ } from "./Alternatives";
 import { ChangelogPage, ENTRIES } from "./ChangelogPage";
-import { DocsPage } from "./Docs";
+import { docsModule } from "./docs/load";
+import { DOCS, docPath, type DocPage } from "./docs/manifest";
 import { Home } from "./Home";
 import { HomeV3 } from "./v3/HomeV3";
 import { HomeV5 } from "./v5/HomeV5";
@@ -29,7 +30,27 @@ export type Route = {
   priority?: number;
   /** The page brings its own nav and footer. */
   bare?: boolean;
+  /** Repo-relative file whose last commit date is the page's lastmod. */
+  source?: string;
+  /** For docs pages: the manifest entry. */
+  doc?: DocPage;
 };
+
+function docRoute(page: DocPage): Route {
+  const Page = () => {
+    const docs = docsModule();
+    return docs ? <docs.DocRoute page={page} /> : null;
+  };
+  return {
+    path: docPath(page.slug),
+    title: page.seoTitle,
+    description: page.description,
+    component: Page,
+    priority: page.slug ? (page.group === "SDKs" ? 0.8 : 0.7) : 0.9,
+    source: `apps/site/src/docs/pages/${page.slug || "index"}.md`,
+    doc: page,
+  };
+}
 
 export const ROUTES: Route[] = [
   {
@@ -38,6 +59,7 @@ export const ROUTES: Route[] = [
     description:
       "Feature requests inside your web, iOS and Android apps (React, React Native, Swift, Kotlin, Vue, Svelte and more). Users ask and vote, you hear it on Telegram, Slack or Discord, and everyone who asked is told when you ship.",
     component: HomeV5,
+    source: "apps/site/src/v5/HomeV5.tsx",
     faq: LANDING_FAQ,
     priority: 1,
     bare: true,
@@ -64,23 +86,18 @@ export const ROUTES: Route[] = [
     description:
       "Solo, Pro and Studio plans with unlimited users and votes. Founding prices, free test mode on localhost and a 14-day money-back guarantee.",
     component: PricingPage,
+    source: "apps/site/src/Pricing.tsx",
     faq: PRICING_FAQ,
     priority: 0.9,
   },
-  {
-    path: "/docs",
-    title: "YouAsked docs: install, entry points, identity, theming and MCP",
-    description:
-      "Add feature requests to a React or Next.js app: install, pick entry points, sign users, match your theme, connect Telegram and GitHub, ship with a commit.",
-    component: DocsPage,
-    priority: 0.9,
-  },
+  ...DOCS.map(docRoute),
   {
     path: "/mcp",
     title: "User feedback MCP server for Claude Code, Cursor and Codex | YouAsked",
     description:
       "An MCP server that lets your coding agent list user feature requests, read them, reply and mark them shipped. One line to add to Claude Code, Cursor or Codex.",
     component: McpPage,
+    source: "apps/site/src/McpPage.tsx",
     faq: MCP_FAQ,
     priority: 0.8,
   },
@@ -90,6 +107,7 @@ export const ROUTES: Route[] = [
     description:
       "Canny, Featurebase, UserJot, Frill, Nolt, Upvoty, Sleekplan and open-source options compared honestly, with prices checked in November 2026 and where YouAsked fits.",
     component: AlternativesPage,
+    source: "apps/site/src/Alternatives.tsx",
     faq: HUB_FAQ,
     priority: 0.8,
   },
@@ -99,6 +117,7 @@ export const ROUTES: Route[] = [
     description:
       "Canny charges by tracked users; YouAsked is flat with unlimited users and votes. An honest comparison of pricing, in-app widgets, agents and MCP, and where Canny is the better pick.",
     component: CannyPage,
+    source: "apps/site/src/Alternatives.tsx",
     faq: CANNY_FAQ,
     priority: 0.8,
   },
@@ -108,6 +127,7 @@ export const ROUTES: Route[] = [
     description:
       "Featurebase prices per seat and per AI resolution; YouAsked is one flat plan. Compare pricing, scope, MCP and in-app feedback, and see where Featurebase is the better fit.",
     component: FeaturebasePage,
+    source: "apps/site/src/Alternatives.tsx",
     faq: FEATUREBASE_FAQ,
     priority: 0.8,
   },
@@ -116,6 +136,7 @@ export const ROUTES: Route[] = [
     title: "YouAsked changelog: what we shipped",
     description: "What's new in YouAsked, newest first: public boards, share cards, pricing and more.",
     component: ChangelogPage,
+    source: "apps/site/src/ChangelogPage.tsx",
     priority: 0.5,
   },
   {
@@ -123,6 +144,7 @@ export const ROUTES: Route[] = [
     title: "Privacy policy | YouAsked",
     description: "What YouAsked collects from developers and from the people who use apps with YouAsked, who processes it, and how to access, export or delete it.",
     component: PrivacyPage,
+    source: "apps/site/src/Legal.tsx",
     priority: 0.3,
   },
   {
@@ -130,6 +152,7 @@ export const ROUTES: Route[] = [
     title: "Support | YouAsked",
     description: "Get help with YouAsked: email support, setup docs, connecting Claude or ChatGPT, and exporting or deleting your data.",
     component: SupportPage,
+    source: "apps/site/src/Legal.tsx",
     priority: 0.3,
   },
   {
@@ -137,6 +160,7 @@ export const ROUTES: Route[] = [
     title: "Terms of service | YouAsked",
     description: "The terms for using YouAsked: subscriptions, the 14-day money-back guarantee, acceptable use, liability and governing law.",
     component: TermsPage,
+    source: "apps/site/src/Legal.tsx",
     priority: 0.3,
   },
 ];
@@ -155,6 +179,9 @@ export function routeFor(pathname: string): Route {
 }
 
 /* ---------------------------------------------------------------- structured data */
+
+/** Last commit date per page path, set by scripts/prerender.mjs before it renders (empty in the browser). */
+const dateFor = (path: string): string | undefined => (globalThis as { __YA_DATES__?: Record<string, string> }).__YA_DATES__?.[path];
 
 const abs = (path: string) => `${SITE}${path === "/" ? "/" : path}`;
 
@@ -226,6 +253,37 @@ export function jsonLdFor(route: Route): object[] {
         operatingSystem: "Web",
         offers: offers(),
       });
+    }
+    const docs = docsModule();
+    if (route.doc && docs) {
+      const doc = route.doc;
+      const source = docs.sourceFor(doc);
+      const modified = dateFor(route.path);
+      out.push({
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        headline: doc.title,
+        description: route.description,
+        url: abs(route.path),
+        inLanguage: "en",
+        ...(modified ? { dateModified: modified } : {}),
+        author: { "@type": "Organization", name: "YouAsked", url: SITE },
+        publisher: { "@type": "Organization", name: "YouAsked", url: SITE, logo: { "@type": "ImageObject", url: `${SITE}/apple-touch-icon.png` } },
+        about: { "@type": "SoftwareApplication", name: "YouAsked", applicationCategory: "DeveloperApplication", url: SITE },
+        encoding: { "@type": "MediaObject", encodingFormat: "text/markdown", contentUrl: `${abs(route.path)}.md` },
+      });
+      if (doc.howTo) {
+        out.push({
+          "@context": "https://schema.org",
+          "@type": "HowTo",
+          name: doc.title,
+          description: doc.lede,
+          totalTime: "PT5M",
+          step: docs.tocFor(source)
+            .filter((t) => t.depth === 2)
+            .map((t, i) => ({ "@type": "HowToStep", position: i + 1, name: t.text, url: `${abs(route.path)}#${t.id}` })),
+        });
+      }
     }
     if (route.path === "/changelog") {
       out.push({

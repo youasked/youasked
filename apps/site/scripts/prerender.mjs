@@ -3,10 +3,28 @@
 // dist/pricing.html is served at /pricing by Workers static assets.
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { execFileSync } from "node:child_process";
 
 const dist = new URL("../dist/", import.meta.url);
 const ssr = new URL("../dist-ssr/entry-server.js", import.meta.url);
-const { render, pages, SITE, API } = await import(ssr.href);
+const { render, pagesFor, sources, markdownPages, SITE, API } = await import(ssr.href);
+
+// Each page's lastmod is the last commit that touched its source file (today if it has uncommitted changes).
+const today = new Date().toISOString().slice(0, 10);
+const repo = new URL("../../../", import.meta.url).pathname;
+const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
+const dates = {};
+for (const { path, source } of sources) {
+  let date = "";
+  try {
+    const dirty = git("status", "--porcelain", "--", source);
+    date = dirty ? today : git("log", "-1", "--format=%cs", "--", source);
+  } catch {
+    // not a git checkout (a tarball build): fall back to today
+  }
+  dates[path] = date || today;
+}
+const pages = pagesFor(dates);
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 // JSON inside <script>: stop "</script>" and "<!--" in the data from ending the block.
@@ -60,9 +78,21 @@ for (const page of pages) {
   bytes += html.length;
 }
 
+// ---- Markdown twins of the docs pages, and one file with all of them for AI tools
+for (const md of markdownPages) {
+  const out = new URL(md.file, dist);
+  mkdirSync(dirname(out.pathname), { recursive: true });
+  writeFileSync(out, md.text);
+}
+writeFileSync(
+  new URL("llms-full.txt", dist),
+  `# YouAsked documentation\n\n> In-app feature requests for web, iOS and Android apps. Every docs page on ${SITE}/docs, as Markdown, in one file.\n\n` +
+    markdownPages.map((md) => md.text.trim()).join("\n\n---\n\n") +
+    "\n",
+);
+
 // ---- sitemap: our pages, plus every public board when the API can be reached (skipped silently otherwise)
-const today = new Date().toISOString().slice(0, 10);
-const entries = pages.filter((p) => !p.hidden).map((p) => ({ loc: `${SITE}${p.path === "/" ? "/" : p.path}`, lastmod: today, priority: p.priority }));
+const entries = pages.filter((p) => !p.hidden).map((p) => ({ loc: `${SITE}${p.path === "/" ? "/" : p.path}`, lastmod: dates[p.path] ?? today, priority: p.priority }));
 const apiBase = process.env.SITEMAP_API || API;
 let boards = 0;
 try {
@@ -71,7 +101,8 @@ try {
     const { apps } = await res.json();
     for (const a of apps) {
       const lastmod = new Date(a.updatedAt).toISOString().slice(0, 10);
-      for (const sub of ["", "/roadmap", "/changelog"]) entries.push({ loc: `${SITE}/${a.slug}${sub}`, lastmod, priority: sub ? 0.4 : 0.6 });
+      // Only each board's main page: its roadmap and changelog repeat the same requests.
+      entries.push({ loc: `${SITE}/${a.slug}`, lastmod, priority: 0.6 });
       boards++;
     }
   }
@@ -88,11 +119,11 @@ writeFileSync(new URL("robots.txt", dist), `User-agent: *\nAllow: /\nDisallow: /
 
 // The Markdown and text files may still be fetched from the old workers.dev hosts; make sure they name the new ones.
 const OLD = { "https://youasked.adenteo.workers.dev": SITE, "https://youasked-api.adenteo.workers.dev": API };
-for (const f of readdirSync(dist).filter((f) => /\.(md|txt)$/.test(f) && f !== "robots.txt")) {
+for (const f of readdirSync(dist, { recursive: true }).filter((f) => /\.(md|txt)$/.test(f) && f !== "robots.txt")) {
   const path = new URL(f, dist);
   let text = readFileSync(path, "utf8");
   for (const [from, to] of Object.entries(OLD)) text = text.replaceAll(from, to);
   writeFileSync(path, text);
 }
 rmSync(new URL("../dist-ssr/", import.meta.url), { recursive: true, force: true });
-console.log(`prerendered ${pages.length} pages (${bytes} bytes), ${entries.length} sitemap urls, ${boards} public boards`);
+console.log(`prerendered ${pages.length} pages (${bytes} bytes), ${markdownPages.length} markdown twins, ${entries.length} sitemap urls, ${boards} public boards`);

@@ -43,7 +43,7 @@ const SDKS: Sdk[] = [
     logo: "react",
     pkg: "@youasked/react",
     install: "npm install @youasked/react",
-    docs: "/docs#install",
+    docs: "/docs/nextjs",
     code: `import { YouAsked } from "@youasked/react";
 
 export default function App() {
@@ -60,7 +60,7 @@ export default function App() {
     logo: "expo",
     pkg: "@youasked/react-native",
     install: "npx expo install @youasked/react-native",
-    docs: "/docs#react-native",
+    docs: "/docs/expo",
     code: `import { YouAsked } from "@youasked/react-native";
 
 export default function Layout() {
@@ -77,7 +77,7 @@ export default function Layout() {
     logo: "swift",
     pkg: "Swift Package",
     install: "https://github.com/youasked/youasked",
-    docs: "/docs#ios",
+    docs: "/docs/ios",
     code: `import YouAsked
 
 @main struct MyApp: App {
@@ -97,7 +97,7 @@ export default function Layout() {
     logo: "kotlin",
     pkg: "Jetpack Compose",
     install: '"com.github.youasked:youasked:0.1.0"',
-    docs: "/docs#android",
+    docs: "/docs/android",
     code: `// Application.onCreate
 YouAsked.configure(this, appKey = "ya_pub_…")
 
@@ -114,7 +114,7 @@ setContent {
     logo: "html5",
     pkg: "@youasked/js",
     install: "npm install @youasked/js",
-    docs: "/docs#web",
+    docs: "/docs/web",
     code: `<!-- in your <head> -->
 <script defer
   src="https://cdn.jsdelivr.net/npm/@youasked/js"

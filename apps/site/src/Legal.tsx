@@ -87,7 +87,7 @@ export function SupportPage() {
 
           <h2>Getting started</h2>
           <p>
-            The <a href="/docs">docs</a> cover installing the widget on React, plain websites, React Native, iOS and Android, signed users, theming, integrations and <a href="/docs#private-mode">private mode</a>.
+            The <a href="/docs">docs</a> cover installing the widget on React, plain websites, React Native, iOS and Android, signed users, theming, integrations and <a href="/docs/private-mode">private mode</a>.
           </p>
 
           <h2>AI assistants (Claude, ChatGPT)</h2>
