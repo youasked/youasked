@@ -1,5 +1,5 @@
 # JitPack builds the Android SDK from packages/android.
-# Use it as com.github.youasked.youasked:youasked:<tag>
+# Use it as com.github.youasked:youasked:<tag> (JitPack rewrites the group; resolved against 0.1.0 on 2026-12-12)
 jdk:
   - openjdk17
 install:
