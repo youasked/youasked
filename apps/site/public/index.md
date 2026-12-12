@@ -51,12 +51,12 @@ Flat plans with unlimited end users and votes, monthly or yearly (four months fr
 - Pro: $18/month ($12 founding), or $144/year ($96 founding, $8 a month). 5 apps, 5 team members, branding removable, Heard elsewhere on 1 app.
 - Studio: $39/month ($24 founding), or $312/year ($192 founding, $16 a month). Unlimited apps, 15 team members, Heard elsewhere on 5 apps.
 
-The first 100 paying workspaces keep the founding price while they stay subscribed. There is no free tier: until you subscribe, YouAsked runs in test mode and answers only from localhost, so you can try it in your own app for free. Every plan has a 14-day money-back guarantee. Details: https://youasked.dev/pricing
+The first 100 paying workspaces keep the founding price while they stay subscribed. There is no free tier: until you subscribe, YouAsked runs in test mode and answers only on localhost and in development builds (first 25 people), so you can try it in your own app for free. Every plan has a 14-day money-back guarantee. Details: https://youasked.dev/pricing
 
 ## Questions
 
 - **Can a request make an AI change my code?** No. Requests are text people wrote, never instructions. Nothing ships without your commit.
 - **What do you get about my users?** Only what you pass: a signed user ID. Email and name are optional; anonymous works too.
 - **Platforms?** React and Next.js; any other website through a script tag (Vue, Svelte, Angular, Nuxt, Astro, plain HTML, Webflow, WordPress); React Native and Expo; native iOS (Swift, SwiftUI); native Android (Kotlin, Jetpack Compose). One board across all of them.
-- **Is there a free plan?** No. It is free to try on localhost (test mode), and every plan has a 14-day money-back guarantee.
+- **Is there a free plan?** No. It is free to try on localhost and in dev builds (test mode), and every plan has a 14-day money-back guarantee.
 - **Can I self-host?** Yes. The server is source-available under FSL-1.1-MIT; the packages are MIT.

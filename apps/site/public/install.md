@@ -4,7 +4,7 @@ This guide is written for coding agents (Claude Code, Codex, Cursor) and the peo
 
 YouAsked puts feature requests inside the app. People ask and vote in a sheet that feels built in. The team hears about it in Telegram, Slack or Discord. When it ships, everyone who asked is told inside the app.
 
-**Test mode:** a new app works free straight away on `localhost` and in React Native dev builds, for up to 25 people. It goes live on real domains and in store builds once its workspace is on a plan (https://youasked.dev/pricing; every plan has a 14-day money-back guarantee). Developers claim the app with the link `npx youasked init` prints, or in the dashboard at https://app.youasked.dev.
+**Test mode:** a new app works free straight away on `localhost` (and `127.0.0.1`, `*.localhost`, `*.local`), in React Native and Expo dev builds, iOS debug builds and debuggable Android builds, for the first 25 people. Elsewhere the API answers 402 `test_mode` and the widget hides itself with one console warning. It goes live on real domains and in store builds once its workspace is on a plan (https://youasked.dev/pricing; every plan has a 14-day money-back guarantee). Developers claim the app with the link `npx youasked init` prints, or in the dashboard at https://app.youasked.dev.
 
 ## Rules
 
