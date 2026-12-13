@@ -138,7 +138,8 @@ function seed() {
     ],
     invites: [{ id: "inv_1", email: "sofia@acme.app", role: "member" }],
     plan: scenario === "pro" ? "pro" : (null as string | null),
-    interval: scenario === "pro" ? "month" : null,
+    interval: scenario === "pro" ? "month" : (null as string | null),
+    lifetime: scenario === "lifetime" ? "pro" : (null as string | null),
     extraApps: [] as { id: string; name: string; publicKey: string; createdAt: number }[],
   };
 }
@@ -169,21 +170,35 @@ const WID = "ws_acme";
 
 function workspaceDetail() {
   const s = state();
-  const live = Boolean(s.plan);
+  const live = Boolean(s.plan || s.lifetime);
   const appLive = live || scenario === "always";
-  const limits = s.plan ? PLANS[s.plan as keyof typeof PLANS] : null;
+  const inForce = s.plan || s.lifetime;
+  const limits = inForce ? { ...PLANS[inForce as keyof typeof PLANS], ...(s.plan ? {} : { listeningApps: 0 }) } : null;
   const apps = [
     ...(s.app.id ? [{ id: s.app.id, name: s.app.name, publicKey: s.app.publicKey, secretKeyHint: "ya_sec_…" + s.app.secretKey.slice(-4), live: appLive, createdAt: ago(60 * day) }] : []),
     ...s.extraApps.map((a) => ({ ...a, live })),
   ];
   return {
-    workspace: { id: WID, name: "Acme", plan: s.plan, interval: s.interval, status: live ? "active" : null, live, founding: live, currentPeriodEnd: live ? Date.now() + 22 * day : null },
-    limits: limits ? { plan: s.plan, ...limits, apps: Number.isFinite(limits.apps) ? limits.apps : null } : { plan: null, apps: 3, members: 1, listeningApps: 0, removeBranding: false, linear: false, customDomain: false },
+    workspace: {
+      id: WID,
+      name: "Acme",
+      plan: inForce,
+      subscriptionPlan: s.plan,
+      interval: s.plan ? s.interval : null,
+      status: s.plan ? "active" : null,
+      live,
+      founding: false,
+      currentPeriodEnd: s.plan ? Date.now() + 22 * day : null,
+      lifetimePlan: s.lifetime ?? null,
+      hasBilling: live,
+    },
+    limits: limits ? { plan: inForce, ...limits, apps: Number.isFinite(limits.apps) ? limits.apps : null } : { plan: null, apps: 3, members: 1, listeningApps: 0, removeBranding: false, linear: false, customDomain: false },
     usage: { apps: apps.length, members: s.members.length },
     members: s.members,
     invites: s.invites,
     apps,
-    foundingLeft: 63,
+    foundingLeft: 0,
+    lifetimeLeft: s.lifetime ? 136 : 137,
   };
 }
 
@@ -225,7 +240,7 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     if (!signedIn) return err(401, "unauthorized");
     return json({
       account: { id: "acc_1", email: "you@acme.app", name: "Alex Rivera", avatarUrl: null },
-      workspaces: [{ id: WID, name: "Acme", role: "owner", plan: s.plan, live: Boolean(s.plan), appLive: scenario === "always" }],
+      workspaces: [{ id: WID, name: "Acme", role: "owner", plan: s.plan ?? s.lifetime, live: Boolean(s.plan || s.lifetime), appLive: scenario === "always" }],
     });
   }
   if (!signedIn) return err(401, "unauthorized");
@@ -246,7 +261,7 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     return json({ app: { ...a, secretKey: "ya_sec_extra_" + a.id } });
   }
   if ((m = p.match(/^\/v1\/dash\/workspaces\/([^/]+)\/invites$/)) && method === "POST") {
-    if (!s.plan) return err(402, "plan_required", { upgrade: true, message: "Pick a plan to invite teammates." });
+    if (!s.plan && !s.lifetime) return err(402, "plan_required", { upgrade: true, message: "Pick a plan to invite teammates." });
     const inv = { id: "inv_" + (s.invites.length + 2), email: String(b.email), role: String(b.role || "member") };
     s.invites.push(inv);
     return json({ invite: inv });
@@ -267,8 +282,11 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
   }
   if ((m = p.match(/^\/v1\/dash\/workspaces\/([^/]+)\/checkout$/)) && method === "POST") {
     // A real checkout leaves for Stripe and comes back with ?checkout=success. The fake does the same loop.
-    s.plan = String(b.plan);
-    s.interval = String(b.interval);
+    if (b.interval === "lifetime") s.lifetime = String(b.plan);
+    else {
+      s.plan = String(b.plan);
+      s.interval = String(b.interval);
+    }
     return json({ url: `${location.origin}/billing?workspace=${WID}&checkout=success` });
   }
   if ((m = p.match(/^\/v1\/dash\/workspaces\/([^/]+)\/portal$/))) return json({ url: `${location.origin}/billing?portal=1` });

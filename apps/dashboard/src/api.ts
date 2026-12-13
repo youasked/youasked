@@ -72,6 +72,12 @@ export type WorkspaceDetail = {
     live: boolean;
     founding: boolean;
     currentPeriodEnd: number | null;
+    /** The subscription's plan when one is live; plan above is the one in force. */
+    subscriptionPlan?: Plan | null;
+    /** A lifetime licence (Solo or Pro), paid once. */
+    lifetimePlan?: "solo" | "pro" | null;
+    /** Has a Stripe customer, so the billing portal has invoices to show. */
+    hasBilling?: boolean;
   };
   limits: Limits | null;
   usage: { apps: number; members: number };
@@ -79,6 +85,7 @@ export type WorkspaceDetail = {
   invites: Invite[];
   apps: WorkspaceApp[];
   foundingLeft: number;
+  lifetimeLeft?: number;
 };
 
 export type AppInfo = {
@@ -197,6 +204,11 @@ export function explain(e: unknown): string {
     too_large: "Images can be up to 2 MB each.",
     too_many_images: "A reply can have up to 4 images.",
     bad_slug: "Use 3 to 40 lowercase letters, numbers or dashes.",
+    already_lifetime: "Your lifetime licence already covers that plan.",
+    lifetime_sold_out: "Lifetime licences have sold out. Monthly and yearly plans are still open.",
+    lifetime_upgrade_by_email: "To move your Solo licence up to Pro for the difference, email hello@youasked.dev.",
+    lifetime_not_offered: "Lifetime is on Solo and Pro. Studio is monthly or yearly.",
+    already_subscribed: "You already have a subscription. Change it in Manage billing.",
   };
   if (e.serverMessage && e.status < 500) return e.serverMessage;
   if (known[e.code]) return known[e.code];

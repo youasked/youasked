@@ -637,6 +637,11 @@ select.input { appearance: none; background-image: url("data:image/svg+xml;utf8,
 .plan-feats li::before { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--accent-text); margin-right: 9px; vertical-align: middle; }
 .plan-cta { justify-self: end; }
 .current-tag { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--accent-text); height: 38px; }
+.current-tag.muted { color: var(--muted); font-weight: 500; font-size: 13px; height: auto; max-width: 200px; text-align: right; }
+.plans > li[data-dim] .plan-name, .plans > li[data-dim] .plan-price, .plans > li[data-dim] .plan-feats { opacity: 0.55; }
+.plan-feats li[data-off] b { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.plan-feats li[data-off]::before { background: var(--muted); }
+.current h2.also { margin-top: 6px; font-size: 15px; }
 .guarantee { display: flex; gap: 8px; align-items: center; margin-top: 18px; color: var(--muted); font-size: 14px; }
 .guarantee svg { color: var(--ok); flex: none; }
 @media (max-width: 860px) {
