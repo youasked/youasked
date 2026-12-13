@@ -42,6 +42,7 @@ Every docs page also has a Markdown twin: add `.md` to its URL (https://youasked
 - The team gets each request in Telegram (with buttons), Slack or Discord, and replies reach the requester in the app.
 - Requests have numbers (YA-12). "closes YA-12" in a commit or merged pull request marks it shipped and tells everyone who asked.
 - Agents can list, read, reply to and ship requests through the MCP server.
+- Claude connector directory, published 2026-12-13: https://claude.ai/directory/youasked
 - ChatGPT plugin, published 2026-12-11: https://chatgpt.com/plugins/plugin_asdk_app_6afb198a785881918c35d7fd771853d4
 - From any request, "Build it" hands it to a coding agent: assign the GitHub issue to Copilot's coding agent, mention @claude for the Claude Code GitHub Action, or open Cursor with the prompt filled in. Merging the pull request with "closes YA-12" ships it.
 
