@@ -3,10 +3,10 @@
 import { alert } from "./alert";
 import { Hono } from "hono";
 import { dashboardBase, fail, type AuthVars } from "./auth";
-import { FOUNDING_SLOTS, PLANS, isLive, lookupKey, type Interval, type Plan, type WorkspaceRow } from "./plans";
+import { FOUNDING_SLOTS, LIFETIME_SLOTS, PLANS, isLifetimePlan, lifetimeLookupKey, lookupKey, subscriptionLive, type Interval, type LifetimePlan, type Plan, type WorkspaceRow } from "./plans";
 import type { Env } from "./types";
 
-const STRIPE = "https://api.stripe.com/v1";
+const STRIPE_DEFAULT = "https://api.stripe.com/v1";
 
 /** Stripe wants form encoding with brackets for nesting: a[b][0]=c. */
 export function encodeForm(value: Record<string, unknown>, prefix = "", out: string[] = []): string {
@@ -23,7 +23,7 @@ export function encodeForm(value: Record<string, unknown>, prefix = "", out: str
 async function stripe<T>(env: Env, method: "GET" | "POST", path: string, form?: Record<string, unknown>): Promise<T> {
   if (!env.STRIPE_SECRET_KEY) fail(503, "billing_unavailable");
   const query = method === "GET" && form ? `?${encodeForm(form)}` : "";
-  const res = await fetch(`${STRIPE}${path}${query}`, {
+  const res = await fetch(`${env.STRIPE_API ?? STRIPE_DEFAULT}${path}${query}`, {
     method,
     headers: {
       authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
@@ -61,11 +61,14 @@ billing.post("/workspaces/:wid/checkout", async (c) => {
   const ws = await ownerWorkspace(c);
   const body = await c.req.json<{ plan?: string; interval?: string }>().catch(() => ({}) as { plan?: string; interval?: string });
   if (!body.plan || !(Object.hasOwn(PLANS, body.plan))) fail(400, "bad_plan");
+  if (body.interval === "lifetime") return lifetimeCheckout(c, ws, body.plan);
   if (body.interval !== "month" && body.interval !== "year") fail(400, "bad_interval");
   const plan = body.plan as Plan;
   const interval: Interval = body.interval;
   // Changing plans while subscribed happens in the billing portal.
-  if (isLive(ws) && ws.stripe_subscription_id) fail(409, "already_subscribed");
+  if (subscriptionLive(ws) && ws.stripe_subscription_id) fail(409, "already_subscribed");
+  // A lifetime licence already covers its own plan and the ones below it; only Studio is a step up.
+  if (isLifetimePlan(ws.lifetime_plan) && plan !== "studio") fail(409, "already_lifetime");
 
   const founding = await foundingAvailable(c.env.DB, ws);
   let price = await priceByLookup(c.env, lookupKey(plan, interval, founding));
@@ -75,17 +78,7 @@ billing.post("/workspaces/:wid/checkout", async (c) => {
   }
   if (!price) fail(503, "prices_not_set_up");
 
-  let customer = ws.stripe_customer_id;
-  if (!customer) {
-    const made = await stripe<{ id: string }>(c.env, "POST", "/customers", {
-      email: c.get("account").email,
-      name: ws.name,
-      metadata: { workspace_id: ws.id },
-    });
-    customer = made.id;
-    await c.env.DB.prepare("UPDATE workspaces SET stripe_customer_id = ? WHERE id = ?").bind(customer, ws.id).run();
-  }
-
+  const customer = await customerFor(c, ws);
   const back = `${dashboardBase(c.env)}/billing?workspace=${encodeURIComponent(ws.id)}`;
   const session = await stripe<{ url: string }>(c.env, "POST", "/checkout/sessions", {
     mode: "subscription",
@@ -99,6 +92,50 @@ billing.post("/workspaces/:wid/checkout", async (c) => {
   });
   return c.json({ url: session.url });
 });
+
+async function customerFor(c: import("hono").Context<Ctx>, ws: WorkspaceRow): Promise<string> {
+  if (ws.stripe_customer_id) return ws.stripe_customer_id;
+  const made = await stripe<{ id: string }>(c.env, "POST", "/customers", {
+    email: c.get("account").email,
+    name: ws.name,
+    metadata: { workspace_id: ws.id },
+  });
+  await c.env.DB.prepare("UPDATE workspaces SET stripe_customer_id = ? WHERE id = ?").bind(made.id, ws.id).run();
+  return made.id;
+}
+
+/** A one-time Checkout payment for a lifetime licence. The webhook turns it on once Stripe says it's paid. */
+async function lifetimeCheckout(c: import("hono").Context<Ctx>, ws: WorkspaceRow, plan: string) {
+  if (!isLifetimePlan(plan)) fail(400, "lifetime_not_offered");
+  if (ws.lifetime_plan === plan || ws.lifetime_plan === "pro") fail(409, "already_lifetime");
+  // Solo to Pro is done by hand for the difference, so nobody pays the full Pro price twice.
+  if (ws.lifetime_plan) fail(409, "lifetime_upgrade_by_email");
+  if ((await lifetimeLeft(c.env.DB)) <= 0) fail(409, "lifetime_sold_out");
+  const price = await priceByLookup(c.env, lifetimeLookupKey(plan));
+  if (!price) fail(503, "prices_not_set_up");
+  const customer = await customerFor(c, ws);
+  const back = `${dashboardBase(c.env)}/billing?workspace=${encodeURIComponent(ws.id)}`;
+  const metadata = { workspace_id: ws.id, lifetime_plan: plan };
+  const session = await stripe<{ url: string }>(c.env, "POST", "/checkout/sessions", {
+    mode: "payment",
+    customer,
+    client_reference_id: ws.id,
+    line_items: [{ price: price.id, quantity: 1 }],
+    allow_promotion_codes: true,
+    invoice_creation: { enabled: true },
+    success_url: `${back}&checkout=success`,
+    cancel_url: `${back}&checkout=canceled`,
+    metadata,
+    payment_intent_data: { metadata },
+  });
+  return c.json({ url: session.url });
+}
+
+/** Lifetime licences still for sale. */
+export async function lifetimeLeft(db: D1Database): Promise<number> {
+  const n = await db.prepare("SELECT COUNT(*) AS n FROM workspaces WHERE lifetime_plan IS NOT NULL").first<{ n: number }>();
+  return Math.max(0, LIFETIME_SLOTS - (n?.n ?? 0));
+}
 
 billing.post("/workspaces/:wid/portal", async (c) => {
   if (!c.env.STRIPE_SECRET_KEY) fail(503, "billing_unavailable");
@@ -208,6 +245,69 @@ async function applySubscription(env: Env, sub: StripeSub, deleted: boolean): Pr
   if (note) await alert(env, `sub:${sub.id}:${status}:${plan}:${interval}:${cancelling}`, note, 60_000);
 }
 
+type LifetimeSession = {
+  id: string;
+  client_reference_id?: string | null;
+  customer?: string | null;
+  payment_status?: string;
+  payment_intent?: string | null;
+  amount_total?: number | null;
+  metadata?: Record<string, string>;
+};
+
+const RANK: Record<Plan, number> = { solo: 1, pro: 2, studio: 3 };
+const dollars = (cents: number) => `$${Number.isInteger(cents / 100) ? cents / 100 : (cents / 100).toFixed(2)}`;
+
+/** Turns a lifetime licence on once its payment has gone through. Safe to run twice. */
+async function applyLifetime(env: Env, session: LifetimeSession): Promise<void> {
+  const plan = session.metadata?.lifetime_plan;
+  const wid = session.metadata?.workspace_id ?? session.client_reference_id;
+  if (!isLifetimePlan(plan) || !wid) return;
+  // Bank debits finish later; async_payment_succeeded brings those back here as "paid".
+  if (session.payment_status !== "paid" && session.payment_status !== "no_payment_required") return;
+  const ws = await env.DB.prepare("SELECT * FROM workspaces WHERE id = ?").bind(wid).first<WorkspaceRow>();
+  if (!ws) {
+    console.warn(`[stripe] lifetime checkout ${session.id} matches no workspace`);
+    return;
+  }
+  const payment = session.payment_intent ?? session.id;
+  if (ws.lifetime_payment === payment) return;
+  // A second payment (two checkout tabs, say) never changes the licence already there: flag it for a refund.
+  if (ws.lifetime_plan) {
+    const amount = session.amount_total != null ? ` of ${dollars(session.amount_total)}` : "";
+    await alert(env, `lifetime-extra:${payment}`, `"${ws.name ?? ws.id}" already has a ${ws.lifetime_plan} lifetime licence but paid again${amount} (${payment}). Refund it in Stripe.`, 60_000);
+    return;
+  }
+  const keep: LifetimePlan = plan;
+  await env.DB.prepare(
+    "UPDATE workspaces SET lifetime_plan = ?, lifetime_payment = ?, lifetime_at = ?, stripe_customer_id = COALESCE(stripe_customer_id, ?) WHERE id = ?",
+  )
+    .bind(keep, payment, Date.now(), session.customer ?? null, ws.id)
+    .run();
+
+  // A subscription the licence now covers would keep charging for nothing, so it ends at the period end.
+  let ended = "";
+  if (subscriptionLive(ws) && ws.stripe_subscription_id && RANK[ws.plan as Plan] <= RANK[keep] && env.STRIPE_SECRET_KEY) {
+    const done = await stripe(env, "POST", `/subscriptions/${ws.stripe_subscription_id}`, { cancel_at_period_end: true }).then(() => true, () => false);
+    ended = done ? " Their subscription will end at the period end." : " Their subscription couldn't be set to end: cancel it in Stripe.";
+  }
+  const amount = session.amount_total != null ? ` (${dollars(session.amount_total)})` : "";
+  await alert(env, `lifetime:${payment}`, `New lifetime licence: ${PLANS[keep].name}${amount} for "${ws.name ?? ws.id}".${ended}`, 60_000);
+}
+
+type RefundedCharge = { payment_intent?: string | null; amount?: number; amount_refunded?: number; refunded?: boolean };
+
+/** A fully refunded licence payment (the 14-day guarantee) takes the licence away again. */
+async function refundLifetime(env: Env, charge: RefundedCharge): Promise<void> {
+  if (!charge.payment_intent) return;
+  const full = charge.refunded === true || (charge.amount != null && charge.amount_refunded != null && charge.amount_refunded >= charge.amount);
+  if (!full) return;
+  const ws = await env.DB.prepare("SELECT * FROM workspaces WHERE lifetime_payment = ?").bind(charge.payment_intent).first<WorkspaceRow>();
+  if (!ws) return;
+  await env.DB.prepare("UPDATE workspaces SET lifetime_plan = NULL, lifetime_payment = NULL, lifetime_at = NULL WHERE id = ?").bind(ws.id).run();
+  await alert(env, `lifetime-refund:${charge.payment_intent}`, `Lifetime licence refunded for "${ws.name ?? ws.id}". It's switched off.`, 60_000);
+}
+
 stripeHook.post("/stripe", async (c) => {
   if (!c.env.STRIPE_WEBHOOK_SECRET) fail(503, "billing_unavailable");
   const raw = await c.req.text();
@@ -221,7 +321,11 @@ stripeHook.post("/stripe", async (c) => {
   // A live API only acts on live events, so a test-mode payment can never turn on a real plan.
   if (c.env.STRIPE_SECRET_KEY?.startsWith("sk_live_") && event.livemode === false) return c.json({ received: true, ignored: "test_event" });
 
-  if (event.type === "checkout.session.completed") {
+  if ((event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") && obj.mode === "payment") {
+    await applyLifetime(c.env, obj as unknown as LifetimeSession);
+  } else if (event.type === "charge.refunded") {
+    await refundLifetime(c.env, obj as unknown as RefundedCharge);
+  } else if (event.type === "checkout.session.completed") {
     const wid = obj.client_reference_id as string | null;
     const customer = obj.customer as string | null;
     if (wid && customer) {

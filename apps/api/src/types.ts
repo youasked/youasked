@@ -21,6 +21,8 @@ export type Env = {
   /** Billing. */
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  /** Tests point this at a local stand-in for Stripe. */
+  STRIPE_API?: string;
   /** Operator alerts go to this Telegram chat through this bot (see alert.ts). */
   ALERT_TELEGRAM_TOKEN?: string;
   ALERT_CHAT_ID?: string;

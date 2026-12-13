@@ -28,11 +28,25 @@ export const PRICES: Record<Plan, Record<Interval, number> & { founding: Record<
   studio: { month: 39, year: 312, founding: { month: 24, year: 192 } },
 };
 
-/** The first this-many paying workspaces keep the founding price for as long as they stay subscribed. */
-export const FOUNDING_SLOTS = 100;
+/**
+ * Founding prices are closed to new subscribers (2026-12-14: replaced by lifetime licences). Workspaces
+ * that already have one keep it, which is why the prices and the code paths stay.
+ */
+export const FOUNDING_SLOTS = 0;
 
 export const lookupKey = (plan: Plan, interval: Interval, founding: boolean) =>
   `youasked_${plan}_${interval}${founding ? "_founding" : ""}`;
+
+/**
+ * Lifetime licences: pay once, keep the plan. Solo and Pro only (Studio is for teams with unlimited
+ * apps). They include everything in the plan except Heard elsewhere, which pays per scan and stays on
+ * subscriptions. Sales close after LIFETIME_SLOTS licences.
+ */
+export type LifetimePlan = "solo" | "pro";
+export const LIFETIME_PRICES: Record<LifetimePlan, number> = { solo: 99, pro: 199 };
+export const LIFETIME_SLOTS = 150;
+export const isLifetimePlan = (p: unknown): p is LifetimePlan => p === "solo" || p === "pro";
+export const lifetimeLookupKey = (plan: LifetimePlan) => `youasked_${plan}_lifetime`;
 
 /** Apps a workspace can hold before it has paid (they only answer on localhost). */
 export const TEST_MODE_APPS = 3;
@@ -65,10 +79,39 @@ export type WorkspaceRow = {
   founding: number;
   current_period_end: number | null;
   created_at: number;
+  lifetime_plan?: string | null;
+  lifetime_payment?: string | null;
+  lifetime_at?: number | null;
 };
 
-export function isLive(ws: Pick<WorkspaceRow, "plan" | "subscription_status"> | null): boolean {
+type BillingState = Pick<WorkspaceRow, "plan" | "subscription_status"> & { lifetime_plan?: string | null };
+
+/** A subscription that is paid up (or still being retried). */
+export function subscriptionLive(ws: Pick<WorkspaceRow, "plan" | "subscription_status"> | null): boolean {
   return Boolean(ws?.plan && ws.subscription_status && LIVE_STATUSES.includes(ws.subscription_status));
+}
+
+/** Live through a subscription or a lifetime licence. */
+export function isLive(ws: BillingState | null): boolean {
+  return subscriptionLive(ws) || isLifetimePlan(ws?.lifetime_plan);
+}
+
+const RANK: Record<Plan, number> = { solo: 1, pro: 2, studio: 3 };
+
+/** The plan in force: the higher of a live subscription and a lifetime licence. */
+export function planOf(ws: BillingState | null): Plan | null {
+  const sub = subscriptionLive(ws) ? (ws!.plan as Plan) : null;
+  const life = isLifetimePlan(ws?.lifetime_plan) ? ws!.lifetime_plan : null;
+  if (sub && life) return RANK[sub] >= RANK[life] ? sub : life;
+  return sub ?? life ?? null;
+}
+
+/** What the plan in force allows. Heard elsewhere comes only with a subscription, never with lifetime. */
+export function limitsOf(ws: BillingState | null) {
+  const plan = planOf(ws);
+  if (!plan) return null;
+  const sub = subscriptionLive(ws) ? PLANS[ws!.plan as Plan] : null;
+  return { ...PLANS[plan], listeningApps: sub ? sub.listeningApps : 0 };
 }
 
 /** Test mode: unpaid apps only answer requests from these origins. */
@@ -88,7 +131,7 @@ export async function entitlements(env: Env, app: Pick<AppRow, "workspace_id">) 
     ? await env.DB.prepare("SELECT * FROM workspaces WHERE id = ?").bind(app.workspace_id).first<WorkspaceRow>()
     : null;
   const live = isLive(ws);
-  return { workspace: ws, live, plan: live ? ws!.plan : null, limits: live ? PLANS[ws!.plan!] : null };
+  return { workspace: ws, live, plan: planOf(ws), limits: limitsOf(ws) };
 }
 
 /** Whether an app may use the paid model passes (build refinement). Test-mode apps get everything else. */

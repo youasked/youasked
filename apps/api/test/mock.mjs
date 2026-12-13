@@ -5,6 +5,7 @@ import http from "node:http";
 
 const PORT = Number(process.env.MOCK_PORT || 9911);
 let calls = [];
+let subMeta = {}; // metadata on subscriptions read back (POST /_sub sets it)
 let messageId = 100;
 let issueNo = 0;
 
@@ -88,9 +89,39 @@ const server = http.createServer(async (req, res) => {
   const body = await read(req);
 
   if (path === "/_calls") return json(res, 200, calls);
+  if (path === "/_sub") {
+    subMeta = JSON.parse(body.toString() || "{}");
+    return json(res, 200, { ok: true });
+  }
   if (path === "/_reset") {
     calls = [];
     return json(res, 200, { ok: true });
+  }
+
+  // Stripe: /stripe/v1/... (the API's STRIPE_API). Prices exist for every lookup key asked for.
+  if (path.startsWith("/stripe/v1/")) {
+    const route = path.slice("/stripe/v1".length);
+    const form = Object.fromEntries(new URLSearchParams(body.toString()));
+    calls.push({ kind: "stripe", method: req.method, route, form });
+    if (route === "/prices") {
+      const key = url.searchParams.get("lookup_keys[0]");
+      return json(res, 200, { data: key ? [{ id: `price_${key}`, lookup_key: key }] : [] });
+    }
+    if (route === "/customers") return json(res, 200, { id: `cus_${calls.length}` });
+    if (route === "/checkout/sessions") return json(res, 200, { id: `cs_${calls.length}`, url: `https://checkout.stripe.test/${calls.length}` });
+    if (route.startsWith("/subscriptions/")) {
+      const id = route.split("/")[2];
+      return json(res, 200, {
+        id,
+        customer: "cus_sub",
+        metadata: subMeta,
+        status: "active",
+        cancel_at_period_end: req.method === "POST",
+        current_period_end: Math.floor(Date.now() / 1000) + 30 * 86400,
+        items: { data: [{ price: { lookup_key: "youasked_solo_month", recurring: { interval: "month" } } }] },
+      });
+    }
+    return json(res, 404, { error: { message: "mock: unknown stripe route" } });
   }
 
   // Telegram: /bot<token>/<method>

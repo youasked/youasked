@@ -10,11 +10,11 @@ import {
   workspaceStatements,
   type AuthVars,
 } from "./auth";
-import { billing, foundingLeft } from "./billing";
+import { billing, foundingLeft, lifetimeLeft } from "./billing";
 import { cleanText, newId, replierName } from "./lib";
 import { adminOnly, forwardPath, proxiedPath } from "./dash-guard";
 import { connections } from "./mcp-oauth";
-import { PLANS, TEST_MODE_APPS, isLive, type WorkspaceRow } from "./plans";
+import { TEST_MODE_APPS, isLive, limitsOf, planOf, subscriptionLive, type WorkspaceRow } from "./plans";
 import type { AppRow, Env } from "./types";
 
 type Ctx = { Bindings: Env; Variables: AuthVars & { app: AppRow } };
@@ -41,10 +41,10 @@ async function membership(c: C, wid: string): Promise<{ ws: WorkspaceRow; role: 
 
 /** What a workspace may hold right now. null means unlimited. Unpaid workspaces are in test mode. */
 function limitsFor(ws: WorkspaceRow) {
-  if (isLive(ws)) {
-    const p = PLANS[ws.plan!];
+  const p = limitsOf(ws);
+  if (p) {
     return {
-      plan: ws.plan,
+      plan: planOf(ws),
       apps: Number.isFinite(p.apps) ? p.apps : null,
       members: p.members,
       listeningApps: p.listeningApps,
@@ -100,13 +100,13 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
   dash.get("/me", async (c) => {
     const a = c.get("account");
     const { results } = await c.env.DB.prepare(
-      "SELECT w.id, w.name, w.plan, w.subscription_status, m.role, (SELECT COUNT(*) FROM apps x WHERE x.workspace_id = w.id AND x.always_live = 1) AS live_apps FROM workspaces w JOIN members m ON m.workspace_id = w.id WHERE m.account_id = ? ORDER BY m.created_at",
+      "SELECT w.id, w.name, w.plan, w.subscription_status, w.lifetime_plan, m.role, (SELECT COUNT(*) FROM apps x WHERE x.workspace_id = w.id AND x.always_live = 1) AS live_apps FROM workspaces w JOIN members m ON m.workspace_id = w.id WHERE m.account_id = ? ORDER BY m.created_at",
     )
       .bind(a.id)
-      .all<{ id: string; name: string; plan: WorkspaceRow["plan"]; subscription_status: string | null; role: Role; live_apps: number }>();
+      .all<{ id: string; name: string; plan: WorkspaceRow["plan"]; subscription_status: string | null; lifetime_plan: string | null; role: Role; live_apps: number }>();
     return c.json({
       account: { id: a.id, email: a.email, name: a.name, avatarUrl: a.avatar_url },
-      workspaces: results.map((w) => ({ id: w.id, name: w.name, role: w.role, plan: w.plan, live: isLive(w), appLive: w.live_apps > 0 })),
+      workspaces: results.map((w) => ({ id: w.id, name: w.name, role: w.role, plan: planOf(w), live: isLive(w), appLive: w.live_apps > 0 })),
     });
   });
 
@@ -124,7 +124,7 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
   dash.get("/workspaces/:wid", async (c) => {
     const { ws } = await membership(c, c.req.param("wid"));
     const live = isLive(ws);
-    const [members, invites, apps, used, left] = await Promise.all([
+    const [members, invites, apps, used, left, lifeLeft] = await Promise.all([
       c.env.DB.prepare(
         "SELECT a.id, a.email, a.name, m.role FROM members m JOIN accounts a ON a.id = m.account_id WHERE m.workspace_id = ? ORDER BY m.created_at",
       )
@@ -138,17 +138,22 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
         .all<AppRow & { created_at: number }>(),
       usage(c.env.DB, ws.id),
       foundingLeft(c.env.DB),
+      lifetimeLeft(c.env.DB),
     ]);
     return c.json({
       workspace: {
         id: ws.id,
         name: ws.name,
-        plan: ws.plan,
-        interval: ws.billing_interval,
+        plan: planOf(ws),
+        // The subscription, if there is one. A lifetime licence has no interval or renewal date.
+        subscriptionPlan: subscriptionLive(ws) ? ws.plan : null,
+        interval: subscriptionLive(ws) ? ws.billing_interval : null,
         status: ws.subscription_status,
         live,
         founding: Boolean(ws.founding),
-        currentPeriodEnd: ws.current_period_end,
+        currentPeriodEnd: subscriptionLive(ws) ? ws.current_period_end : null,
+        lifetimePlan: ws.lifetime_plan ?? null,
+        hasBilling: Boolean(ws.stripe_customer_id),
       },
       limits: limitsFor(ws),
       usage: { apps: used.apps, members: used.members },
@@ -156,6 +161,7 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
       invites: invites.results.map((i) => ({ id: i.id, email: i.email, role: i.role, createdAt: i.created_at, expiresAt: i.expires_at })),
       apps: apps.results.map((a) => ({ ...appView(a, live), secretKeyHint: maskSecret(a.secret_key) })),
       foundingLeft: left,
+      lifetimeLeft: lifeLeft,
     });
   });
 
