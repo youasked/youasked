@@ -47,11 +47,11 @@ All of them follow your colours, font, corners and dark mode (shadcn tokens auto
 
 Flat plans with unlimited end users and votes, monthly or yearly (four months free):
 
-- Solo: $9/month ($6 founding), or $72/year ($48 founding, $4 a month). 1 app, 1 team member, "Feedback by YouAsked" line shown.
-- Pro: $18/month ($12 founding), or $144/year ($96 founding, $8 a month). 5 apps, 5 team members, branding removable, Heard elsewhere on 1 app.
-- Studio: $39/month ($24 founding), or $312/year ($192 founding, $16 a month). Unlimited apps, 15 team members, Heard elsewhere on 5 apps.
+- Solo: $9/month, $72/year ($6 a month), or $99 once (lifetime). 1 app, 1 team member, "Feedback by YouAsked" line shown.
+- Pro: $18/month, $144/year ($12 a month), or $199 once (lifetime). 5 apps, 5 team members, branding removable, Heard elsewhere on 1 app (not with lifetime).
+- Studio: $39/month or $312/year ($26 a month). Unlimited apps, 15 team members, Heard elsewhere on 5 apps. No lifetime option.
 
-The first 100 paying workspaces keep the founding price while they stay subscribed. There is no free tier: until you subscribe, YouAsked runs in test mode and answers only on localhost and in development builds (first 25 people), so you can try it in your own app for free. Every plan has a 14-day money-back guarantee. Details: https://youasked.dev/pricing
+Lifetime licences are paid once and sold to the first 150 buyers; they include every update to the plan's features but not Heard elsewhere. If YouAsked ever shuts down, lifetime owners get a year's notice, an export and the source to run it themselves. There is no free tier: until you subscribe, YouAsked runs in test mode and answers only on localhost and in development builds (first 25 people), so you can try it in your own app for free. Every plan has a 14-day money-back guarantee. Details: https://youasked.dev/pricing
 
 ## Questions
 

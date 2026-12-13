@@ -5,6 +5,12 @@ type Entry = { date: string; title: string; body: string; tags: string[] };
 // Newest first. Static for now: see the note at the bottom of the page.
 export const ENTRIES: Entry[] = [
   {
+    date: "2026-12-14",
+    title: "Pay once: lifetime licences",
+    body: "Rather not subscribe? Solo is $99 and Pro is $199, paid once, with every update to the plan's features. Heard elsewhere stays on monthly and yearly plans, because every scan costs us money, and Studio stays monthly or yearly. We're selling 150 licences. If YouAsked ever shuts down, lifetime owners get a year's notice, an export, and the server's source to run themselves. Founding prices are closed to new subscribers.",
+    tags: ["Pricing"],
+  },
+  {
     date: "2026-11-24",
     title: "Replies keep their line breaks and links",
     body: "Your replies show in the app the way you wrote them: line breaks stay, and links can be tapped. Sent something with a typo? Click Edit next to your reply in the dashboard. They see the new text, and nobody is told twice. In @youasked/react 0.11.0 and @youasked/js 0.5.0.",

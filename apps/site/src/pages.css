@@ -311,3 +311,21 @@
 .cmp-list b { font-size: 17px; font-weight: 650; }
 .cmp-list span { font-size: 14.5px; line-height: 1.5; color: #5b6380; }
 .cmp-list i { position: absolute; top: 22px; right: 20px; font-style: normal; color: #1f37c9; }
+
+/* Lifetime: the chip doubles as a link to the Lifetime tab, Studio dims, Heard elsewhere is struck out. */
+.founding-chip.as-link { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; font-size: 14.5px; font-weight: 500; color: var(--ink-2); text-align: left; }
+.founding-chip.as-link:hover { color: var(--cobalt); }
+.plan[data-dim] > *:not(.plan-top) { opacity: 0.5; }
+.plan li[data-off] .feat-label, .v3-plan li[data-off] .feat-label { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.plan li[data-off] svg { color: var(--muted); opacity: 0.45; }
+.v3-plan.dim > *:not(h3) { opacity: 0.5; }
+.v3-plan.dim .v3-btn { pointer-events: none; }
+@media (max-width: 520px) {
+  .v3-toggle button { padding: 8px 10px; }
+  .v3-toggle em { display: none; }
+}
+@media (max-width: 560px) {
+  .seg { display: flex; width: 100%; }
+  .seg button { flex: 1; justify-content: center; padding: 0 8px; font-size: 14px; }
+  .seg-tag { display: none; }
+}

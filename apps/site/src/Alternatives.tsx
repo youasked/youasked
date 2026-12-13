@@ -3,21 +3,18 @@ import { COMPARISONS, VS_CHECKED } from "./Compare";
 import { FaqList } from "./Sections";
 import type { Faq } from "./faq";
 import { Callout, PageHead, Prose } from "./Page";
-import { FOUNDING_SLOTS, GUARANTEE_DAYS, PLANS, money, price } from "./plans-view";
+import { GUARANTEE_DAYS, LIFETIME_PRICES, PLANS, money, price } from "./plans-view";
 
 /** When the competitor facts on these pages were checked. */
 export const CHECKED = "3 November 2026";
 
 const ours = {
   solo: `${money(price("solo", "month", false))}`,
-  soloF: `${money(price("solo", "month", true))}`,
   pro: `${money(price("pro", "month", false))}`,
-  proF: `${money(price("pro", "month", true))}`,
   studio: `${money(price("studio", "month", false))}`,
-  studioF: `${money(price("studio", "month", true))}`,
 };
 
-export const OUR_PRICE = `Solo ${ours.solo}, Pro ${ours.pro}, Studio ${ours.studio} a month. Founding prices of ${ours.soloF}, ${ours.proF} and ${ours.studioF} for the first ${FOUNDING_SLOTS} paying workspaces.`;
+export const OUR_PRICE = `Solo ${ours.solo}, Pro ${ours.pro}, Studio ${ours.studio} a month, or pay once: ${money(LIFETIME_PRICES.solo)} for Solo, ${money(LIFETIME_PRICES.pro)} for Pro.`;
 
 export type Row = [label: string, rival: ReactNode, us: ReactNode];
 
@@ -187,7 +184,7 @@ export const FEATUREBASE_FAQ: Faq[] = [
   },
   {
     q: "Is there a cheaper Featurebase alternative for a solo developer?",
-    a: "Featurebase has a free plan for one seat. If you need more than that, YouAsked Solo costs $9 a month ($6 founding price), with no per-seat or per-resolution charges.",
+    a: "Featurebase has a free plan for one seat. If you need more than that, YouAsked Solo costs $9 a month, or $99 once for a lifetime licence, with no per-seat or per-resolution charges.",
   },
   {
     q: "Does Featurebase have an MCP server?",
@@ -242,13 +239,13 @@ export function FeaturebasePage() {
               ["Agents and MCP", "MCP server, announced 4 May 2026, on paid plans", "MCP server, one-command CLI install, llms.txt and a Claude Code skill. “closes YA-12” ships from a commit"],
               ["Mobile SDK", "No native SDK", "React Native and Expo SDK"],
               ["Open source", "No", "Widget, CLI and MCP are MIT. The server is source-available (FSL) and can be self-hosted"],
-              ["Startup discount", "A startup program with a large discount for eligible startups", `Founding prices for the first ${FOUNDING_SLOTS} paying workspaces`],
+              ["Startup discount", "A startup program with a large discount for eligible startups", `No startup program. Lifetime licences instead: ${money(LIFETIME_PRICES.solo)} or ${money(LIFETIME_PRICES.pro)}, paid once`],
             ]}
           />
 
           <h2>The pricing difference</h2>
           <p>
-            Featurebase prices by seat, so a team of three on Growth is $87 a month before any extras (3 &times; $29). YouAsked Pro covers {PLANS.pro.members} team members for {ours.pro} a month ({ours.proF} at the founding price). On the other hand, Featurebase&rsquo;s free plan for one seat costs nothing, and YouAsked has no free tier for live apps.
+            Featurebase prices by seat, so a team of three on Growth is $87 a month before any extras (3 &times; $29). YouAsked Pro covers {PLANS.pro.members} team members for {ours.pro} a month (or {money(LIFETIME_PRICES.pro)} once for a lifetime licence). On the other hand, Featurebase&rsquo;s free plan for one seat costs nothing, and YouAsked has no free tier for live apps.
           </p>
 
           <Lists

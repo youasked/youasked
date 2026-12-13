@@ -16,7 +16,7 @@ import { crumbsFor } from "./Page";
 import { PricingPage } from "./Pricing";
 import { SITE } from "./content";
 import { LANDING_FAQ, PRICING_FAQ, type Faq } from "./faq";
-import { PLANS, PLAN_ORDER, price } from "./plans-view";
+import { LIFETIME_PRICES, PLANS, PLAN_ORDER, price } from "./plans-view";
 
 export type Route = {
   path: string;
@@ -105,7 +105,7 @@ export const ROUTES: Route[] = [
     path: "/pricing",
     title: "YouAsked pricing: flat plans, unlimited users and votes",
     description:
-      "Solo, Pro and Studio plans with unlimited users and votes. Founding prices, free test mode on localhost and a 14-day money-back guarantee.",
+      "Solo, Pro and Studio plans with unlimited users and votes. Monthly, yearly, or a lifetime licence paid once, free test mode on localhost and a 14-day money-back guarantee.",
     component: PricingPage,
     card: { eyebrow: "Pricing", title: "Flat plans. Unlimited users and votes.", sub: "Try it free on localhost, then pick a plan when you go live. 14-day money-back guarantee." },
     source: "apps/site/src/Pricing.tsx",
@@ -213,8 +213,8 @@ const dateFor = (path: string): string | undefined => (globalThis as { __YA_DATE
 
 const abs = (path: string) => `${SITE}${path === "/" ? "/" : path}`;
 
-function offers() {
-  return PLAN_ORDER.flatMap((k) =>
+function offers(): Record<string, unknown>[] {
+  const subscriptions = PLAN_ORDER.flatMap((k) =>
     (["month", "year"] as const).map((interval) => ({
       "@type": "Offer",
       name: `${PLANS[k].name} (${interval === "month" ? "monthly" : "yearly"})`,
@@ -231,6 +231,15 @@ function offers() {
       },
     })),
   );
+  const lifetime = (["solo", "pro"] as const).map((k) => ({
+    "@type": "Offer",
+    name: `${PLANS[k].name} (lifetime, paid once)`,
+    price: String(LIFETIME_PRICES[k]),
+    priceCurrency: "USD",
+    url: `${SITE}/pricing`,
+    availability: "https://schema.org/LimitedAvailability",
+  }));
+  return [...subscriptions, ...lifetime];
 }
 
 /** "Add YouAsked feature requests to an Expo app", from the sidebar label. */

@@ -1,4 +1,4 @@
-import { FOUNDING_SLOTS, GUARANTEE_DAYS } from "./plans-view";
+import { GUARANTEE_DAYS, LIFETIME_PRICES, LIFETIME_SLOTS, money } from "./plans-view";
 
 export type Faq = { q: string; a: string };
 
@@ -17,9 +17,14 @@ const TEST_MODE: Faq = {
   a: "Before you subscribe, your app answers widget requests only from local origins (localhost, 127.0.0.1 and *.localhost). That means you can install YouAsked, see it in your own app and send yourself a test request without paying. Visitors on your real domain see nothing until a plan is active.",
 };
 
-const FOUNDING: Faq = {
-  q: "What is the founding price?",
-  a: `The first ${FOUNDING_SLOTS} paying workspaces get a lower price that is locked for as long as they stay subscribed. After that the regular price applies to new subscribers. It's simpler and safer than a lifetime deal.`,
+const LIFETIME: Faq = {
+  q: "Can I pay once instead of subscribing?",
+  a: `Yes. A lifetime licence is ${money(LIFETIME_PRICES.solo)} for Solo or ${money(LIFETIME_PRICES.pro)} for Pro, paid once. It includes everything in the plan and every update to those features, except Heard elsewhere, which pays for every Reddit and App Store scan and stays on monthly and yearly plans. Studio is monthly or yearly only. We sell ${LIFETIME_SLOTS} licences, then close them. The ${GUARANTEE_DAYS}-day money-back guarantee applies too.`,
+};
+
+const SHUTDOWN: Faq = {
+  q: "What happens to a lifetime licence if YouAsked shuts down?",
+  a: "You get at least a year's notice and an export of everything. The server is source-available (FSL-1.1-MIT, plain MIT two years after each release), so you can run it yourself for your own apps and keep going. Lifetime means the life of the hosted service, and we'd rather say that plainly than promise forever.",
 };
 
 const GUARANTEE: Faq = {
@@ -50,7 +55,8 @@ export const LANDING_FAQ: Faq[] = [
     a: "No. Telegram gives you buttons to act on requests. Slack and Discord get a message for each request, and the web dashboard works anywhere.",
   },
   FREE_PLAN,
+  LIFETIME,
   SELF_HOST,
 ];
 
-export const PRICING_FAQ: Faq[] = [FREE_PLAN, TEST_MODE, FOUNDING, GUARANTEE, NO_PER_USER, SELF_HOST];
+export const PRICING_FAQ: Faq[] = [FREE_PLAN, TEST_MODE, LIFETIME, SHUTDOWN, GUARANTEE, NO_PER_USER, SELF_HOST];

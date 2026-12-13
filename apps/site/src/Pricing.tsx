@@ -3,33 +3,50 @@ import { useState } from "react";
 import { FaqList } from "./Sections";
 import { PRICING_FAQ } from "./faq";
 import {
-  FOUNDING_SLOTS,
   GUARANTEE_DAYS,
+  LIFETIME_PRICES,
+  LIFETIME_SLOTS,
   PLANS,
   PLAN_ORDER,
   comparisonRows,
+  lifetimeView,
   monthsFree,
   priceView,
   yearlyTag,
   money,
-  perMonth,
   planFeatures,
   price,
-  type Interval,
+  type Billing,
 } from "./plans-view";
 import { PageHead } from "./Page";
 import { Check, Reveal } from "./ui";
 
-function Toggle({ value, onChange }: { value: Interval; onChange: (v: Interval) => void }) {
+function Toggle({ value, onChange }: { value: Billing; onChange: (v: Billing) => void }) {
   return (
-    <div className="seg" role="group" aria-label="Billing period">
+    <div className="seg" role="group" aria-label="How to pay">
       <button type="button" aria-pressed={value === "month"} onClick={() => onChange("month")}>
         Monthly
       </button>
       <button type="button" aria-pressed={value === "year"} onClick={() => onChange("year")}>
         Yearly <span className="seg-tag">{yearlyTag()}</span>
       </button>
+      <button type="button" aria-pressed={value === "lifetime"} onClick={() => onChange("lifetime")}>
+        Lifetime <span className="seg-tag">pay once</span>
+      </button>
     </div>
+  );
+}
+
+/** One line under the toggle: the lifetime offer, in either mode. */
+function LifetimeChip({ on, onPick }: { on: boolean; onPick: () => void }) {
+  return on ? (
+    <span className="founding-chip">
+      <i /> Pay once, keep it. First {LIFETIME_SLOTS} licences. If YouAsked ever shuts down: a year&rsquo;s notice, an export, and the server to run yourself.
+    </span>
+  ) : (
+    <button type="button" className="founding-chip as-link" onClick={onPick}>
+      <i /> Rather not subscribe? Pay once: Solo {money(LIFETIME_PRICES.solo)}, Pro {money(LIFETIME_PRICES.pro)}
+    </button>
   );
 }
 
@@ -49,50 +66,66 @@ function Notes() {
   );
 }
 
-/** The plan cards with the Monthly/Yearly toggle. Shared by the landing page and /pricing. */
+/** The plan cards with the Monthly/Yearly/Lifetime toggle. Shared by the landing page and /pricing. */
 export function Plans() {
-  const [interval, setInterval] = useState<Interval>("year");
+  const [billing, setBilling] = useState<Billing>("year");
+  const lifetime = billing === "lifetime";
   return (
     <>
       <div className="plans-bar">
-        <Toggle value={interval} onChange={setInterval} />
-        <span className="founding-chip">
-          <i /> Founding price for the first {FOUNDING_SLOTS} workspaces, locked while you stay subscribed
-        </span>
+        <Toggle value={billing} onChange={setBilling} />
+        <LifetimeChip on={lifetime} onPick={() => setBilling("lifetime")} />
       </div>
       <div className="plans">
         {PLAN_ORDER.map((key) => {
           const p = PLANS[key];
-          const v = priceView(key, interval);
+          const life = lifetimeView(key);
+          const v = priceView(key, lifetime ? "year" : billing);
+          const dim = lifetime && !life;
           return (
-            <div className="plan" key={key} data-plan={key}>
+            <div className="plan" key={key} data-plan={key} data-dim={dim || undefined}>
               <div className="plan-top">
                 <span className="name">{p.name}</span>
-                <span className="founding-badge">Founding price</span>
+                {lifetime && life && <span className="founding-badge">Lifetime</span>}
               </div>
               <div className="plan-amt">
-                <span className="amt">
-                  {money(v.perMonth)}
-                  <small>/month</small>
-                </span>
-                {v.was !== null && (
-                  <span className="was">
-                    <s>{money(v.was)}</s>
+                {lifetime && life ? (
+                  <span className="amt">
+                    {money(life.once)}
+                    <small> once</small>
                   </span>
+                ) : (
+                  <>
+                    <span className="amt">
+                      {money(v.perMonth)}
+                      <small>/month</small>
+                    </span>
+                    {v.was !== null && (
+                      <span className="was">
+                        <s>{money(v.was)}</s>
+                      </span>
+                    )}
+                  </>
                 )}
               </div>
               <p className="plan-sub">
-                {v.billed !== null ? (
+                {lifetime && life ? (
+                  <>
+                    <b>Pay once, yours for good.</b> The price of {life.months} months on the yearly plan.
+                  </>
+                ) : dim ? (
+                  "Studio is monthly or yearly only."
+                ) : v.billed !== null ? (
                   <>
                     <b>{money(v.billed)} billed yearly.</b> You save {money(v.saves)} a year.
                   </>
                 ) : (
-                  "Founding price, billed monthly. Cancel any time."
+                  "Billed monthly. Cancel any time."
                 )}
               </p>
               <ul>
-                {planFeatures(key).map((f) => (
-                  <li key={f.label} data-soon={f.soon || undefined}>
+                {planFeatures(key, lifetime && Boolean(life)).map((f) => (
+                  <li key={f.label} data-soon={f.soon || undefined} data-off={f.off || undefined}>
                     <Check size={18} />
                     <span className="feat">
                       <span className="feat-label">
@@ -184,11 +217,11 @@ export function PricingPage() {
             </table>
           </div>
           <p className="fine">
-            Prices in US dollars. Founding prices: {money(price("solo", "month", true))}, {money(price("pro", "month", true))} and{" "}
-            {money(price("studio", "month", true))} a month for the first {FOUNDING_SLOTS} paying workspaces, locked for as long as they stay subscribed. Regular
-            prices are {money(price("solo", "month", false))}, {money(price("pro", "month", false))} and {money(price("studio", "month", false))} a month.
-            Yearly is {monthsFree("solo")} months free: {money(price("solo", "year", true))}, {money(price("pro", "year", true))} and{" "}
-            {money(price("studio", "year", true))} a year at the founding price.
+            Prices in US dollars. Monthly: {money(price("solo", "month", false))}, {money(price("pro", "month", false))} and {money(price("studio", "month", false))}.
+            Yearly is {monthsFree("solo")} months free: {money(price("solo", "year", false))}, {money(price("pro", "year", false))} and{" "}
+            {money(price("studio", "year", false))} a year. Lifetime licences are {money(LIFETIME_PRICES.solo)} for Solo and {money(LIFETIME_PRICES.pro)} for Pro, paid
+            once, for the first {LIFETIME_SLOTS} buyers. They include every update to the plan&rsquo;s features, but not Heard elsewhere. See the{" "}
+            <a href="/terms#lifetime">lifetime terms</a>.
           </p>
         </div>
       </section>
