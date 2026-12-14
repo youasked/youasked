@@ -880,3 +880,42 @@ select.input { appearance: none; background-image: url("data:image/svg+xml;utf8,
 /* ---------- email conversations */
 .via-email { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-text); white-space: nowrap; }
 .via-email svg { flex: none; }
+
+/* ---------- "Replying from your own mailbox?" BCC address on email conversations */
+.cv-bcc dd { display: grid; gap: 8px; }
+.cv-bcc-addr { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 4px 4px 10px; border-radius: 10px; background: var(--surface-2); }
+.cv-bcc-addr code { font: 12px var(--mono); color: var(--text); overflow-wrap: anywhere; min-width: 0; flex: 1; background: none; padding: 0; }
+
+/* ---------- email inbox: own sender address, BCC note, filtered emails */
+.ei-sender, .ei-bcc, .ei-filtered { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+.ei-sender .muted, .ei-bcc .muted, .ei-filtered .muted { margin: 0; }
+.ei-sender-form { flex-wrap: wrap; }
+.ei-sender-form .input { flex: 1 1 220px; min-width: 0; }
+.ei-sender-error { margin: 0; color: var(--danger, #b42318); }
+.ei-records { display: grid; gap: 8px; }
+.ei-record { display: grid; grid-template-columns: 56px 1fr 22px; gap: 10px; align-items: start; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); transition: background 0.2s ease; }
+.ei-record[data-ok] { background: color-mix(in srgb, var(--green, #1f9d55) 10%, var(--surface)); }
+.ei-record-type { font: 700 11px var(--mono); letter-spacing: 0.04em; color: var(--muted); padding-top: 4px; }
+.ei-record-kv { display: grid; gap: 6px; min-width: 0; }
+.ei-record-kv > span { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ei-record-kv small { flex: none; width: 40px; color: var(--muted); font-size: 11px; }
+.ei-record-kv code { flex: 1; min-width: 0; font: 12px var(--mono); color: var(--text); overflow-wrap: anywhere; background: none; padding: 0; }
+.ei-record-ok { color: var(--green, #1f9d55); padding-top: 3px; }
+.ei-filtered-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ei-filtered-row { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--text); cursor: pointer; font: inherit; transition: background 0.15s ease; }
+.ei-filtered-row:hover { background: color-mix(in srgb, var(--text) 6%, var(--surface-2)); }
+.ei-filtered-row .grow { display: grid; gap: 2px; min-width: 0; }
+.ei-filtered-row b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ei-filtered-row small { color: var(--muted); overflow-wrap: anywhere; }
+.ei-filtered-body { display: grid; gap: 10px; justify-items: start; padding: 10px 12px 4px; animation: ei-in 0.2s ease; }
+.ei-filtered-body p { margin: 0; white-space: pre-wrap; font-size: 14px; line-height: 1.55; max-height: 260px; overflow: auto; }
+@keyframes ei-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ei-filtered-body { animation: none; } }
+@media (max-width: 560px) {
+  .ei-record { grid-template-columns: 1fr 22px; row-gap: 8px; }
+  .ei-record-type { padding-top: 0; }
+  .ei-record-kv { grid-column: 1 / -1; gap: 10px; }
+  .ei-record-kv > span { display: grid; grid-template-columns: 1fr auto; align-items: center; row-gap: 2px; }
+  .ei-record-kv small { width: auto; }
+  .ei-record-kv code { grid-column: 1 / -1; grid-row: 2; font-size: 12.5px; }
+}

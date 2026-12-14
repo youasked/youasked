@@ -1,6 +1,7 @@
 // Email for the people who asked: when their request ships, and when the team replies.
 // Only people with a known email who aren't anonymous and haven't unsubscribed. Each person gets
 // each event once (email_log), whichever of the dashboard, Telegram or GitHub triggered it.
+import { senderAddress } from "./sender";
 import { sendEmail } from "./email";
 import { esc, requestEmail } from "./email-kit";
 import { replyAddress } from "./inbox";
@@ -180,7 +181,7 @@ export function composeReply(o: {
 
 export async function emailReply(env: Env, r: RequestRow, body: string, commentId: string, images: string[] = [], author: string | null = null): Promise<void> {
   const ctx = parseContext(r.context);
-  if (ctx?.via === "email") return emailReplyAsEmail(env, r, { subject: ctx.subject ?? r.title }, body, commentId, images);
+  if (ctx?.via === "email") return emailReplyAsEmail(env, r, { subject: ctx.subject ?? r.title }, body, commentId, images, author);
   const { results } = await env.DB.prepare(
     `SELECT DISTINCT u.id, u.email, u.name FROM users u
      WHERE ${REACHABLE} AND (u.id = ?1 OR u.id IN (SELECT user_id FROM comments WHERE request_id = ?2 AND is_team = 0 AND user_id IS NOT NULL))`,
@@ -218,14 +219,20 @@ function personaName(raw: string | null | undefined): string | null {
 
 /**
  * A conversation that started as an email gets its replies the way email people expect: a plain,
- * personal message "from <App> via YouAsked", subject "Re: <their subject>", and a Reply-To that
- * brings their answer straight back into the same conversation.
+ * personal message, subject "Re: <their subject>", and a Reply-To that brings their answer straight
+ * back into the same conversation. It comes from the app's own address once that is verified
+ * ("Aden from Keep This Day" <hello@keepthisday.com>, sender.ts), else "<App> via YouAsked".
  */
-async function emailReplyAsEmail(env: Env, r: RequestRow, o: { subject: string }, body: string, commentId: string, images: string[]): Promise<void> {
+async function emailReplyAsEmail(env: Env, r: RequestRow, o: { subject: string }, body: string, commentId: string, images: string[], author: string | null = null): Promise<void> {
   const person = await env.DB.prepare(`SELECT u.id, u.email, u.name FROM users u WHERE u.id = ? AND ${REACHABLE}`).bind(r.author_id).first<Person>();
   if (!person) return;
-  const a = await env.DB.prepare("SELECT name, email_token FROM apps WHERE id = ?").bind(r.app_id).first<Pick<AppRow, "name" | "email_token">>();
+  const a = await env.DB.prepare("SELECT name, email_token, email_from, email_from_verified, persona FROM apps WHERE id = ?")
+    .bind(r.app_id)
+    .first<Pick<AppRow, "name" | "email_token" | "email_from" | "email_from_verified" | "persona">>();
   if (!a) return;
+  const own = senderAddress(a);
+  // who replied leads the sender name and signs it: "Aden from Keep This Day", signed "Aden"
+  const who = (author ?? personaName(a.persona))?.trim().split(/\s+/)[0] || null;
   const logged = await env.DB.prepare("INSERT OR IGNORE INTO email_log (request_id, user_id, kind, created_at) VALUES (?, ?, ?, ?)")
     .bind(r.id, person.id, `reply:${commentId}`, Date.now())
     .run();
@@ -235,7 +242,7 @@ async function emailReplyAsEmail(env: Env, r: RequestRow, o: { subject: string }
   const subject = /^re:/i.test(o.subject) ? o.subject : `Re: ${o.subject}`;
   const replyTo = replyAddress(env, a, r.number) ?? undefined;
   // a reply that greets or signs off itself gets neither added again
-  const sign = endsWithSignature(body) ? "" : `${a.name} team`;
+  const sign = endsWithSignature(body) ? "" : who ?? `${a.name} team`;
   const text = `${first ? `Hi ${first},\n\n` : ""}${body}${links.length ? `\n\n${links.join("\n")}` : ""}${sign ? `\n\n${sign}` : ""}\n\n${replyTo ? "Just reply to this email to answer." : ""}`;
   const paras = body.split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>").replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#2563eb">$1</a>')}</p>`).join("");
   const pics = links.map((u) => `<p style="margin:0 0 14px"><a href="${esc(u)}"><img src="${esc(u)}" alt="" style="max-width:100%;border-radius:10px;border:1px solid #e5e7eb"></a></p>`).join("");
@@ -245,6 +252,7 @@ ${first ? `<p style="margin:0 0 14px">Hi ${esc(first)},</p>` : ""}${paras}${pics
 ${sign ? `<p style="margin:18px 0 0;color:#374151">${esc(sign)}</p>` : ""}
 <div style="margin-top:28px;padding-top:14px;border-top:1px solid #eef0f3;font-size:13px;color:#9ca3af">${replyTo ? "Just reply to this email to answer. " : ""}You wrote about “${esc(o.subject.replace(/^re:\s*/i, ""))}”.</div>
 </div></body></html>`;
-  const sent = await sendEmail(env, { to: person.email, subject, text, html, fromName: `${a.name} via YouAsked`, replyTo });
+  const fromName = own ? (who ? `${who} from ${a.name}` : a.name) : `${a.name} via YouAsked`;
+  const sent = await sendEmail(env, { to: person.email, subject, text, html, fromName, replyTo, ...(own ? { fromEmail: own } : {}) });
   if (!sent) await env.DB.prepare("DELETE FROM email_log WHERE request_id = ? AND user_id = ? AND kind = ?").bind(r.id, person.id, `reply:${commentId}`).run();
 }

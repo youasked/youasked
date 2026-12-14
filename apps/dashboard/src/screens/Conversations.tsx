@@ -6,7 +6,7 @@ import { appApi, type Comment, type Linked, type Req, type Status, type Voter, t
 import { AppUserIdFact, AttachButton, ClientFacts, Pictures, ReplyImageTray, RequestPicker, ShipDialog, StatusPopover, useReplyImages } from "../components";
 import { Link, navigate } from "../router";
 import { appUrl, useSession } from "../session";
-import { Button, Dialog, Empty, ErrorState, Icon, Skeleton, StatusChip, shortDate, timeAgo, useFail, useInterval, useLoad, useMedia, useToast } from "../ui";
+import { Button, CopyButton, Dialog, Empty, ErrorState, Icon, Skeleton, StatusChip, shortDate, timeAgo, useFail, useInterval, useLoad, useMedia, useToast } from "../ui";
 import { BuildDialog, DeleteDialog } from "./Detail";
 
 type Person = { id?: string; email: string | null; name: string | null; anonymous: boolean; appUserId?: string | null; conversations?: number };
@@ -17,6 +17,8 @@ type Thread = {
   voters: Voter[];
   author: Person | null;
   linked: Linked;
+  /** BCC this on a reply sent from your own mailbox and it's saved here. */
+  logAddress?: string | null;
 };
 
 const FILTERS = [
@@ -270,7 +272,7 @@ function ThreadPane({
     );
   }
 
-  const { request: r, comments, attachments, author, linked } = d.data;
+  const { request: r, comments, attachments, author, linked, logAddress } = d.data;
   const person: Person | null = author ?? r.author ?? null;
   const first = firstName(person);
   const group = linked && linked.conversations.length > 1 ? linked : null;
@@ -505,6 +507,15 @@ function ThreadPane({
           )}
           {r.context?.topic && <div><dt>Topic</dt><dd>{r.context.topic}</dd></div>}
           {r.context?.via === "email" && <div><dt>Arrived by email</dt><dd>{r.context.subject || r.title}<small>from {r.context.from ?? person?.email}</small></dd></div>}
+          {r.context?.via === "email" && logAddress && (
+            <div className="cv-bcc">
+              <dt>Replying from your own mailbox?</dt>
+              <dd>
+                Add this as BCC and your reply is saved here, without emailing {first} twice.
+                <span className="cv-bcc-addr"><code>{logAddress}</code><CopyButton text={logAddress} /></span>
+              </dd>
+            </div>
+          )}
           {r.context?.meta && Object.entries(r.context.meta).map(([k, v]) => <div key={k}><dt>{k[0].toUpperCase() + k.slice(1).replace(/_/g, " ")}</dt><dd>{v}</dd></div>)}
           {(person?.conversations ?? 0) > 1 && <div><dt>Conversations with {first}</dt><dd>{person!.conversations}</dd></div>}
           <AppUserIdFact id={person?.appUserId} />

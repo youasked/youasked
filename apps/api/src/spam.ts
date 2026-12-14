@@ -84,8 +84,11 @@ export async function guardContent(
   appId: string,
   kind: "request" | "comment",
   text: string,
+  /** A person already in a conversation with this app, writing back by email: never thrown away as spam. */
+  trusted = false,
 ): Promise<"ok" | "review"> {
   const verdict = judgeText(text);
+  if (verdict.kind === "spam" && trusted) return "review";
   if (verdict.kind === "spam") {
     reject(422, "looks_like_spam", "That looks like spam, so we didn't post it. Reword it and try again.");
   }

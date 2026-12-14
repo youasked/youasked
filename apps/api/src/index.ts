@@ -34,7 +34,8 @@ import { telegramConnect } from "./telegram-bot";
 import signup from "./signup";
 import hooks, { sendDigests } from "./hooks";
 import { appUserId, cleanText, decodeBase64Url, newId, replierName, safeEqual, similarity, verifySignature } from "./lib";
-import { handleEmail, inboundProof, inboxAddress, inboxDomain, newInboxToken, type SetupMessage } from "./inbox";
+import { deliver, handleEmail, inboundProof, inboxAddress, inboxDomain, logAddress, newInboxToken, type SetupMessage } from "./inbox";
+import { checkSender, cleanSenderAddress, setSender } from "./sender";
 import type { Mail } from "./mail";
 import quality, { findSimilar, purgeRequest, unsubscribe } from "./quality";
 import { removeRequests, upsertRequests } from "./semantic";
@@ -452,8 +453,55 @@ function emailInboxInfo(env: Env, a: AppRow) {
     domain: inboxDomain(env),
     lastEmailAt: a.email_last_at ?? null,
     setup,
+    // replies go out from this address once verified (GET /app/sender checks live)
+    sender: a.email_from ? { address: a.email_from, verified: Boolean(a.email_from_verified) } : null,
+    // BCC on a reply sent from your own mailbox; {n} is the conversation number
+    logAddress: logAddress(env, a, 0)?.replace("+l0@", "+l{n}@") ?? null,
   };
 }
+
+/** Reply from your own address: where it stands and the DNS records to add. */
+admin.get("/app/sender", async (c) => c.json({ sender: await checkSender(c.env, c.get("app")) }));
+
+admin.put("/app/sender", async (c) => {
+  const body = await c.req.json<{ address?: string | null }>().catch(() => ({}) as { address?: string | null });
+  const a = c.get("app");
+  if (body.address === null || body.address === "") return c.json({ sender: await checkSender(c.env, await setSender(c.env, a, null)) });
+  const address = cleanSenderAddress(body.address);
+  if (!address) fail(400, "bad_address", { message: "Enter an email address like hello@yourapp.com." });
+  const domain = address.split("@")[1];
+  if (domain === "youasked.dev" || domain.endsWith(".youasked.dev") || /^(gmail|googlemail|outlook|hotmail|live|yahoo|icloud|me|proton|protonmail)\./.test(domain)) {
+    fail(400, "own_domain_only", { message: "Use an address on your own domain, like hello@yourapp.com." });
+  }
+  const owner = await c.env.DB.prepare("SELECT app_id FROM sender_domains WHERE domain = ?").bind(domain).first<{ app_id: string }>();
+  if (owner && owner.app_id !== a.id) fail(403, "domain_taken", { message: `${domain} is already used by another app on YouAsked.` });
+  return c.json({ sender: await checkSender(c.env, await setSender(c.env, a, address)) });
+});
+
+/** Emails the spam check held back, with their text, newest first (the last 60 days). */
+admin.get("/app/inbound/filtered", async (c) => {
+  const { results } = await c.env.DB.prepare(
+    "SELECT id, from_email, subject, body, reason, created_at FROM inbound_emails WHERE app_id = ? AND status = 'rejected' AND body IS NOT NULL AND created_at > ? ORDER BY created_at DESC LIMIT 50",
+  )
+    .bind(c.get("app").id, Date.now() - 60 * 86_400_000)
+    .all<{ id: string; from_email: string; subject: string | null; body: string; reason: string | null; created_at: number }>();
+  return c.json({ emails: (results ?? []).map((r) => ({ id: r.id, from: r.from_email, subject: r.subject, body: r.body, reason: r.reason, at: r.created_at })) });
+});
+
+/** Not spam after all: turn a filtered email into its conversation (or the reply it was). */
+admin.post("/app/inbound/:id/restore", async (c) => {
+  const a = c.get("app");
+  const row = await c.env.DB.prepare("SELECT * FROM inbound_emails WHERE id = ? AND app_id = ? AND status = 'rejected' AND body IS NOT NULL")
+    .bind(c.req.param("id"), a.id)
+    .first<{ id: string; from_email: string; subject: string | null; body: string; message_id: string | null }>();
+  if (!row) fail(404, "not_found");
+  const out = await deliver(c.env, a, (req) => Promise.resolve(app.fetch(req, c.env, c.executionCtx)), {
+    from: row.from_email, name: null, subject: row.subject ?? "", messageId: null, text: row.body, note: "", t: Date.now(), trusted: true,
+  });
+  if (!out.ok) fail(502, "restore_failed", { message: "Couldn't bring this email back. Try again." });
+  await c.env.DB.prepare("UPDATE inbound_emails SET status = 'restored', request_id = ? WHERE id = ?").bind(out.requestId, row.id).run();
+  return c.json({ ok: true, requestId: out.requestId });
+});
 
 /** An https link to the app for reply emails, or null when it isn't one. */
 function appLink(value: unknown): string | null {
@@ -648,6 +696,8 @@ admin.get("/requests/:id", async (c) => {
     earlyAccess: early,
     author: author ? { id: author.id, email: author.email, name: author.name, anonymous: Boolean(author.is_anon), appUserId: appUserId(author.external_id), conversations: author.conversations } : null,
     linked: await linkedFor(c.env.DB, c.get("app").id, r),
+    // BCC this on a reply sent from your own mailbox and it's saved here (inbox.ts logTeamReply)
+    logAddress: c.get("app").email_inbox ? logAddress(c.env, c.get("app"), r.number) : null,
   });
 });
 
@@ -1318,7 +1368,7 @@ pub.post("/requests", async (c) => {
     .bind(me.id, now() - 60 * 60 * 1000)
     .first<{ n: number }>();
   if ((recent?.n ?? 0) >= 10) reject(429, "slow_down", "That's a lot of requests in an hour. Try again a bit later.");
-  const verdict = await guardContent(c.env, c.req.raw.headers, a.id, "request", `${title}\n${text}`);
+  const verdict = await guardContent(c.env, c.req.raw.headers, a.id, "request", `${title}\n${text}`, fromInbox && c.req.header("x-youasked-known") === "1");
   // Moderation holds everything for approval; text that looks off is held even when moderation is off.
   // A private conversation is never shown to anyone else, so there is nothing to hold it back from.
   const status = !priv && (a.moderation === "approve" || verdict === "review") ? "pending" : "open";
@@ -1383,7 +1433,10 @@ pub.post("/requests/:id/comments", async (c) => {
     .bind(me.id, now() - 60 * 60 * 1000)
     .first<{ n: number }>();
   if ((recent?.n ?? 0) >= 30) reject(429, "slow_down", "That's a lot of comments in an hour. Try again a bit later.");
-  if (body) await guardContent(c.env, c.req.raw.headers, c.get("app").id, "comment", body);
+  // an email reply into a person's own conversation is never thrown away as spam (see inbox.ts)
+  const inboundReply = c.req.header("x-youasked-inbound");
+  const trustedReply = Boolean(inboundReply) && safeEqual(inboundReply, await inboundProof(c.env));
+  if (body) await guardContent(c.env, c.req.raw.headers, c.get("app").id, "comment", body, trustedReply);
   const id = newId("cmt");
   const t = now();
   await c.env.DB.batch([

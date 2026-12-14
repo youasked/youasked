@@ -6,6 +6,7 @@
 //
 // Replies from the team go back by email with Reply-To <address>+r<number>@in.youasked.dev, so the
 // customer's next email threads into the same conversation.
+import { addTeamComment, loadRequestByNumber } from "./actions";
 import PostalMime, { type Email as Parsed } from "postal-mime";
 import { hmacHex, newId } from "./lib";
 import { entitlements } from "./plans";
@@ -27,6 +28,18 @@ export function replyAddress(env: Env, a: Pick<AppRow, "name"> & { email_token?:
   if (!base) return null;
   const [local, domain] = base.split("@");
   return `${local}+r${n}@${domain}`;
+}
+
+/**
+ * BCC this on a reply sent from the team's own mailbox (Gmail, Outlook) and it is saved on conversation #n
+ * as a team reply, without emailing the person again. Only accepted from the app's sender address or a
+ * team member's email.
+ */
+export function logAddress(env: Env, a: Pick<AppRow, "name"> & { email_token?: string | null }, n: number): string | null {
+  const base = inboxAddress(env, a);
+  if (!base) return null;
+  const [local, domain] = base.split("@");
+  return `${local}+l${n}@${domain}`;
 }
 
 export function newInboxToken(): string {
@@ -76,10 +89,13 @@ export function newText(parsed: Parsed): string {
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     if (/^(--|__)\s*$/.test(l)) break; // signature delimiter
+    if (/^\s*_{8,}\s*$/.test(l)) break; // Outlook puts a line of underscores above the quoted email
     if (/^On .{4,200}wrote:\s*$/i.test(l) || /^On .{4,200}$/i.test(l) && /wrote:\s*$/i.test(lines[i + 1] ?? "")) break;
     if (/^-{2,}\s*(Original Message|Forwarded message)\s*-{2,}/i.test(l)) break;
-    if (/^From: .+/i.test(l) && /^(Sent|Date): .+/i.test(lines[i + 1] ?? "")) break;
+    // "From: Name" then "Sent:" or "Date:" (the address can wrap onto its own line first)
+    if (/^\*?From:\*? .+/i.test(l) && lines.slice(i + 1, i + 4).some((x) => /^\*?(Sent|Date):\*? .+/i.test(x))) break;
     if (/^Sent from my (iPhone|iPad|Android|Galaxy|mobile)/i.test(l.trim())) break;
+    if (/^(Get Outlook for (iOS|Android)|Sent from (Outlook|Mail for Windows|Yahoo Mail))\b/i.test(l.trim())) break;
     if (/^>/.test(l)) continue;
     out.push(l);
   }
@@ -105,26 +121,44 @@ function htmlToText(html: string): string {
 export const cleanSubject = (s: string) => s.replace(/^\s*((re|fwd?|aw|sv|antw)\s*(\[\d+\])?\s*:\s*)+/i, "").replace(/\s*\[YA-\d+\]\s*/gi, " ").replace(/\s+/g, " ").trim();
 
 /** Which part of the address is the app, and which conversation (from +r<n>), if any. */
-export function parseRecipient(to: string, env: Env): { token: string; thread: number | null } | null {
+export function parseRecipient(to: string, env: Env): { token: string; thread: number | null; log?: number } | null {
   const [local, domain] = to.toLowerCase().trim().split("@");
   if (!local || domain !== inboxDomain(env)) return null;
   const [name, tag] = local.split("+");
   const token = name.split("-").pop() ?? "";
   if (!/^[a-z0-9]{8}$/.test(token)) return null;
   const n = tag?.match(/^r(\d{1,7})$/)?.[1];
-  return { token, thread: n ? Number(n) : null };
+  const l = tag?.match(/^l(\d{1,7})$/)?.[1];
+  return { token, thread: n ? Number(n) : null, ...(l ? { log: Number(l) } : {}) };
 }
 
 // ── the handler ──────────────────────────────────────────────────────────────────────────────────
 
 type Dispatch = (req: Request) => Promise<Response>;
 
-async function log(env: Env, appId: string, row: { requestId?: string | null; messageId?: string | null; from?: string | null; subject?: string | null; status: string; reason?: string | null }) {
+async function log(env: Env, appId: string, row: { requestId?: string | null; messageId?: string | null; from?: string | null; subject?: string | null; status: string; reason?: string | null; body?: string | null }) {
   await env.DB.prepare(
-    "INSERT INTO inbound_emails (id, app_id, request_id, message_id, from_email, subject, status, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO inbound_emails (id, app_id, request_id, message_id, from_email, subject, status, reason, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
   )
-    .bind(newId("ibx"), appId, row.requestId ?? null, row.messageId ?? null, row.from ?? null, (row.subject ?? "").slice(0, 200) || null, row.status, row.reason ?? null, Date.now())
+    // a filtered email keeps its text, so the team can read it and bring it back (Filtered in the dashboard)
+    .bind(newId("ibx"), appId, row.requestId ?? null, row.messageId ?? null, row.from ?? null, (row.subject ?? "").slice(0, 200) || null, row.status, row.reason ?? null, row.body ? row.body.slice(0, 4000) : null, Date.now())
     .run();
+}
+
+/** The number of this person's latest conversation whose subject matches a "Re:" subject, within 90 days. */
+async function threadBySubject(env: Env, userId: string, subject: string, t: number): Promise<number | null> {
+  if (!/^\s*(re|aw|sv|antw)\s*:/i.test(subject)) return null;
+  const want = cleanSubject(subject).toLowerCase();
+  if (!want) return null;
+  const { results } = await env.DB.prepare("SELECT number, title, context FROM requests WHERE author_id = ? AND created_at > ? ORDER BY created_at DESC LIMIT 20")
+    .bind(userId, t - 90 * 86_400_000)
+    .all<{ number: number; title: string; context: string | null }>();
+  for (const r of results ?? []) {
+    let s = "";
+    try { s = (JSON.parse(r.context ?? "{}") as { subject?: string }).subject ?? ""; } catch { /* not JSON */ }
+    if (cleanSubject(s || r.title).toLowerCase() === want) return r.number;
+  }
+  return null;
 }
 
 const b64url = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -171,6 +205,7 @@ export async function handleEmail(message: ForwardableEmailMessage, env: Env, di
     await log(env, a.id, { messageId, from, subject, status: "rejected", reason: "plan" });
     return message.setReject("This inbox needs a paid YouAsked plan");
   }
+  if (rcpt.log && from) return logTeamReply(env, a, rcpt.log, { from, name, subject, messageId, parsed });
   if (!from || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(from)) {
     await log(env, a.id, { messageId, subject, status: "dropped", reason: "no-sender" });
     return;
@@ -192,6 +227,24 @@ export async function handleEmail(message: ForwardableEmailMessage, env: Env, di
     return;
   }
 
+  const text = newText(parsed);
+  const files = (parsed.attachments ?? []).filter((f) => f.disposition !== "inline" || !f.contentId);
+  const note = files.length ? `\n\n📎 ${files.length === 1 ? "1 attachment" : `${files.length} attachments`} in the original email: ${files.map((f) => f.filename || f.mimeType).slice(0, 5).join(", ")}` : "";
+
+  await deliver(env, a, dispatch, { from, name, subject, messageId, text, note, t, thread: rcpt.thread });
+}
+
+/**
+ * Turn an email into a conversation, or a reply in one. `trusted` (restoring a filtered email from the
+ * dashboard) lets it past the spam check, like someone who has written before.
+ */
+export async function deliver(
+  env: Env,
+  a: AppRow,
+  dispatch: Dispatch,
+  m: { from: string; name: string | null; subject: string; messageId: string | null; text: string; note: string; t: number; thread?: number | null; trusted?: boolean },
+): Promise<{ ok: boolean; requestId: string | null }> {
+  const { from, name, subject, messageId, text, note, t } = m;
   // Who it is: someone the app already signed in with this email joins their own history;
   // otherwise an email-only person (marked not verified in the dashboard).
   const known = await env.DB.prepare(
@@ -200,6 +253,9 @@ export async function handleEmail(message: ForwardableEmailMessage, env: Env, di
     .bind(a.id, from)
     .first<{ external_id: string }>();
   const userId = known ? known.external_id.slice(2) : `email:${from}`;
+  const person = await env.DB.prepare("SELECT u.id FROM users u WHERE u.app_id = ? AND u.external_id = ? AND EXISTS (SELECT 1 FROM requests r WHERE r.author_id = u.id)")
+    .bind(a.id, `u:${userId}`)
+    .first<{ id: string }>();
   const sig = await hmacHex(a.secret_key, `${userId}\n${from}`);
   const headers = {
     "content-type": "application/json",
@@ -208,15 +264,15 @@ export async function handleEmail(message: ForwardableEmailMessage, env: Env, di
     "x-youasked-sig": sig,
     "x-youasked-platform": "email",
     "x-youasked-inbound": await inboundProof(env),
+    // someone who has written to this app before is never thrown away as spam, only held (spam.ts)
+    ...(person || m.trusted ? { "x-youasked-known": "1" } : {}),
   };
   const call = (path: string, body: unknown) => dispatch(new Request(`https://api.youasked.dev/v1${path}`, { method: "POST", headers, body: JSON.stringify(body) }));
 
-  const text = newText(parsed);
-  const files = (parsed.attachments ?? []).filter((f) => f.disposition !== "inline" || !f.contentId);
-  const note = files.length ? `\n\n📎 ${files.length === 1 ? "1 attachment" : `${files.length} attachments`} in the original email: ${files.map((f) => f.filename || f.mimeType).slice(0, 5).join(", ")}` : "";
-
   // A reply to one of our emails (+r<n>), or a subject with [YA-n], from the same person: same thread.
-  const n = rcpt.thread ?? (Number(subject.match(/\[YA-(\d{1,7})\]/i)?.[1] ?? 0) || null);
+  // Or "Re: <their subject>" when the team answered from their own mailbox, outside YouAsked: the
+  // person's latest conversation with that subject in the last 90 days.
+  const n = m.thread ?? (Number(subject.match(/\[YA-(\d{1,7})\]/i)?.[1] ?? 0) || null) ?? (person ? await threadBySubject(env, person.id, subject, t) : null);
   if (n) {
     const r = await env.DB.prepare(
       "SELECT r.id FROM requests r JOIN users u ON u.id = r.author_id WHERE r.app_id = ? AND r.number = ? AND u.external_id = ?",
@@ -225,9 +281,9 @@ export async function handleEmail(message: ForwardableEmailMessage, env: Env, di
       .first<{ id: string }>();
     if (r) {
       const res = await call(`/requests/${r.id}/comments`, { body: (text + note).slice(0, 1000) });
-      await log(env, a.id, { requestId: r.id, messageId, from, subject, status: res.ok ? "reply" : "rejected", reason: res.ok ? null : `api-${res.status}` });
+      await log(env, a.id, { requestId: r.id, messageId, from, subject, status: res.ok ? "reply" : "rejected", reason: res.ok ? null : `api-${res.status}`, body: res.ok ? null : text });
       if (res.ok) await env.DB.prepare("UPDATE apps SET email_last_at = ? WHERE id = ?").bind(t, a.id).run();
-      return;
+      return { ok: res.ok, requestId: r.id };
     }
   }
 
@@ -239,6 +295,44 @@ export async function handleEmail(message: ForwardableEmailMessage, env: Env, di
     context: { via: "email", from, subject: subject.slice(0, 200) },
   });
   const j = (await res.json().catch(() => ({}))) as { request?: { id?: string } };
-  await log(env, a.id, { requestId: j.request?.id ?? null, messageId, from, subject, status: res.ok ? "conversation" : "rejected", reason: res.ok ? null : `api-${res.status}` });
+  await log(env, a.id, { requestId: j.request?.id ?? null, messageId, from, subject, status: res.ok ? "conversation" : "rejected", reason: res.ok ? null : `api-${res.status}`, body: res.ok ? null : text });
   if (res.ok) await env.DB.prepare("UPDATE apps SET email_last_at = ? WHERE id = ?").bind(t, a.id).run();
+  return { ok: res.ok, requestId: j.request?.id ?? null };
+}
+
+/** A team reply sent from their own mailbox with the log address in BCC: saved on the conversation, nobody emailed. */
+async function logTeamReply(env: Env, a: AppRow, n: number, m: { from: string; name: string | null; subject: string; messageId: string | null; parsed: Parsed }): Promise<void> {
+  const team = (a.email_from && m.from === a.email_from.toLowerCase()) ||
+    Boolean(
+      await env.DB.prepare(
+        "SELECT 1 FROM members mb JOIN accounts ac ON ac.id = mb.account_id WHERE mb.workspace_id = ? AND lower(ac.email) = ?",
+      )
+        .bind(a.workspace_id ?? "", m.from)
+        .first(),
+    );
+  if (!team || !authenticated(m.parsed, m.from)) {
+    await log(env, a.id, { messageId: m.messageId, from: m.from, subject: m.subject, status: "dropped", reason: team ? "log-unauthenticated" : "log-not-team" });
+    return;
+  }
+  if (m.messageId) {
+    const seen = await env.DB.prepare("SELECT 1 FROM inbound_emails WHERE app_id = ? AND message_id = ? AND status = 'logged'").bind(a.id, m.messageId).first();
+    if (seen) return;
+  }
+  const r = await loadRequestByNumber(env.DB, a.id, n);
+  const text = newText(m.parsed);
+  if (!r || !text) {
+    await log(env, a.id, { messageId: m.messageId, from: m.from, subject: m.subject, status: "dropped", reason: r ? "empty" : "no-conversation" });
+    return;
+  }
+  // no Mail passed: the person already has this email, so nobody is emailed again
+  const first = m.name?.replace(/\s+from\s+.*$/i, "").trim().split(/\s+/)[0] || null;
+  await addTeamComment(env.DB, r, text.slice(0, 4000), undefined, { author: first });
+  await log(env, a.id, { requestId: r.id, messageId: m.messageId, from: m.from, subject: m.subject, status: "logged" });
+}
+
+/** The sender's domain passed DMARC, or DKIM signed for it (Authentication-Results added on arrival), so the From is real. */
+function authenticated(parsed: Parsed, from: string): boolean {
+  const domain = from.split("@")[1] ?? "";
+  const results = parsed.headers.filter((h) => h.key.toLowerCase() === "authentication-results").map((h) => h.value.toLowerCase());
+  return results.some((v) => /\bdmarc=pass\b/.test(v) || new RegExp(`\\bdkim=pass\\b[^;]*header\\.(d=|i=@)${domain.replace(/\./g, "\\.")}\\b`).test(v));
 }

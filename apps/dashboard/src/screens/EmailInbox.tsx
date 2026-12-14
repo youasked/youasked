@@ -2,6 +2,7 @@ import { useState } from "react";
 import { appApi, type AppInfo, type EmailInbox as Inbox } from "../api";
 import { Link } from "../router";
 import { Button, CopyButton, Icon, Switch, timeAgo, useFail, useInterval, useToast } from "../ui";
+import { FilteredEmails, SenderSettings } from "./EmailSender";
 
 type Provider = "gmail" | "workspace" | "outlook" | "cloudflare" | "other";
 const PROVIDERS: { id: Provider; label: string }[] = [
@@ -162,8 +163,19 @@ export function EmailInboxSettings({ app, info, entitled, onChange }: { app: { i
             <Steps provider={provider} address={inbox.address} />
           </div>
 
+          <SenderSettings appId={app.id} appName={app.name} initial={inbox.sender ?? null} />
+
+          <div className="ei-bcc">
+            <div className="ei-label">Replying from Gmail or Outlook instead?</div>
+            <p className="muted small">
+              Add the conversation's own address as BCC and your reply is saved on it, so you always know what was answered. Each email conversation shows its address on the right{inbox.logAddress ? <>, like <code className="ei-inline">{inbox.logAddress.replace("{n}", "12")}</code> for YA-12</> : null}. Their reply to you still lands in the same conversation.
+            </p>
+          </div>
+
+          <FilteredEmails appId={app.id} />
+
           <p className="ei-foot muted small">
-            <Icon name="mail" size={14} /> Replies are sent as “{app.name} via YouAsked”. Auto-replies, newsletters and bounces are skipped. Turning it off refuses new email but keeps this address for when you turn it back on.
+            <Icon name="mail" size={14} /> Auto-replies, newsletters and bounces are skipped. Someone who has written to you before is never filtered as spam. Turning the inbox off refuses new email but keeps this address for when you turn it back on.
           </p>
           {!waiting && (
             <div className="row">

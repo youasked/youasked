@@ -15,6 +15,8 @@ export type Email = {
   fromName?: string;
   /** Where the person's reply goes, e.g. an app's inbox address for that conversation. */
   replyTo?: string;
+  /** The app's own verified address (sender.ts) instead of hello@youasked.dev. */
+  fromEmail?: string;
 };
 
 export const FROM = { email: "hello@youasked.dev", name: "YouAsked" };
@@ -29,7 +31,7 @@ async function sendWithSes(env: Env, email: Email): Promise<boolean> {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
-      FromEmailAddress: `${quoteName(email.fromName ?? FROM.name)} <${FROM.email}>`,
+      FromEmailAddress: `${quoteName(email.fromName ?? FROM.name)} <${email.fromEmail ?? FROM.email}>`,
       Destination: { ToAddresses: [email.to] },
       ...(email.replyTo ? { ReplyToAddresses: [email.replyTo] } : {}),
       Content: {

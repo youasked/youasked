@@ -129,7 +129,7 @@ function seed() {
     app: {
       id: "app_acme", name: "Acme", publicKey: "ya_pub_8fKq2mXc4vNd7sLw", secretKey: "ya_sec_p3R9tZb6YhJe1uQa5oVx", secretShown: false,
       watermark: true, requireSignature: false, allowedOrigins: ["https://acme.app"] as string[] | null, moderation: "off", slug: "acme", publicBoard: true, description: "What we're building next at Acme, and what just shipped.",
-      emailInbox: { enabled: false, address: null as string | null, domain: "in.youasked.dev", lastEmailAt: null as number | null, setup: null as null | { from: string; subject: string; code: string | null; link: string | null; at: number } },
+      emailInbox: { enabled: false, address: null as string | null, domain: "in.youasked.dev", lastEmailAt: null as number | null, setup: null as null | { from: string; subject: string; code: string | null; link: string | null; at: number }, sender: null as null | { address: string; verified: boolean }, logAddress: "acme-8f3k2m9q+l{n}@in.youasked.dev" as string | null },
     },
     integrations: { telegram: null as null | { botUsername: string; shared: boolean; mode: string; chatTitle: string | null; pendingUntil?: number; code?: string }, github: null as null | { id: string; secret: string; repo?: string; hasToken?: boolean }, webhook: null as null | { url: string; format: string }, events: null as null | { url: string; events: string[]; secret: string } },
     members: [
@@ -317,6 +317,37 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     }
     if ("persona" in b) (s.app as any).persona = b.persona === null ? null : { name: null, role: null, avatar: null, intro: null, ...((s.app as any).persona ?? {}), ...b.persona };
     return json({ ok: true });
+  }
+
+  // Reply from your own address: the mock verifies on the second check, as if the DNS records just landed.
+  if (r === "/app/sender") {
+    const ei = s.app.emailInbox;
+    if (method === "PUT") {
+      const address = b.address ? String(b.address).trim().toLowerCase() : null;
+      if (address && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(address)) return err(400, "bad_address");
+      ei.sender = address ? { address, verified: false } : null;
+      (s as any).senderChecks = 0;
+    } else if (ei.sender) {
+      (s as any).senderChecks = ((s as any).senderChecks ?? 0) + 1;
+      if ((s as any).senderChecks >= 2) ei.sender.verified = true;
+    }
+    if (!ei.sender) return json({ sender: null });
+    const domain = ei.sender.address.split("@")[1];
+    const ok = ei.sender.verified;
+    const toks = ["k3x7q2mbz5", "p9w4t1vdn8", "f6r2y8hcl3"];
+    return json({ sender: { ...ei.sender, domain, records: [
+      ...toks.map((t) => ({ type: "CNAME", name: `${t}._domainkey.${domain}`, value: `${t}.dkim.amazonses.com`, ok })),
+      { type: "TXT", name: `_youasked.${domain}`, value: "youasked-verify=8gk2mq7xw3pz5n1rt0vb", ok },
+    ] } });
+  }
+  if (r === "/app/inbound/filtered" && method === "GET") {
+    return json({ emails: (s as any).filteredRestored ? [] : [
+      { id: "ibx_1", from: "paul@example.com", subject: "Re: Question", body: "Thanks, that works now.\n\nDo I still need the Household option for a bigger family?\n\nPaul", reason: "api-422", at: Date.now() - 2 * 86_400_000 },
+    ] });
+  }
+  if (r.startsWith("/app/inbound/") && r.endsWith("/restore") && method === "POST") {
+    (s as any).filteredRestored = true;
+    return json({ ok: true, requestId: "r_1" });
   }
 
   if (r === "/requests" && method === "GET") {

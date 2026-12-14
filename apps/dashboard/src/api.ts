@@ -111,7 +111,15 @@ export type EmailInbox = {
   lastEmailAt: number | null;
   /** The last "confirm this forwarding address" email that reached the address. */
   setup: { from: string; subject: string; code: string | null; link: string | null; at: number } | null;
+  /** Replies come from this address once its domain is verified. */
+  sender: { address: string; verified: boolean } | null;
+  /** BCC on a reply sent from your own mailbox; {n} is the conversation number. */
+  logAddress: string | null;
 };
+
+export type SenderRecord = { type: "CNAME" | "TXT"; name: string; value: string; ok: boolean };
+export type Sender = { address: string; domain: string; verified: boolean; records: SenderRecord[]; error?: string } | null;
+export type FilteredEmail = { id: string; from: string; subject: string | null; body: string; reason: string | null; at: number };
 
 export type Persona = { name: string | null; role: string | null; avatar: string | null; intro: string | null };
 

@@ -94,6 +94,10 @@ export type AppRow = {
   persona?: string | null;
   /** Where reply emails' button opens the app (https), or null. */
   app_url?: string | null;
+  /** Replies to email conversations come from this address once its domain is verified (sender.ts). */
+  email_from?: string | null;
+  email_from_verified?: number;
+  email_from_proof?: string | null;
 };
 
 export type UserRow = {
