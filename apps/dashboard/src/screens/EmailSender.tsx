@@ -4,6 +4,7 @@
 //  - "Filtered": emails the spam check held back, with their text, and a way to bring each one back.
 import { useEffect, useState } from "react";
 import { appApi, type FilteredEmail, type Sender } from "../api";
+import { navigate, useRoute } from "../router";
 import { Button, CopyButton, Icon, timeAgo, useFail, useToast } from "../ui";
 
 export function SenderSettings({ appId, appName, initial }: { appId: string; appName: string; initial: { address: string; verified: boolean } | null }) {
@@ -26,8 +27,37 @@ export function SenderSettings({ appId, appName, initial }: { appId: string; app
       setBusy(false);
     }
   };
+  const { path, query } = useRoute();
   // the DNS records are only known after a live check
-  useEffect(() => { if (initial) void check(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!initial) return;
+    const back = query.get("dns") === "back";
+    if (!back) { void check(true); return; }
+    // Back from the DNS host's approval page. It doesn't say whether the records went in, so look for them;
+    // new records can take a few seconds to show up.
+    navigate(path, true);
+    if (query.get("error")) {
+      void check(true);
+      toast("No records were added. You can add them yourself below.");
+      return;
+    }
+    let tries = 0;
+    const look = async (): Promise<void> => {
+      setBusy(true);
+      try {
+        const r = await appApi<{ sender: Sender }>(appId, "/app/sender");
+        setSender(r.sender);
+        if (r.sender?.verified) return toast("Verified. Replies now come from your address.");
+        if (++tries < 4) { setTimeout(() => void look(), 5000); return; }
+        toast("The records are added. Verifying can take a few more minutes, then press Check again.");
+      } catch (e) {
+        fail(e);
+      } finally {
+        setBusy(false);
+      }
+    };
+    void look();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async (next: string | null) => {
     setBusy(true);
@@ -61,6 +91,12 @@ export function SenderSettings({ appId, appName, initial }: { appId: string; app
           ? <>Replies go out from <b>{sender.address}</b>, signed by whoever replied, like “Aden from {appName}”. Their answers still come back here.</>
           : <>Replies go out as “{appName} via YouAsked” until you verify an address on your own domain. Then they come from it, like a normal email from you.</>}
       </p>
+      {pending && !editing && sender.connect && (
+        <div className="ei-connect">
+          <a className="btn btn-primary btn-sm" href={sender.connect.url}>Add the records with {sender.connect.host}</a>
+          <span className="muted small">You approve it on {sender.connect.host}, then come straight back here. Your current email keeps working.</span>
+        </div>
+      )}
       {editing || !sender ? (
         <form className="row ei-sender-form" onSubmit={(e) => { e.preventDefault(); void save(address.trim()); }}>
           <input className="input" type="email" inputMode="email" aria-label="Your support address" placeholder="hello@yourapp.com" value={address} maxLength={120} onChange={(e) => setAddress(e.target.value)} />
@@ -77,7 +113,11 @@ export function SenderSettings({ appId, appName, initial }: { appId: string; app
       {sender?.error && <p className="ei-sender-error small">{sender.error}</p>}
       {pending && sender.records.length > 0 && (
         <>
-          <p className="muted small">Add these records where your domain's DNS is managed (Cloudflare, Namecheap, GoDaddy, Vercel…). Your current email keeps working.</p>
+          <p className="muted small">
+            {sender.connect
+              ? "Or add them yourself:"
+              : "Add these records where your domain's DNS is managed (Cloudflare, Namecheap, GoDaddy, Vercel…). Your current email keeps working."}
+          </p>
           <div className="ei-records" role="table" aria-label="DNS records to add">
             {sender.records.map((rec) => (
               <div key={rec.name} className="ei-record" role="row" data-ok={rec.ok || undefined}>

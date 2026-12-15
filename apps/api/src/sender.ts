@@ -8,11 +8,12 @@
 //     account, so DKIM alone would let any app send as a domain someone else verified; the TXT record ties
 //     the domain to one app. The first app to prove a domain claims it (sender_domains).
 import { AwsClient } from "aws4fetch";
+import { connectLink, type Connect } from "./domain-connect";
 import { newId } from "./lib";
 import type { AppRow, Env } from "./types";
 
 export type SenderRecord = { type: "CNAME" | "TXT"; name: string; value: string; ok: boolean };
-export type SenderInfo = { address: string; domain: string; verified: boolean; records: SenderRecord[]; error?: string } | null;
+export type SenderInfo = { address: string; domain: string; verified: boolean; records: SenderRecord[]; error?: string; connect?: Connect } | null;
 
 const ADDRESS = /^[a-z0-9._%+-]{1,64}@([a-z0-9-]+\.)+[a-z]{2,}$/;
 
@@ -82,7 +83,12 @@ export async function checkSender(env: Env, a: AppRow): Promise<SenderInfo> {
   const verified = id.sending && (records[records.length - 1].ok || owner?.app_id === a.id);
   if (verified && !owner) await env.DB.prepare("INSERT OR IGNORE INTO sender_domains (domain, app_id, created_at) VALUES (?, ?, ?)").bind(domain, a.id, Date.now()).run();
   if (verified !== Boolean(a.email_from_verified)) await env.DB.prepare("UPDATE apps SET email_from_verified = ? WHERE id = ?").bind(verified ? 1 : 0, a.id).run();
-  return { address: a.email_from, domain, verified, records };
+  // one click instead of four copied records, where the domain's DNS host supports it
+  const dashboard = (env.DASHBOARD_URL ?? "https://app.youasked.dev").replace(/\/$/, "");
+  const connect = verified || records.every((r) => r.ok)
+    ? null
+    : await connectLink(env, { domain, tokens: id.tokens, proof: a.email_from_proof, returnTo: `${dashboard}/a/${a.id}/settings?dns=back` });
+  return { address: a.email_from, domain, verified, records, connect };
 }
 
 /** Start (or change) the app's sender address. Clearing it goes back to hello@youasked.dev. */

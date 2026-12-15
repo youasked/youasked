@@ -1,0 +1,20 @@
+{
+  "providerId": "youasked.dev",
+  "providerName": "YouAsked",
+  "serviceId": "email",
+  "serviceName": "Reply from your own address",
+  "version": 1,
+  "logoUrl": "https://youasked.dev/icon.svg",
+  "description": "Lets YouAsked send your replies to customers from your own address on this domain. Adds the three Amazon SES DKIM records that sign the mail, and a TXT record that ties the domain to your YouAsked app.",
+  "variableDescription": "t1, t2, t3: the Amazon SES DKIM tokens for this domain. proof: the YouAsked app's verification code.",
+  "syncBlock": false,
+  "syncPubKeyDomain": "youasked.dev",
+  "syncRedirectDomain": "app.youasked.dev",
+  "hostRequired": false,
+  "records": [
+    { "type": "CNAME", "host": "%t1%._domainkey", "pointsTo": "%t1%.dkim.amazonses.com", "ttl": 3600 },
+    { "type": "CNAME", "host": "%t2%._domainkey", "pointsTo": "%t2%.dkim.amazonses.com", "ttl": 3600 },
+    { "type": "CNAME", "host": "%t3%._domainkey", "pointsTo": "%t3%.dkim.amazonses.com", "ttl": 3600 },
+    { "type": "TXT", "host": "_youasked", "data": "youasked-verify=%proof%", "ttl": 3600, "txtConflictMatchingMode": "All" }
+  ]
+}

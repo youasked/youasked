@@ -338,7 +338,7 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     return json({ sender: { ...ei.sender, domain, records: [
       ...toks.map((t) => ({ type: "CNAME", name: `${t}._domainkey.${domain}`, value: `${t}.dkim.amazonses.com`, ok })),
       { type: "TXT", name: `_youasked.${domain}`, value: "youasked-verify=8gk2mq7xw3pz5n1rt0vb", ok },
-    ] } });
+    ], connect: ok ? null : { url: "#dns-host", host: "Cloudflare" } } });
   }
   if (r === "/app/inbound/filtered" && method === "GET") {
     return json({ emails: (s as any).filteredRestored ? [] : [

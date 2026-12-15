@@ -31,6 +31,8 @@ export type Env = {
 
   /** Encrypts stored third-party tokens (GitHub, Linear, own Telegram bots). 32 random bytes, base64. */
   TOKEN_ENC_KEY?: string;
+  /** Signs Domain Connect links (one-click DNS setup, domain-connect.ts). RSA private key, PKCS#8 PEM; public half at _dck1.youasked.dev. */
+  DC_PRIVATE_KEY?: string;
   /** Domain that receives forwarded support email (default in.youasked.dev). */
   INBOX_DOMAIN?: string;
   /** Where mail for other youasked.dev addresses goes once the catch-all points at this Worker. */

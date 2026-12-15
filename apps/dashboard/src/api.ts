@@ -118,7 +118,7 @@ export type EmailInbox = {
 };
 
 export type SenderRecord = { type: "CNAME" | "TXT"; name: string; value: string; ok: boolean };
-export type Sender = { address: string; domain: string; verified: boolean; records: SenderRecord[]; error?: string } | null;
+export type Sender = { address: string; domain: string; verified: boolean; records: SenderRecord[]; error?: string; connect?: { url: string; host: string } | null } | null;
 export type FilteredEmail = { id: string; from: string; subject: string | null; body: string; reason: string | null; at: number };
 
 export type Persona = { name: string | null; role: string | null; avatar: string | null; intro: string | null };
