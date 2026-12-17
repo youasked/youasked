@@ -48,7 +48,7 @@ function Hero() {
         <Shader className="h5-shader" />
       </div>
       <div className="h5-in">
-        <img className="h5-mark" src="/brand/mark-glass.png" alt="" width={168} height={183} />
+        <img className="h5-mark" src="/brand/mark-glass-504.webp" alt="" width={168} height={183} />
         <p className="h5-kicker">In-app feature requests and voting for React, React Native, SwiftUI and Compose apps</p>
         <h1>
           You asked.
@@ -412,7 +412,7 @@ function Closing() {
         <Shader className="h5-shader" />
       </div>
       <div className="c5-in">
-        <img className="c5-mark" src="/brand/mark-glass.png" alt="" width={132} height={144} loading="lazy" />
+        <img className="c5-mark" src="/brand/mark-glass-504.webp" alt="" width={132} height={144} loading="lazy" />
         <h2 id="c5-title">Give them a way to ask, and a reason to come back.</h2>
         <div className="h5-cta">
           <a className="pill pill-primary" href="https://app.youasked.dev">
