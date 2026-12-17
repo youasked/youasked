@@ -87,6 +87,7 @@ export const STATUS_LABEL: Record<Status, string> = {
   in_progress: "In progress",
   shipped: "Shipped",
   declined: "Not planned",
+  closed: "Closed",
   pending: "Awaiting approval",
 };
 

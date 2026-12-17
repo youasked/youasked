@@ -43,7 +43,7 @@ type Tool = {
   annotations: Ann;
   run: (x: Run, args: Record<string, unknown>) => Promise<string>;
 };
-type Status = "open" | "planned" | "in_progress" | "shipped" | "declined" | "merged" | "pending";
+type Status = "open" | "planned" | "in_progress" | "shipped" | "declined" | "closed" | "merged" | "pending";
 type Summary = {
   id: string;
   number: number;
@@ -231,16 +231,16 @@ const TOOLS: Tool[] = [
       app: APP_ARG,
       status: {
         type: "string",
-        enum: ["active", "open", "planned", "in_progress", "shipped", "declined", "all", "needs_reply"],
+        enum: ["active", "open", "planned", "in_progress", "shipped", "declined", "closed", "all", "needs_reply"],
         default: "active",
-        description: '"active" = open + planned + in_progress (default). "all" includes shipped and declined. "needs_reply" = conversations waiting on a reply from the team.',
+        description: '"active" = open + planned + in_progress (default). "all" includes shipped, declined and closed. "needs_reply" = conversations waiting on a reply from the team.',
       },
       sort: { type: "string", enum: ["votes", "newest"], default: "votes" },
       limit: { type: "integer", minimum: 1, maximum: 100, default: 20 },
     },
     annotations: READ,
     run: async (x, a) => {
-      const status = oneOf(a.status, ["active", "open", "planned", "in_progress", "shipped", "declined", "all", "needs_reply"] as const, "active", "status");
+      const status = oneOf(a.status, ["active", "open", "planned", "in_progress", "shipped", "declined", "closed", "all", "needs_reply"] as const, "active", "status");
       const waiting = status === "needs_reply";
       const sort = waiting ? "newest" : oneOf(a.sort, ["votes", "newest"] as const, "votes", "sort");
       const limit = int(a.limit, 20, 1, 100);
@@ -370,20 +370,20 @@ const TOOLS: Tool[] = [
     name: "set_status",
     title: "Change a request's status",
     description:
-      "Move a request to planned, in_progress, shipped or declined (or back to open). Moving to shipped tells everyone who asked or voted \"You asked, it's live\", once, and that can't be taken back. " +
+      "Move a request to planned, in_progress, shipped, declined or closed (or back to open). Closed means handled with nothing to build (answered, not a request, spam): it leaves the public board and the needs-reply list until the person writes again. Moving to shipped tells everyone who asked or voted \"You asked, it's live\", once, and that can't be taken back. " +
       "Add a ship note for shipped: one plain sentence saying where to find it (\"Find it in Settings, then Appearance.\"). " +
       "Usually you don't need shipped here: a commit or PR with \"closes YA-n\" does it automatically when GitHub is connected.",
     properties: {
       app: APP_ARG,
       request: requestRef,
-      status: { type: "string", enum: ["open", "planned", "in_progress", "shipped", "declined"] },
+      status: { type: "string", enum: ["open", "planned", "in_progress", "shipped", "declined", "closed"] },
       shipNote: { type: "string", maxLength: 500, description: "Shown to users with the shipped message. Write it for them, not for developers." },
     },
     required: ["request", "status"],
     // Overwrites the previous status and ship note, and shipped sends notices that can't be recalled.
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     run: async (x, a) => {
-      const status = oneOf(a.status, ["open", "planned", "in_progress", "shipped", "declined"] as const, undefined, "status");
+      const status = oneOf(a.status, ["open", "planned", "in_progress", "shipped", "declined", "closed"] as const, undefined, "status");
       const shipNote = a.shipNote === undefined ? undefined : str(a.shipNote, "shipNote", 0, 500);
       const api = await x.api(a.app);
       const r = await resolve(api, a.request);

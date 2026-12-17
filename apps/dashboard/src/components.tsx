@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { appApi, uploadReplyImage, type Attachment, type ClientInfo, type Req, type Status } from "./api";
 import { Button, CopyButton, Dialog, Icon, STATUS_LABEL, StatusChip, useFail, useKeepInView, useNarrow } from "./ui";
 
-export const PICKABLE: Status[] = ["open", "planned", "in_progress", "shipped", "declined"];
+export const PICKABLE: Status[] = ["open", "planned", "in_progress", "shipped", "declined", "closed"];
 
 /** A popover listing statuses. The caller controls when it is open, so the keyboard shortcut can open it too. */
 export function StatusPopover({ current, onPick, onClose }: { current: Status; onPick: (s: Status) => void; onClose: () => void }) {

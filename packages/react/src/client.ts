@@ -1,4 +1,4 @@
-export type Status = "open" | "planned" | "in_progress" | "shipped" | "declined" | "pending";
+export type Status = "open" | "planned" | "in_progress" | "shipped" | "declined" | "closed" | "pending";
 
 export type FeatureRequest = {
   id: string;

@@ -93,7 +93,7 @@ export const adminPage = /* html */ `<!doctype html>
 </main>
 <div class="toast" id="toast"></div>
 <script>
-const STATUSES = [["open","Open"],["planned","Planned"],["in_progress","In progress"],["shipped","Shipped"],["declined","Declined"]];
+const STATUSES = [["open","Open"],["planned","Planned"],["in_progress","In progress"],["shipped","Shipped"],["declined","Declined"],["closed","Closed"]];
 const FILTERS = [["all","All"],...STATUSES];
 let key = ""; try { key = localStorage.getItem("ya_admin_key") || ""; } catch {}
 let filter = "all";

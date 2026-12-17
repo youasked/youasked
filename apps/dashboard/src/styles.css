@@ -197,6 +197,8 @@ select.input { appearance: none; background-image: url("data:image/svg+xml;utf8,
 .chip[data-status="in_progress"] i { background: #e5a100; box-shadow: 0 0 0 3px rgba(229, 161, 0, 0.2); }
 .chip[data-status="shipped"] i { background: var(--ok); }
 .chip[data-status="declined"] i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.chip[data-status="closed"] { color: var(--muted); }
+.chip[data-status="closed"] i { background: var(--muted); opacity: 0.55; }
 .chip[data-status="pending"] { background: var(--butter-soft); color: var(--butter-text); padding: 2px 9px; border-radius: 99px; }
 .chip[data-status="pending"] i { background: var(--butter-text); }
 .chip[data-status="open"] i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--accent-text); }

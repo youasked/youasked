@@ -115,7 +115,7 @@ agent.get("/digest", async (c) => {
     (await db.prepare(`SELECT * FROM requests WHERE app_id = ? AND ${where} ORDER BY ${order} LIMIT ${limit}`).bind(appId, ...extra).all<RequestRow>()).results.map(summary);
   const [top, fresh, shipped, newVotes, newComments] = await Promise.all([
     list("status IN ('open','planned','in_progress')", "vote_count DESC, created_at DESC", 5),
-    list("created_at > ? AND status != 'merged'", "created_at DESC", 10, since),
+    list("created_at > ? AND status NOT IN ('merged','closed')", "created_at DESC", 10, since),
     list("shipped_at > ?", "shipped_at DESC", 10, since),
     db
       .prepare("SELECT COUNT(*) AS n FROM votes v JOIN requests r ON r.id = v.request_id WHERE r.app_id = ? AND v.created_at > ?")

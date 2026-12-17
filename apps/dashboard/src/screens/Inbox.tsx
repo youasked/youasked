@@ -11,6 +11,7 @@ const FILTERS: { id: string; label: string; match: (r: Req) => boolean }[] = [
   { id: "in_progress", label: "In progress", match: (r) => r.status === "in_progress" },
   { id: "shipped", label: "Shipped", match: (r) => r.status === "shipped" },
   { id: "pending", label: "Waiting for approval", match: (r) => r.status === "pending" },
+  { id: "closed", label: "Closed", match: (r) => r.status === "closed" },
   { id: "all", label: "All", match: () => true },
 ];
 
@@ -249,7 +250,7 @@ export function whoAsked(r: Req): string {
 }
 
 const emptyTitle = (f: string) =>
-  ({ open: "Nothing open right now", planned: "Nothing planned yet", in_progress: "Nothing in progress", shipped: "Nothing shipped yet", pending: "Nothing waiting for approval", all: "No requests" })[f] ?? "Nothing here";
+  ({ open: "Nothing open right now", planned: "Nothing planned yet", in_progress: "Nothing in progress", shipped: "Nothing shipped yet", pending: "Nothing waiting for approval", closed: "Nothing closed", all: "No requests" })[f] ?? "Nothing here";
 const emptyHint = (f: string) =>
   ({
     open: "New requests land here. Check All for everything else.",
@@ -257,5 +258,6 @@ const emptyHint = (f: string) =>
     in_progress: "Move a request here when you start building it.",
     shipped: "When you mark a request shipped, everyone who asked is told and it shows up here.",
     pending: "If you turn on approval, new requests wait here until you approve them.",
+    closed: "Close a request when there's nothing to build: you've answered it, it isn't a request, or it's spam. It leaves your board and the needs-reply list until the person writes again.",
     all: "",
   })[f] ?? "";

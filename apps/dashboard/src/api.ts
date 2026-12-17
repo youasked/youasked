@@ -6,7 +6,7 @@ export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefin
 /** What the person was using when they asked (set by the server from the SDK; team-only). */
 export type ClientInfo = { platform?: "ios" | "android" | "web" | "macos" | "windows"; app?: string; build?: string; os?: string; device?: string; browser?: string; sdk?: string };
 
-export type Status = "open" | "planned" | "in_progress" | "shipped" | "declined" | "pending" | "merged";
+export type Status = "open" | "planned" | "in_progress" | "shipped" | "declined" | "closed" | "pending" | "merged";
 
 export type Req = {
   id: string;

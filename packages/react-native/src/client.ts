@@ -3,7 +3,7 @@ import { clientInfoHeader } from "./platform";
 // the anonymous id is async (AsyncStorage), headers say the caller is a native app, and a 402
 // `test_mode` answer becomes its own error code. To be unified with the web package later.
 
-export type Status = "open" | "planned" | "in_progress" | "shipped" | "declined";
+export type Status = "open" | "planned" | "in_progress" | "shipped" | "declined" | "closed";
 
 export type FeatureRequest = {
   id: string;

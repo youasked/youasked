@@ -116,7 +116,8 @@ export type UserRow = {
   email_optout?: number;
 };
 
-export const STATUSES = ["open", "planned", "in_progress", "shipped", "declined"] as const;
+/** "closed" = handled, nothing left to do (answered, a question rather than a request, spam). Team-only: it leaves the board and the widget lists. */
+export const STATUSES = ["open", "planned", "in_progress", "shipped", "declined", "closed"] as const;
 /** "pending" waits for approval (moderation on); the team never picks it as a status. */
 export type Status = (typeof STATUSES)[number] | "merged" | "pending";
 

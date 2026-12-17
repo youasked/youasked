@@ -192,7 +192,7 @@ export async function sendDigests(env: Env) {
     if (!cfg.chatId || !token) continue;
     const stats = await env.DB.prepare(
       `SELECT
-         (SELECT COUNT(*) FROM requests WHERE app_id = ?1 AND created_at > ?2) AS new_requests,
+         (SELECT COUNT(*) FROM requests WHERE app_id = ?1 AND created_at > ?2 AND status NOT IN ('merged','closed')) AS new_requests,
          (SELECT COUNT(*) FROM votes v JOIN requests r ON r.id = v.request_id WHERE r.app_id = ?1 AND v.created_at > ?2) AS votes,
          (SELECT COUNT(*) FROM requests WHERE app_id = ?1 AND status = 'shipped' AND shipped_at > ?2) AS shipped`,
     )
@@ -211,7 +211,7 @@ export async function sendDigests(env: Env) {
     )
       .bind(app.id)
       .all<RequestRow>();
-    const { results: fresh } = await env.DB.prepare("SELECT title FROM requests WHERE app_id = ? AND created_at > ? AND status != 'merged' ORDER BY created_at DESC LIMIT 25")
+    const { results: fresh } = await env.DB.prepare("SELECT title FROM requests WHERE app_id = ? AND created_at > ? AND status NOT IN ('merged','closed') ORDER BY created_at DESC LIMIT 25")
       .bind(app.id, since)
       .all<{ title: string }>();
     const summary = await digestSummary(env, app.name, fresh.map((r) => r.title), heard.map((h) => h.feature));

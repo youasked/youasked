@@ -24,8 +24,8 @@ export function lastMessage(r: RequestRow & Partial<LastMessageCols>): { body: s
 }
 
 /**
- * The person is waiting on the team: they wrote last, and the team hasn't marked it done. Once a
- * request is shipped or declined, only a new message from them after that counts.
+ * The person is waiting on the team: they wrote last, and the team hasn't marked it done or closed it
+ * (closed_at). Once a request is shipped or declined, only a new message from them after that counts.
  */
 export function needsReply(r: RequestRow & Partial<LastMessageCols>): boolean {
   if (r.closed_at || r.status === "merged" || r.last_team) return false;
@@ -94,9 +94,13 @@ export async function setStatus(
   const becameShipped = status === "shipped" && r.status !== "shipped";
   const note = shipNote === undefined ? r.ship_note : shipNote;
   const shippedAt = status === "shipped" ? (r.shipped_at ?? t) : null;
+  // Closing marks every conversation done (off the needs-reply list); moving off Closed opens them again.
+  // The person writing again reopens their own conversation (closed_at = NULL) while the status stays Closed.
+  const closing = status === "closed" && r.status !== "closed";
+  const closed = closing ? "?6" : r.status === "closed" && status !== "closed" ? "NULL" : "closed_at";
   const stmts = [
-    db.prepare("UPDATE requests SET status = ?, ship_note = ?, shipped_at = ?, updated_at = ? WHERE id = ?").bind(status, note, shippedAt, t, r.id),
-    db.prepare("UPDATE requests SET status = ?, ship_note = ?, shipped_at = ?, updated_at = ? WHERE linked_to = ?").bind(status, note, shippedAt, t, r.id),
+    db.prepare(`UPDATE requests SET status = ?1, ship_note = ?2, shipped_at = ?3, updated_at = ?4, closed_at = ${closed} WHERE id = ?5`).bind(status, note, shippedAt, t, r.id, ...(closing ? [t] : [])),
+    db.prepare(`UPDATE requests SET status = ?1, ship_note = ?2, shipped_at = ?3, updated_at = ?4, closed_at = ${closed} WHERE linked_to = ?5`).bind(status, note, shippedAt, t, r.id, ...(closing ? [t] : [])),
   ];
   if (becameShipped) {
     stmts.push(

@@ -36,6 +36,7 @@ const STATUS_WORD: Record<string, string> = {
   in_progress: "In progress",
   shipped: "Shipped",
   declined: "Not planned",
+  closed: "Closed",
   merged: "Merged",
   pending: "Needs approval",
 };
@@ -148,7 +149,9 @@ export function requestCard(
     .filter((s) => s !== r.status)
     .map((s) => ({ text: s === "planned" ? "📌 Planned" : s === "in_progress" ? "🛠 In progress" : "✅ Shipped", callback_data: `s:${r.id}:${s}` }));
   const second: Button[] = [{ text: "💬 Reply", callback_data: `r:${r.id}` }];
-  if (r.status !== "shipped" && r.status !== "declined") second.push({ text: "🛠 Build it", callback_data: `b:${r.id}` });
+  if (r.status !== "shipped" && r.status !== "declined" && r.status !== "closed") second.push({ text: "🛠 Build it", callback_data: `b:${r.id}` });
+  // Answered, a question, or spam: nothing to build, and it drops off the needs-reply list.
+  if (r.status !== "closed") second.push({ text: "📁 Close", callback_data: `s:${r.id}:closed` });
   const third: Button[] = [];
   if (extra.similar) {
     // Private conversations are linked, not merged: each person keeps their own.
@@ -156,7 +159,7 @@ export function requestCard(
     third.push({ text: `${link ? "🔗 Link to" : "🔀 Merge into"} ${ref(extra.similar)}`, callback_data: `m:${r.id}:${extra.similar.id}` });
   }
   if (r.status === "shipped") third.push({ text: "✏️ Ship note", callback_data: `n:${r.id}` });
-  else if (r.status !== "declined") third.push({ text: "🚫 Decline", callback_data: `s:${r.id}:declined` });
+  else if (r.status !== "declined" && r.status !== "closed") third.push({ text: "🚫 Decline", callback_data: `s:${r.id}:declined` });
   return { text: lines.join("\n"), reply_markup: { inline_keyboard: [statusRow, second, third].filter((row) => row.length) } };
 }
 

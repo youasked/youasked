@@ -765,6 +765,8 @@ admin.patch("/requests/:id", async (c) => {
   }
   const shipNote = body.shipNote !== undefined ? cleanText(body.shipNote, 500) || null : undefined;
   const { notified } = await setStatus(c.env.DB, r, status, shipNote, mailOf(c));
+  // Picking Closed again after the person wrote back marks it done again.
+  if (body.status === "closed" && r.status === "closed" && !r.closed_at) await setDone(c.env.DB, r, true);
   const after = await loadRequest(c, r.id);
   if (body.title !== undefined || body.body !== undefined || body.private === true) c.executionCtx.waitUntil(upsertRequests(c.env, [after]));
   return c.json({ request: { ...publicRequest(after, null, true), ...shareFields(c.env, c.get("app"), after) }, notified: notified > 0, told: notified });
@@ -1245,6 +1247,7 @@ pub.get("/requests", async (c) => {
   const filter = c.req.query("status") ?? "active";
   const statuses: string[] =
     filter === "active" ? ACTIVE : filter === "all" ? [...STATUSES] : (STATUSES as readonly string[]).includes(filter) ? [filter] : ACTIVE;
+  // Closed requests are the team's housekeeping: only their author still sees them in the widget.
   const order =
     filter === "shipped" ? "r.shipped_at DESC" : sort === "new" ? "r.created_at DESC" : "r.vote_count DESC, r.created_at DESC";
   const { results } = await c.env.DB.prepare(
@@ -1252,6 +1255,7 @@ pub.get("/requests", async (c) => {
      LEFT JOIN votes v ON v.request_id = r.id AND v.user_id = ?1
      LEFT JOIN users au ON au.id = r.author_id
      WHERE r.app_id = ?2 AND ${visibleSql(a, "?1")} AND r.status IN (${statuses.map((_, i) => `?${i + 3}`).join(",")})
+       AND (r.status != 'closed' OR r.author_id = ?1)
      ORDER BY ${order} LIMIT 100`,
   )
     .bind(me?.id ?? "", a.id, ...statuses)

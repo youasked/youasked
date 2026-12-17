@@ -91,9 +91,9 @@ server.registerTool(
       "Each line has the YA number, status, votes and comment count. Then call get_request on the one you pick.",
     inputSchema: {
       status: z
-        .enum(["active", "open", "planned", "in_progress", "shipped", "declined", "all"])
+        .enum(["active", "open", "planned", "in_progress", "shipped", "declined", "closed", "all"])
         .default("active")
-        .describe('"active" = open + planned + in_progress (default). "all" includes shipped and declined.'),
+        .describe('"active" = open + planned + in_progress (default). "all" includes shipped, declined and closed.'),
       sort: z.enum(["votes", "newest"]).default("votes"),
       limit: z.number().int().min(1).max(100).default(20),
     },
@@ -241,12 +241,12 @@ server.registerTool(
   {
     title: "Change a request's status",
     description:
-      "Move a request to planned, in_progress, shipped or declined (or back to open). Moving to shipped tells everyone who asked or voted \"You asked, it's live\", once. " +
+      "Move a request to planned, in_progress, shipped, declined or closed (or back to open). Closed means handled with nothing to build (answered, not a request, spam). Moving to shipped tells everyone who asked or voted \"You asked, it's live\", once. " +
       "Add a ship note for shipped: one plain sentence saying where to find it (\"Find it in Settings → Appearance.\"). " +
       "Usually you don't need shipped here: a commit or PR with \"closes YA-n\" does it automatically when GitHub is connected.",
     inputSchema: {
       request: requestRef,
-      status: z.enum(["open", "planned", "in_progress", "shipped", "declined"]),
+      status: z.enum(["open", "planned", "in_progress", "shipped", "declined", "closed"]),
       shipNote: z.string().max(500).optional().describe("Shown to users with the shipped message. Write it for them, not for developers."),
     },
   },

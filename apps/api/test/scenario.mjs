@@ -57,7 +57,7 @@ async function interactiveFlow(label, app, hookPath, secret, chatId, botPrefix) 
   ok(card.bot === botPrefix, `${label}: card sent with the right bot token`, card.bot);
   ok(card.payload.chat_id === String(chatId) || card.payload.chat_id === chatId, `${label}: card went to the chat`);
   const labels = buttons(card).map((b) => b.text);
-  ok(labels.some((l) => l.includes("Planned")) && labels.some((l) => l.includes("Shipped")) && labels.some((l) => l.includes("Reply")) && labels.some((l) => l.includes("Build it")), `${label}: card has Planned / Shipped / Reply / Build it`, labels.join("|"));
+  ok(labels.some((l) => l.includes("Planned")) && labels.some((l) => l.includes("Shipped")) && labels.some((l) => l.includes("Reply")) && labels.some((l) => l.includes("Build it")) && labels.some((l) => l.includes("Close")), `${label}: card has Planned / Shipped / Reply / Build it / Close`, labels.join("|"));
 
   await reset();
   await press(hookPath, secret, chatId, card.mid, `s:${r.id}:planned`);
