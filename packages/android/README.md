@@ -40,6 +40,9 @@ The library needs the `INTERNET` permission; it adds it to your manifest for you
 Once, in `Application.onCreate`. Your publishable key (`ya_pub_…`) is safe to ship in the app. Get one with `npx youasked init`, or from the dashboard.
 
 ```kotlin
+import android.app.Application
+import dev.youasked.YouAsked
+
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
@@ -53,6 +56,8 @@ class App : Application() {
 Then wrap your UI once, near the root:
 
 ```kotlin
+import dev.youasked.YouAskedHost
+
 setContent {
     MyTheme {
         YouAskedHost(appName = "Acme") {
@@ -62,7 +67,7 @@ setContent {
 }
 ```
 
-That's it: a floating button appears in the corner, and tapping it opens the sheet. `YouAskedHost` also shows the cards and the nudge, below.
+Register `App` in your manifest (`android:name=".App"`) and run a debug build. You should see a round button in the bottom-right corner; tapping it opens the sheet, and a request you send reaches your dashboard. Debuggable builds run in test mode, so this works before you pick a plan. `YouAskedHost` also shows the cards and the nudge, below.
 
 Call `enableEdgeToEdge()` in your activity (the default on Android 15+). The sheet reads the keyboard and navigation bar insets itself, so the composer sits flush on the keyboard.
 
@@ -88,6 +93,9 @@ export async function GET(req: Request) {
 In the app, fetch that after sign-in and pass it in. Call it before the sheet opens, and again with `null` on sign-out:
 
 ```kotlin
+import dev.youasked.YouAsked
+import dev.youasked.YouAskedUser
+
 val identity = api.youAskedIdentity()           // your own call, behind your own auth
 YouAsked.identify(YouAskedUser(id = identity.id, name = identity.name), identity.signature)
 

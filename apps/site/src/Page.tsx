@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { COMPARISONS } from "./Compare";
+import { docByPath } from "./docs/manifest";
 
 /** Breadcrumb trail for each subpage, shown on the page and used for BreadcrumbList JSON-LD. */
 export const CRUMBS: Record<string, [name: string, href: string][]> = {
@@ -20,7 +22,11 @@ export const CRUMBS: Record<string, [name: string, href: string][]> = {
   ],
 };
 
-export function crumbsFor(path: string) {
+export function crumbsFor(path: string): [name: string, href: string][] {
+  const doc = path.startsWith("/docs/") || path.startsWith("/guides/") ? docByPath(path) : undefined;
+  if (doc) return [["Docs", "/docs"], [doc.nav, path]];
+  const vs = path.startsWith("/alternatives/") && !CRUMBS[path] ? COMPARISONS.find((c) => c.href === path) : undefined;
+  if (vs) return [["Alternatives", "/alternatives"], [vs.name, path]];
   return CRUMBS[path] ?? [];
 }
 
@@ -52,22 +58,25 @@ export function Prose({ children, className = "" }: { children: ReactNode; class
   return <div className={`prose ${className}`}>{children}</div>;
 }
 
-/** A light code block for documentation pages. */
-export function Code({ children, label }: { children: string; label?: string }) {
-  return (
-    <figure className="code">
-      {label && <figcaption>{label}</figcaption>}
-      <pre>
-        <code>{children}</code>
-      </pre>
-    </figure>
-  );
-}
+export { Code } from "./Code";
 
-export function Callout({ title, children }: { title: string; children: ReactNode }) {
+const CALLOUT_ICON = {
+  success: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  warn: <path d="M12 4l9 16H3zM12 10v4M12 17.5v.01" />,
+};
+
+/** A note in the flow of a page. `tone` "success" is for "You should see …", "warn" for gotchas. */
+export function Callout({ title, children, tone }: { title: string; children: ReactNode; tone?: "success" | "warn" }) {
   return (
-    <aside className="callout">
-      <b>{title}</b>
+    <aside className={`callout${tone ? ` is-${tone}` : ""}`}>
+      <b>
+        {tone && (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {CALLOUT_ICON[tone]}
+          </svg>
+        )}
+        {title}
+      </b>
       <div>{children}</div>
     </aside>
   );

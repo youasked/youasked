@@ -87,7 +87,7 @@ export function SupportPage() {
 
           <h2>Getting started</h2>
           <p>
-            The <a href="/docs">docs</a> cover installing the widget on React, plain websites, React Native, iOS and Android, signed users, theming, integrations and <a href="/docs#private-mode">private mode</a>.
+            The <a href="/docs">docs</a> cover installing the widget on React, plain websites, React Native, iOS and Android, signed users, theming, integrations and <a href="/docs/private-mode">private mode</a>.
           </p>
 
           <h2>AI assistants (Claude, ChatGPT)</h2>
@@ -117,7 +117,7 @@ export function TermsPage() {
 
           <h2>Subscriptions</h2>
           <p>
-            Plans bill monthly or yearly and renew until you cancel. Cancel any time and the plan runs to the end of the period you paid for. See <a href="/pricing">pricing</a> for plans.
+            Plans bill monthly or yearly and renew until you cancel, or are paid once as a lifetime licence (below). Cancel any time and the plan runs to the end of the period you paid for. See <a href="/pricing">pricing</a> for plans.
           </p>
 
           <h2>Money-back guarantee</h2>
@@ -125,8 +125,16 @@ export function TermsPage() {
             Your first payment has a 14-day money-back guarantee. Tell us within 14 days and we refund it.
           </p>
 
+          <h2 id="lifetime">Lifetime licences</h2>
+          <p>
+            A lifetime licence is a single payment for the Solo or Pro plan for one workspace, for as long as we run the hosted service. It includes the plan&rsquo;s apps, team members and
+            features, and every update we make to them. It doesn&rsquo;t include Heard elsewhere, and it can&rsquo;t be moved to another workspace. Fair use applies: it covers
+            apps of up to 25,000 people a month each; if an app grows past that, we&rsquo;ll talk with you about a subscription rather than switch anything off. If we ever
+            close the hosted service, you get at least 12 months&rsquo; notice and an export of your data, and the server&rsquo;s source is available to run yourself.
+          </p>
+
           <h2>Founding price</h2>
-          <p>The founding price lasts for as long as your subscription stays active. If it lapses, the regular price applies when you return.</p>
+          <p>Founding prices are closed to new subscribers. A workspace that already has one keeps it for as long as its subscription stays active.</p>
 
           <h2>Acceptable use</h2>
           <p>Don&rsquo;t use YouAsked to send spam or to host or distribute illegal content. We may suspend accounts that do.</p>

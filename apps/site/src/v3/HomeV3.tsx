@@ -1,11 +1,12 @@
 // The homepage. The hero film follows one real request through Graiden (our expense tracker), Telegram
 // and a commit; the sections below run the real YouAsked components in Graiden's colours.
+import { COMPARISONS } from "../Compare";
 import { useEffect, useState, type ReactNode } from "react";
 import { AskAbout, AskBar, FeatureBoard, FeatureCard, RequestButton, YouAsked } from "@youasked/react";
 import { AGENT_PROMPT, MCP_CMD } from "../content";
 import { LANDING_FAQ } from "../faq";
 import { Logo } from "../Logos";
-import { FOUNDING_SLOTS, GUARANTEE_DAYS, PLANS, PLAN_ORDER, money, planFeatures, price, priceView, yearlyTag, type Interval } from "../plans-view";
+import { GUARANTEE_DAYS, LIFETIME_PRICES, PLANS, PLAN_ORDER, lifetimeView, money, planFeatures, price, priceView, yearlyTag, type Billing } from "../plans-view";
 import { CopyButton } from "../ui";
 import { Film } from "./Film";
 import { Wordmark } from "./Mark";
@@ -55,11 +56,48 @@ export function HomeV3() {
 export const CONTACT_EMAIL = "hello@youasked.dev";
 const MENU: [label: string, href: string][] = [
   ["How it works", "/#how"],
-  ["Pricing", "/pricing"],
   ["Docs", "/docs"],
-  ["FAQ", "/#faq"],
+  ["Pricing", "/pricing"],
+  ["MCP", "/mcp"],
+  ["Alternatives", "/alternatives"],
   ["Changelog", "/changelog"],
-  ["Contact", `mailto:${CONTACT_EMAIL}`],
+];
+
+const FOOTER: [heading: string, links: [label: string, href: string][]][] = [
+  [
+    "Product",
+    [
+      ["How it works", "/#how"],
+      ["Pricing", "/pricing"],
+      ["Changelog", "/changelog"],
+      ["MCP server", "/mcp"],
+      ["Install with an agent", "/install.md"],
+    ],
+  ],
+  [
+    "Docs",
+    [
+      ["Quickstart", "/docs"],
+      ["Next.js", "/docs/nextjs"],
+      ["React", "/docs/react"],
+      ["Expo and React Native", "/docs/expo"],
+      ["iOS (SwiftUI)", "/docs/ios"],
+      ["Android (Compose)", "/docs/android"],
+      ["Any website", "/docs/web"],
+      ["REST API", "/docs/api"],
+    ],
+  ],
+  ["Compare", [["All alternatives", "/alternatives"], ...COMPARISONS.map((c): [string, string] => [`vs ${c.name}`, c.href])]],
+  [
+    "Company",
+    [
+      ["Contact", `mailto:${CONTACT_EMAIL}`],
+      ["Support", "/support"],
+      ["GitHub", "https://github.com/youasked/youasked"],
+      ["Privacy", "/privacy"],
+      ["Terms", "/terms"],
+    ],
+  ],
 ];
 
 /** The bar goes dark while it sits over a dark hero (marked data-dark), and light everywhere else. */
@@ -321,48 +359,69 @@ export function Agents() {
 /* ---------------------------------------------------------------- pricing */
 
 export function PricingRow() {
-  const [interval, setInterval] = useState<Interval>("year");
+  const [billing, setBilling] = useState<Billing>("year");
+  const lifetime = billing === "lifetime";
   return (
     <section className="v3-section v3-rule v3-tint" id="pricing">
       <div className="v3-wrap">
         <div className="v3-head">
           <h2>One flat price. Unlimited users and votes.</h2>
           <p>
-            Free on localhost while you try it. The first {FOUNDING_SLOTS} workspaces keep the founding price for as long as they stay. {GUARANTEE_DAYS}-day money-back guarantee.
+            Free on localhost while you try it. Pay monthly, yearly, or once: a lifetime licence is {money(LIFETIME_PRICES.solo)} for Solo and {money(LIFETIME_PRICES.pro)} for Pro. {GUARANTEE_DAYS}-day money-back guarantee.
           </p>
         </div>
         <div className="v3-toggle" role="tablist" aria-label="Billing period">
-          <button type="button" role="tab" aria-selected={interval === "month"} onClick={() => setInterval("month")}>
+          <button type="button" role="tab" aria-selected={billing === "month"} onClick={() => setBilling("month")}>
             Monthly
           </button>
-          <button type="button" role="tab" aria-selected={interval === "year"} onClick={() => setInterval("year")}>
+          <button type="button" role="tab" aria-selected={billing === "year"} onClick={() => setBilling("year")}>
             Yearly <em>{yearlyTag()}</em>
+          </button>
+          <button type="button" role="tab" aria-selected={lifetime} onClick={() => setBilling("lifetime")}>
+            Lifetime <em>pay once</em>
           </button>
         </div>
         <div className="v3-plans">
           {PLAN_ORDER.map((p) => {
-            const v = priceView(p, interval);
+            const v = priceView(p, lifetime ? "year" : billing);
+            const life = lifetimeView(p);
+            const dim = lifetime && !life;
             const plan = PLANS[p];
             return (
-              <div className={p === "pro" ? "v3-plan pick" : "v3-plan"} key={p}>
+              <div className={`${p === "pro" ? "v3-plan pick" : "v3-plan"}${dim ? " dim" : ""}`} key={p}>
                 <h3>{plan.name}</h3>
                 <div className="amt">
-                  {money(v.perMonth)}
-                  <span>/month</span>
-                  {v.was !== null && <s className="was-price">{money(v.was)}</s>}
+                  {lifetime && life ? (
+                    <>
+                      {money(life.once)}
+                      <span> once</span>
+                    </>
+                  ) : (
+                    <>
+                      {money(v.perMonth)}
+                      <span>/month</span>
+                      {v.was !== null && <s className="was-price">{money(v.was)}</s>}
+                    </>
+                  )}
                 </div>
                 <p className="was">
-                  {v.billed !== null ? (
+                  {lifetime && life ? (
+                    <>
+                      <b>Pay once, yours for good.</b> The price of {life.months} months on the yearly plan.
+                    </>
+                  ) : dim ? (
+                    "Studio is monthly or yearly only."
+                  ) : v.billed !== null ? (
                     <>
                       <b>{money(v.billed)} billed yearly.</b> You save {money(v.saves)} a year.
                     </>
                   ) : (
-                    "Founding price, billed monthly."
+                    "Billed monthly. Cancel any time."
                   )}
                 </p>
                 <ul>
-                  {planFeatures(p).map((f) => (
-                    <li key={f.label}>
+                  {planFeatures(p, lifetime && Boolean(life)).map((f) => (
+                    <li key={f.label} data-off={f.off || undefined}>
                       <span className="feat-label">
                         {f.label}
                         {f.soon && <em className="soon-tag">Coming soon</em>}
@@ -372,7 +431,7 @@ export function PricingRow() {
                   ))}
                 </ul>
                 <a className={p === "pro" ? "v3-btn" : "v3-btn line"} href="https://app.youasked.dev">
-                  Start with {plan.name}
+                  {dim ? "Monthly or yearly" : lifetime ? `Get ${plan.name} lifetime` : `Start with ${plan.name}`}
                 </a>
               </div>
             );
@@ -425,17 +484,22 @@ export function SiteFooter() {
   return (
     <footer className="v3-footer">
       <div className="v3-wrap v3-footer-in">
-        <Wordmark />
-        <nav aria-label="Footer">
-          <a href="/docs">Docs</a>
-          <a href="/pricing">Pricing</a>
-          <a href="/mcp">MCP</a>
-          <a href="/alternatives">Alternatives</a>
-          <a href="/changelog">Changelog</a>
-          <a href={`mailto:${CONTACT_EMAIL}`}>Contact</a>
-          <a href="/privacy">Privacy</a>
-          <a href="/terms">Terms</a>
-        </nav>
+        <div className="v3-footer-brand">
+          <Wordmark />
+          <p>In-app feature requests and voting for web, iOS and Android apps.</p>
+        </div>
+        {FOOTER.map(([heading, links]) => (
+          <nav key={heading} aria-label={heading}>
+            <h2>{heading}</h2>
+            <ul>
+              {links.map(([label, href]) => (
+                <li key={href}>
+                  <a href={href}>{label}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
       </div>
     </footer>
   );

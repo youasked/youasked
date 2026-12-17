@@ -14,6 +14,10 @@ type Env = {
 };
 
 const SITE_DEFAULT = "https://youasked.dev";
+
+// Proves youasked.dev owns the dev.youasked/* namespace in the official MCP Registry (HTTP verification).
+// Public key only; the private key is ~/.config/youasked/mcp-registry-ed25519.pem on Aden's Mac.
+const MCP_REGISTRY_AUTH = "v=MCPv1; k=ed25519; p=i+WPVfLnQqBb0joGgNRcRtY+f+8ewkCkK4VO5rhBcgQ=\n";
 const API_DEFAULT = "https://api.youasked.dev";
 
 const BOARD = /^\/([a-z0-9][a-z0-9-]{1,38}[a-z0-9])(?:\/(roadmap|changelog)|\/shipped\/(\d{1,9}))?\/?$/;
@@ -79,6 +83,10 @@ export default {
       return Response.redirect(`${site.origin}${url.pathname}${url.search}`, 301);
     }
     if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
+
+    if (url.pathname === "/.well-known/mcp-registry-auth") {
+      return new Response(MCP_REGISTRY_AUTH, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300" } });
+    }
 
     try {
       const og = OG.exec(url.pathname);

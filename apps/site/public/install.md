@@ -4,7 +4,7 @@ This guide is written for coding agents (Claude Code, Codex, Cursor) and the peo
 
 YouAsked puts feature requests inside the app. People ask and vote in a sheet that feels built in. The team hears about it in Telegram, Slack or Discord. When it ships, everyone who asked is told inside the app.
 
-**Test mode:** a new app works free straight away on `localhost` and in React Native dev builds, for up to 25 people. It goes live on real domains and in store builds once its workspace is on a plan (https://youasked.dev/pricing; every plan has a 14-day money-back guarantee). Developers claim the app with the link `npx youasked init` prints, or in the dashboard at https://app.youasked.dev.
+**Test mode:** a new app works free straight away on `localhost` (and `127.0.0.1`, `*.localhost`, `*.local`), in React Native and Expo dev builds, iOS debug builds and debuggable Android builds, for the first 25 people. Elsewhere the API answers 402 `test_mode` and the widget hides itself with one console warning. It goes live on real domains and in store builds once its workspace is on a plan (https://youasked.dev/pricing; every plan has a 14-day money-back guarantee). Developers claim the app with the link `npx youasked init` prints, or in the dashboard at https://app.youasked.dev.
 
 ## Rules
 
@@ -88,11 +88,11 @@ npm i @youasked/react-native
 npx expo install expo-haptics @react-native-async-storage/async-storage   # optional: haptics, remembered anonymous id
 ```
 
-**iOS (Swift):** in Xcode, File > Add Package Dependencies, `https://github.com/youasked/youasked`, add the `YouAsked` library. Then `YouAsked.configure(appKey:)` in the `App` init and `.youAsked()` on the root view. Entry points: `YAAskBar`, `YAFeatureCard`, `YARequestButton(.row)`, `YAAskAbout(topic:)`; open with `YouAsked.open()`. Full guide: https://youasked.dev/docs#ios
+**iOS (Swift):** in Xcode, File > Add Package Dependencies, `https://github.com/youasked/youasked`, add the `YouAsked` library. Then `YouAsked.configure(appKey:)` in the `App` init and `.youAsked()` on the root view. Entry points: `YAAskBar`, `YAFeatureCard`, `YARequestButton(.row)`, `YAAskAbout(topic:)`; open with `YouAsked.open()`. Full guide: https://youasked.dev/docs/ios
 
-**Android (Kotlin):** add `maven("https://jitpack.io")` to the repositories in `settings.gradle.kts`, then `implementation("com.github.youasked:youasked:0.1.0")`. Call `YouAsked.configure(this, appKey = …)` in `Application.onCreate` and wrap the UI in `YouAskedHost { … }`. Composables: `AskBar`, `FeatureCard`, `RequestButton`, `AskAbout`, `FeatureBoard`; open with `YouAsked.open()`. Full guide: https://youasked.dev/docs#android
+**Android (Kotlin):** add `maven("https://jitpack.io")` to the repositories in `settings.gradle.kts`, then `implementation("com.github.youasked:youasked:0.1.0")`. Call `YouAsked.configure(this, appKey = …)` in `Application.onCreate` and wrap the UI in `YouAskedHost { … }`. Composables: `AskBar`, `FeatureCard`, `RequestButton`, `AskAbout`, `FeatureBoard`; open with `YouAsked.open()`. Full guide: https://youasked.dev/docs/android
 
-**Not React on the web:** `init({ appKey })` from `@youasked/js` once in the browser (`onMounted`, `onMount`, `ngOnInit`, a Nuxt client plugin), then use the elements `<youasked-ask-bar>`, `<youasked-feature-card>`, `<youasked-request-button variant="row">`, `<youasked-ask-about topic="…">`, or `data-youasked-open` on any link. Tell Vue they're custom elements (`isCustomElement: (t) => t.startsWith("youasked-")`); in Angular add `CUSTOM_ELEMENTS_SCHEMA`. Steps 5 and 6 below are written for React; follow the same choices with these elements. Full guide: https://youasked.dev/docs#web
+**Not React on the web:** `init({ appKey })` from `@youasked/js` once in the browser (`onMounted`, `onMount`, `ngOnInit`, a Nuxt client plugin), then use the elements `<youasked-ask-bar>`, `<youasked-feature-card>`, `<youasked-request-button variant="row">`, `<youasked-ask-about topic="…">`, or `data-youasked-open` on any link. Tell Vue they're custom elements (`isCustomElement: (t) => t.startsWith("youasked-")`); in Angular add `CUSTOM_ELEMENTS_SCHEMA`. Steps 5 and 6 below are written for React; follow the same choices with these elements. Full guide: https://youasked.dev/docs/web
 
 ## 5. Add the provider once, near the root
 

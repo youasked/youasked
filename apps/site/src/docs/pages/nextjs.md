@@ -1,0 +1,166 @@
+## Set it up with one command {#init}
+
+In the project root:
+
+```pm
+run youasked init
+```
+
+It creates the app, writes both keys to `.env.local`, installs `@youasked/react`, adds a `FeatureRequests` provider in `components/feature-requests.tsx` and wraps `{children}` in your root layout (or `<Component />` in `pages/_app.tsx`). If you say your users sign in, it also writes the identity route below. Skip to [check it works](#check).
+
+## Install the package {#install}
+
+To do it by hand instead:
+
+```pm
+install @youasked/react
+```
+
+## Add your keys {#keys}
+
+Both are in the dashboard, or printed by `youasked init`:
+
+```env title=".env.local"
+NEXT_PUBLIC_YOUASKED_KEY=ya_pub_…   # publishable, safe in client code
+YOUASKED_SECRET_KEY=ya_sec_…        # server only, never ship it to the browser
+```
+
+Never give the secret key a `NEXT_PUBLIC_` prefix: Next.js would put it in the browser bundle.
+
+## Wrap your app {#wrap}
+
+The provider uses React state, so it goes in a client component:
+
+```tsx title="components/feature-requests.tsx"
+"use client";
+import type { ReactNode } from "react";
+import { YouAsked } from "@youasked/react";
+
+export function FeatureRequests({ children }: { children: ReactNode }) {
+  return <YouAsked appKey={process.env.NEXT_PUBLIC_YOUASKED_KEY!}>{children}</YouAsked>;
+}
+```
+
+Use it once in the root layout:
+
+```tsx title="app/layout.tsx"
+import type { ReactNode } from "react";
+import { FeatureRequests } from "@/components/feature-requests";
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <FeatureRequests>{children}</FeatureRequests>
+      </body>
+    </html>
+  );
+}
+```
+
+In the Pages Router, wrap the page in `pages/_app.tsx` instead (no `"use client"` needed there):
+
+```tsx title="pages/_app.tsx"
+import type { AppProps } from "next/app";
+import { FeatureRequests } from "@/components/feature-requests";
+
+export default function App({ Component, pageProps }: AppProps) {
+  return (
+    <FeatureRequests>
+      <Component {...pageProps} />
+    </FeatureRequests>
+  );
+}
+```
+
+## Check it works {#check}
+
+Run `npm run dev` and open your app on `localhost`.
+
+> **You should see:** a round chat-bubble button in the bottom-right corner of every page. Tap it, ask for something, and the request appears in your dashboard at [app.youasked.dev](https://app.youasked.dev).
+
+Nothing there? Run the doctor in the project root:
+
+```pm
+run youasked doctor
+```
+
+It checks both keys, that the package is installed, that `<FeatureRequests>` or `<YouAsked>` is in your source, and that the API accepts your keys. It also tells you whether the app is live or in [test mode](/docs/test-mode). The browser console shows a `[youasked]` warning if the app is in test mode on a non-local address. More fixes in [troubleshooting](/docs/troubleshooting).
+
+## Pick where people ask {#entry-points}
+
+The round launcher comes from `trigger="floating"`, the default. With a bottom tab bar, or if you'd rather place it yourself, pass `trigger="none"` and add an entry point anywhere inside the provider:
+
+```tsx title="app/settings/page.tsx"
+import { RequestButton } from "@youasked/react";
+
+export default function Settings() {
+  return <RequestButton variant="row" />;
+}
+```
+
+Entry points are client components, so use them in client components or pages that import them. All of them are on the [entry points](/docs/entry-points) page. With `trigger="none"` and no entry point, nothing appears.
+
+## Sign your users {#identity}
+
+If your app has sign-in, sign each user's id on your server so their requests and votes follow them, and nobody can act as someone else. Add a route that returns the signed-in user:
+
+```ts title="app/api/youasked/identity/route.ts"
+import { signUser } from "@youasked/react/server";
+
+// Replace this with however your app reads its session (NextAuth, Clerk, Supabase, …).
+async function getCurrentUser(): Promise<{ id: string; email?: string; name?: string } | null> {
+  return null;
+}
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const user = await getCurrentUser();
+  if (!user) return Response.json(null, { status: 401 });
+  const signature = await signUser(process.env.YOUASKED_SECRET_KEY!, user.id);
+  return Response.json({ user, signature });
+}
+```
+
+Then fetch it in the provider, and hold the widget with `ready` until the answer is in:
+
+```tsx title="components/feature-requests.tsx"
+"use client";
+import { useEffect, useState, type ReactNode } from "react";
+import { YouAsked } from "@youasked/react";
+import type { YouAskedUser } from "@youasked/react";
+
+type Identity = { user: YouAskedUser; signature: string };
+
+export function FeatureRequests({ children }: { children: ReactNode }) {
+  const [identity, setIdentity] = useState<Identity | null | undefined>(undefined);
+
+  useEffect(() => {
+    fetch("/api/youasked/identity")
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setIdentity)
+      .catch(() => setIdentity(null));
+  }, []);
+
+  return (
+    <YouAsked
+      appKey={process.env.NEXT_PUBLIC_YOUASKED_KEY!}
+      user={identity?.user}
+      signature={identity?.signature}
+      ready={identity !== undefined}
+    >
+      {children}
+    </YouAsked>
+  );
+}
+```
+
+Signed-out visitors get a 401, `identity` becomes `null` and they carry on anonymously. Emails, other auth libraries and native apps are on the [identity](/docs/identity) page.
+
+## Next steps {#next}
+
+- [Match your theme](/docs/theming): YouAsked reads shadcn tokens and your `.dark` class on its own.
+- [Ship from a commit](/docs/github): `closes YA-12` marks a request shipped and tells everyone who asked.
+- [Get requests on your phone](/docs/integrations) with Telegram, Slack or Discord.
+- [Go live](/docs/test-mode#going-live) when you are ready for real users.

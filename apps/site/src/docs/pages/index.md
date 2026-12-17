@@ -1,0 +1,55 @@
+## Quickstart {#quickstart}
+
+In a JavaScript project (Next.js, React, Expo, Vue, Svelte and more), run this in the project root:
+
+```pm
+run youasked init
+```
+
+It works out your framework, creates the app, writes the keys to your env file, installs the package and adds the components you pick. Then:
+
+1. Start your app on `localhost`, or a development build on a phone or simulator.
+2. Tap the round button in the corner (or the entry point you picked) and ask for something.
+3. The request lands in your dashboard at [app.youasked.dev](https://app.youasked.dev). Connect [Telegram, Slack or Discord](/docs/integrations) to get it on your phone.
+
+Not sure it worked? `npx youasked doctor` checks the keys, the install and that the API accepts them.
+
+For Swift or Kotlin, follow the [iOS](/docs/ios) or [Android](/docs/android) guide. `youasked init` in an Xcode or Gradle folder creates the app and prints the steps.
+
+## Let your coding agent do it {#agent}
+
+Paste this into Claude Code, Codex or Cursor. The agent reads [install.md](/install.md), proposes where the entry points go, and waits for your OK before changing anything.
+
+```text
+Add YouAsked to this app so people can ask for features, vote, and hear when what they asked for ships.
+
+Read https://youasked.dev/install.md and follow it from start to finish.
+```
+
+## How it fits together {#concepts}
+
+- **Two keys.** The publishable key (`ya_pub_…`) goes in your app. The secret key (`ya_sec_…`) stays on your server, where it signs users and calls the [admin API](/docs/api#admin-api).
+- **People.** Visitors are anonymous by default, one id per device. If your app has sign-in, [sign each user's id](/docs/identity) so their requests and votes follow them.
+- **Requests.** Each one gets a number like `YA-12`, votes, comments and a status: open, planned, in progress, shipped or declined.
+- **Shipping.** Mark a request shipped in the dashboard, from Telegram, through the API, or by writing [closes YA-12](/docs/github) in a commit. Everyone who asked or voted is told in your app, by email if you signed their email, and through your [webhook](/docs/webhooks).
+- **Test mode.** Until you pick a plan, an app answers on localhost and in development builds for its first 25 people. See [test mode](/docs/test-mode).
+
+## Example apps {#examples}
+
+Every SDK has a runnable example in the [repo](https://github.com/youasked/youasked):
+
+| Example | What it shows | Run it |
+|---|---|---|
+| [`packages/react-native/example`](https://github.com/youasked/youasked/tree/master/packages/react-native/example) | Every React Native component, in demo mode (no key needed) | `npm install` then `npm start` in that folder |
+| [`packages/swift/Example`](https://github.com/youasked/youasked/tree/master/packages/swift/Example) | Every SwiftUI entry point on the demo backend | `xcodegen generate`, then open `YouAskedExample.xcodeproj` |
+| [`packages/android/sample`](https://github.com/youasked/youasked/tree/master/packages/android/sample) | `YouAskedHost` and every composable, demo mode without a key | `./gradlew :sample:installDebug` in `packages/android` |
+| [`packages/react/playground`](https://github.com/youasked/youasked/tree/master/packages/react/playground) | Every React entry point against a local API | Run the API locally, `node packages/react/playground/seed.mjs`, then `npm run playground -w @youasked/react` |
+
+To try the web widget without any setup, pass `demo` to the provider: `<YouAsked demo />` runs on sample requests with a pretend team that replies, with no key and no network.
+
+## Who it is for, and limits {#limits}
+
+- Apps with users who would ask you for things: SaaS, mobile apps, side projects. It works best when you reply and ship.
+- There is no free plan. Test mode is free for trying it in your own app; going live needs a plan, with a 14-day money-back guarantee. See [pricing](/pricing).
+- YouAsked is in beta.
+- It isn't a support desk, a bug tracker or analytics. [Private mode](/docs/private-mode) is the closest it gets to support chat.

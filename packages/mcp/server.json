@@ -1,0 +1,44 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "dev.youasked/youasked",
+  "title": "YouAsked",
+  "description": "Your users' feature requests for your coding agent: list, read, reply and mark them shipped.",
+  "websiteUrl": "https://youasked.dev/mcp",
+  "repository": {
+    "url": "https://github.com/youasked/youasked",
+    "source": "github",
+    "subfolder": "packages/mcp"
+  },
+  "version": "0.2.2",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://api.youasked.dev/mcp"
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@youasked/mcp",
+      "version": "0.2.2",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "YOUASKED_SECRET_KEY",
+          "description": "Your app's secret key (ya_sec_...), from the YouAsked dashboard",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "YOUASKED_API_URL",
+          "description": "Only if you self-host the API. Defaults to https://api.youasked.dev",
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}

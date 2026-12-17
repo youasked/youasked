@@ -3,8 +3,8 @@
 //
 //   STRIPE_SECRET_KEY=sk_... node apps/api/scripts/stripe-setup.mjs <webhook-secret-file>
 //
-// Creates: one product per plan, 12 prices (3 plans x month/year x regular/founding) found later by
-// lookup_key, the billing portal configuration, and the webhook endpoint. The webhook signing
+// Creates: one product per plan, 12 prices (3 plans x month/year x regular/founding) and 2 one-time
+// lifetime prices (Solo, Pro), all found later by lookup_key, the billing portal configuration, and the webhook endpoint. The webhook signing
 // secret is written to <webhook-secret-file> (mode 600) and never printed. Stripe only reveals it
 // when the endpoint is created, so keep that file and put its contents in the Worker as
 // STRIPE_WEBHOOK_SECRET (`wrangler secret put STRIPE_WEBHOOK_SECRET < file`).
@@ -21,7 +21,14 @@ const key = process.env.STRIPE_SECRET_KEY;
 const base = (process.env.STRIPE_API_BASE ?? "https://api.stripe.com").replace(/\/$/, "");
 const secretFile = process.argv[2];
 const WEBHOOK_URL = process.env.WEBHOOK_URL ?? "https://api.youasked.dev/v1/hooks/stripe";
-const EVENTS = ["checkout.session.completed", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"];
+const EVENTS = [
+  "checkout.session.completed",
+  "checkout.session.async_payment_succeeded",
+  "charge.refunded",
+  "customer.subscription.created",
+  "customer.subscription.updated",
+  "customer.subscription.deleted",
+];
 
 if (!key) {
   console.error("Set STRIPE_SECRET_KEY in the environment.");
@@ -40,7 +47,7 @@ try {
   console.error(`Couldn't load src/plans.ts (needs Node 22.18 or newer): ${err.message}`);
   process.exit(1);
 }
-const { PLANS, PRICES, lookupKey } = plans;
+const { PLANS, PRICES, lookupKey, LIFETIME_PRICES, lifetimeLookupKey } = plans;
 
 /** Form encoding with brackets for nesting, as Stripe expects. */
 function encode(value, prefix = "", out = []) {
@@ -119,6 +126,31 @@ for (const plan of Object.keys(PLANS)) {
         }
       }
       if (!founding) portalPrices[plan].push(price.id);
+    }
+  }
+
+  // Lifetime: a one-time price. It stays out of the billing portal, which only swaps subscriptions.
+  if (LIFETIME_PRICES[plan] !== undefined) {
+    const lk = lifetimeLookupKey(plan);
+    const amount = cents(LIFETIME_PRICES[plan]);
+    const found = (await api("GET", "/prices", { lookup_keys: [lk], limit: 1 })).data[0];
+    const changed = found && (found.unit_amount !== amount || found.product !== product.id);
+    if (found && !changed) log(`price ${lk} exists`);
+    else {
+      await api("POST", "/prices", {
+        product: product.id,
+        currency: "usd",
+        unit_amount: amount,
+        lookup_key: lk,
+        transfer_lookup_key: true,
+        nickname: `${PLANS[plan].name} lifetime`,
+        metadata: { youasked_plan: plan, lifetime: "1" },
+      });
+      log(`created price ${lk} (${amount / 100} USD, one-time)`);
+      if (changed) {
+        await api("POST", `/prices/${found.id}`, { active: false });
+        log(`archived the old ${lk} (${found.unit_amount / 100} USD)`);
+      }
     }
   }
 }

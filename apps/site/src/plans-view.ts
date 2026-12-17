@@ -1,9 +1,19 @@
 // What the pricing UI shows. The numbers and limits come straight from the API's plans.ts, so the
 // site can never disagree with what billing charges.
-import { FOUNDING_SLOTS, PLANS, PRICES, type Interval, type Plan } from "../../api/src/plans";
+import { FOUNDING_SLOTS, LIFETIME_PRICES, LIFETIME_SLOTS, PLANS, PRICES, isLifetimePlan, type Interval, type Plan } from "../../api/src/plans";
 
-export { FOUNDING_SLOTS, PLANS, PRICES };
+export { FOUNDING_SLOTS, LIFETIME_PRICES, LIFETIME_SLOTS, PLANS, PRICES, isLifetimePlan };
 export type { Interval, Plan };
+
+/** How the pricing toggles pay: monthly, yearly, or once. */
+export type Billing = Interval | "lifetime";
+
+/** The one-time price, and how many months of the yearly plan it equals. null for Studio. */
+export function lifetimeView(plan: Plan) {
+  if (!isLifetimePlan(plan)) return null;
+  const once = LIFETIME_PRICES[plan];
+  return { once, months: Math.floor(once / (PRICES[plan].year / 12)) };
+}
 
 export const PLAN_ORDER: Plan[] = ["solo", "pro", "studio"];
 
@@ -32,7 +42,7 @@ export function monthsFree(plan: Plan) {
  * Yearly: what it works out to a month, the regular monthly price struck through, the amount
  * actually billed each year, and what that saves against paying monthly at the regular price.
  */
-export function priceView(plan: Plan, interval: Interval, founding = true) {
+export function priceView(plan: Plan, interval: Interval, founding = false) {
   const now = price(plan, interval, founding);
   const list = PRICES[plan].month;
   if (interval === "month") {
@@ -44,10 +54,10 @@ export function priceView(plan: Plan, interval: Interval, founding = true) {
 /** The yearly toggle's tag, e.g. "4 months free". */
 export const yearlyTag = () => `${monthsFree("solo")} months free`;
 
-export type Feature = { label: string; sub: string; soon?: boolean };
+export type Feature = { label: string; sub: string; soon?: boolean; off?: boolean };
 
 /** Bullet points on a plan card: what it is, then one plain line on what it does for you. */
-export function planFeatures(plan: Plan): Feature[] {
+export function planFeatures(plan: Plan, lifetime = false): Feature[] {
   const p = PLANS[plan];
   const apps = count(p.apps);
   return [
@@ -69,10 +79,16 @@ export function planFeatures(plan: Plan): Feature[] {
       : { label: "Shows a small “Feedback by YouAsked” line", sub: "It is a small credit at the bottom of the feedback sheet your users see. Pro and Studio can hide it." },
     ...(p.listeningApps
       ? [
-          {
-            label: `Finds requests outside your app, on ${p.listeningApps} ${p.listeningApps === 1 ? "app" : "apps"}`,
-            sub: "Heard elsewhere reads Reddit posts and App Store reviews every day and puts the feature asks in an inbox. You approve, merge or dismiss each one.",
-          },
+          lifetime
+            ? {
+                label: "Heard elsewhere",
+                sub: "Not in lifetime: it pays for every Reddit and App Store scan, so it stays on monthly and yearly plans.",
+                off: true,
+              }
+            : {
+                label: `Finds requests outside your app, on ${p.listeningApps} ${p.listeningApps === 1 ? "app" : "apps"}`,
+                sub: "Heard elsewhere reads Reddit posts and App Store reviews every day and puts the feature asks in an inbox. You approve, merge or dismiss each one.",
+              },
         ]
       : []),
     ...(p.linear ? [{ label: "Linear sync", sub: "Turn requests into Linear issues. Not available yet.", soon: true }] : []),
@@ -100,7 +116,8 @@ export function comparisonRows(): Row[] {
     { label: "Duplicate matching and weekly digest", note: "AI spots requests that mean the same thing so votes add up. A weekly summary arrives in Telegram.", values: ["Yes", "Yes", "Yes"] },
     { label: "Import and export", note: "Bring requests over from Canny, Featurebase or a CSV file, and take them with you.", values: ["Yes", "Yes", "Yes"] },
     { label: "“Feedback by YouAsked” credit", note: "A small line at the bottom of the feedback sheet your users see.", values: each((p) => (p.removeBranding ? "Removable" : "Shown")) },
-    { label: "Heard elsewhere", note: "Finds feature asks in Reddit posts and App Store reviews every day, into an inbox you approve. Number of apps it covers.", values: each((p) => (p.listeningApps ? `${p.listeningApps} ${p.listeningApps === 1 ? "app" : "apps"}` : "Not included")) },
+    { label: "Lifetime licence", note: "Pay once instead of monthly or yearly. Everything in the plan except Heard elsewhere.", values: PLAN_ORDER.map((k) => (isLifetimePlan(k) ? `${money(LIFETIME_PRICES[k])} once` : "Not offered")) as Row["values"] },
+    { label: "Heard elsewhere", note: "Finds feature asks in Reddit posts and App Store reviews every day, into an inbox you approve. Number of apps it covers. Monthly and yearly plans only.", values: each((p) => (p.listeningApps ? `${p.listeningApps} ${p.listeningApps === 1 ? "app" : "apps"}` : "Not included")) },
     { label: "Linear sync", note: "Turn requests into Linear issues.", values: each((p) => yes(p.linear, true)) },
     { label: "Custom domain for your board", note: "Serve the public board from your own address.", values: each((p) => yes(p.customDomain, true)) },
     { label: "Test mode on localhost", note: "Free, before you subscribe", values: ["Free", "Free", "Free"] },

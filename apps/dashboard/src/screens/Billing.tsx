@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { FOUNDING_SLOTS, PLANS, PRICES } from "../../../api/src/plans";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { LIFETIME_PRICES, LIFETIME_SLOTS, PLANS, PRICES, isLifetimePlan } from "../../../api/src/plans";
 import { api, type Interval, type Plan } from "../api";
 import { mockEnabled } from "../mock";
 import { navigate, useRoute } from "../router";
@@ -7,11 +7,13 @@ import { useSession } from "../session";
 import { Button, Icon, PageHead, shortDate, useFail } from "../ui";
 
 const ORDER: Plan[] = ["solo", "pro", "studio"];
+const RANK: Record<Plan, number> = { solo: 1, pro: 2, studio: 3 };
+type Choice = Interval | "lifetime";
 type PlanLimits = (typeof PLANS)[Plan];
 const unit = (n: number, one: string, many: string) => `${Number.isFinite(n) ? n : "Unlimited"} ${n === 1 ? one : many}`;
 
 /** What each plan includes, with one plain line on what it means. Same wording as the pricing page. */
-function features(L: PlanLimits): { label: string; sub: string; soon?: boolean }[] {
+function features(L: PlanLimits, lifetime: boolean): { label: string; sub: string; soon?: boolean; off?: boolean }[] {
   return [
     { label: unit(L.apps, "app", "apps"), sub: L.apps === 1 ? "One app of yours, with its own board and requests." : "Each app of yours gets its own board, requests and widget keys." },
     { label: unit(L.members, "team member", "team members"), sub: L.members === 1 ? "Just you can sign in to the dashboard." : "People who can sign in here to read, reply and ship requests." },
@@ -21,7 +23,11 @@ function features(L: PlanLimits): { label: string; sub: string; soon?: boolean }
       ? { label: "Hide the “Feedback by YouAsked” line", sub: "It is the small credit at the bottom of the feedback sheet your users see. Turn it off in Settings." }
       : { label: "Shows a small “Feedback by YouAsked” line", sub: "It is a small credit at the bottom of the feedback sheet your users see. Pro and Studio can hide it." },
     ...(L.listeningApps
-      ? [{ label: `Finds requests outside your app, on ${unit(L.listeningApps, "app", "apps")}`, sub: "Heard elsewhere reads Reddit posts and App Store reviews every day and puts the feature asks in an inbox you approve, merge or dismiss." }]
+      ? [
+          lifetime
+            ? { label: "Heard elsewhere", sub: "Not in lifetime: it pays for every Reddit and App Store scan, so it stays on monthly and yearly plans.", off: true }
+            : { label: `Finds requests outside your app, on ${unit(L.listeningApps, "app", "apps")}`, sub: "Heard elsewhere reads Reddit posts and App Store reviews every day and puts the feature asks in an inbox you approve, merge or dismiss." },
+        ]
       : []),
     ...(L.linear ? [{ label: "Linear sync", sub: "Turn requests into Linear issues. Not available yet.", soon: true }] : []),
     ...(L.customDomain ? [{ label: "Your own domain for the board", sub: "Serve your public board from an address like feedback.yourapp.com. Not available yet.", soon: true }] : []),
@@ -41,7 +47,10 @@ export function Billing() {
   const { query } = useRoute();
   const w = ws!;
   const cur = w.workspace;
-  const [interval, setInterval_] = useState<Interval>(cur.interval ?? "year");
+  const life = cur.lifetimePlan ?? null;
+  const sub = cur.subscriptionPlan ?? (life ? null : cur.live ? cur.plan : null);
+  const left = w.lifetimeLeft ?? 0;
+  const [choice, setChoice] = useState<Choice>(cur.interval ?? (life ? "lifetime" : "year"));
   const [busy, setBusy] = useState<string | null>(null);
   const [justPaid, setJustPaid] = useState(query.get("checkout") === "success");
   const [canceled, setCanceled] = useState(query.get("checkout") === "canceled");
@@ -69,7 +78,7 @@ export function Billing() {
   }, [flag]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => window.clearInterval(poll.current), []);
 
-  const founding = cur.founding || w.foundingLeft > 0;
+  const founding = cur.founding;
   const go = (url: string) => {
     if (mockEnabled()) {
       const u = new URL(url, location.origin);
@@ -80,7 +89,7 @@ export function Billing() {
   const checkout = async (plan: Plan) => {
     setBusy(plan);
     try {
-      const { url } = await api<{ url: string }>(`/v1/dash/workspaces/${wid}/checkout`, { method: "POST", body: { plan, interval } });
+      const { url } = await api<{ url: string }>(`/v1/dash/workspaces/${wid}/checkout`, { method: "POST", body: { plan, interval: choice } });
       go(url);
     } catch (e) {
       fail(e);
@@ -98,14 +107,17 @@ export function Billing() {
     }
   };
 
+  const lifetime = choice === "lifetime";
+
   return (
     <div className="page">
       <PageHead title="Billing" sub={`Plans for ${cur.name}. Unlimited users and votes on every plan.`} />
 
       {canceled && !cur.live && <div className="success-bar canceled" role="status">Checkout was canceled, so you weren't charged. Pick a plan whenever you're ready.</div>}
-      {justPaid && cur.live && (
+      {justPaid && cur.live && cur.plan && (
         <div className="success-bar" role="status">
-          <Icon name="check" size={16} /> <b>You're all set.</b> {PLANS[cur.plan!].name} is active, and your apps are live for everyone.
+          <Icon name="check" size={16} /> <b>You're all set.</b> {PLANS[cur.plan].name}
+          {life === cur.plan && !sub ? " lifetime" : ""} is active, and your apps are live for everyone.
         </div>
       )}
       {justPaid && !cur.live && (
@@ -116,13 +128,28 @@ export function Billing() {
         {cur.live && cur.plan ? (
           <>
             <div>
-              <h2>{PLANS[cur.plan].name} <span className="muted">{cur.interval === "year" ? "billed yearly" : "billed monthly"}</span>{cur.founding && <span className="badge-founding">Founding price</span>}</h2>
+              {life && (
+                <h2>
+                  {PLANS[life].name} <span className="muted">lifetime, paid once</span>
+                </h2>
+              )}
+              {sub && (
+                <h2 className={life ? "also" : undefined}>
+                  {PLANS[sub].name} <span className="muted">{cur.interval === "year" ? "billed yearly" : "billed monthly"}</span>
+                  {founding && <span className="badge-founding">Founding price</span>}
+                </h2>
+              )}
               <p className="muted">
-                {cur.status === "past_due" ? "Your last payment didn't go through. Update your card to keep things running. " : ""}
-                {cur.currentPeriodEnd ? `Renews on ${shortDate(cur.currentPeriodEnd)}.` : ""} Change plan below, or manage cards, invoices and cancellation in the billing portal.
+                {sub && cur.status === "past_due" ? "Your last payment didn't go through. Update your card to keep things running. " : ""}
+                {sub && cur.currentPeriodEnd ? `Renews on ${shortDate(cur.currentPeriodEnd)}. ` : ""}
+                {life && !sub ? "Yours for good, with every update to your plan. " : ""}
+                {life && sub && RANK[sub] <= RANK[life] ? "Your licence covers this subscription, so it ends at the period end. " : ""}
+                {sub ? "Change plan below, or manage cards, invoices and cancellation in the billing portal." : "Your receipt and invoice are in the billing portal."}
               </p>
             </div>
-            <Button busy={busy === "portal"} onClick={portal}><Icon name="card" size={16} /> Manage billing</Button>
+            {cur.hasBilling !== false && (
+              <Button busy={busy === "portal"} onClick={portal}><Icon name="card" size={16} /> {sub ? "Manage billing" : "Invoices"}</Button>
+            )}
           </>
         ) : (
           <div>
@@ -133,14 +160,15 @@ export function Billing() {
       </section>
 
       <div className="plans-head">
-        <div className="seg" role="group" aria-label="Billing interval">
-          <button data-on={interval === "month" || undefined} onClick={() => setInterval_("month")}>Monthly</button>
-          <button data-on={interval === "year" || undefined} onClick={() => setInterval_("year")}>Yearly <span className="free">{Math.round((PRICES.solo.month * 12 - PRICES.solo.year) / PRICES.solo.month)} months free</span></button>
+        <div className="seg" role="group" aria-label="How to pay">
+          <button data-on={choice === "month" || undefined} onClick={() => setChoice("month")}>Monthly</button>
+          <button data-on={choice === "year" || undefined} onClick={() => setChoice("year")}>Yearly <span className="free">{Math.round((PRICES.solo.month * 12 - PRICES.solo.year) / PRICES.solo.month)} months free</span></button>
+          <button data-on={lifetime || undefined} onClick={() => setChoice("lifetime")}>Lifetime <span className="free">pay once</span></button>
         </div>
-        {w.foundingLeft > 0 && !cur.founding && (
+        {lifetime && (
           <p className="founding" role="note">
             <span className="spark"><Icon name="spark" size={15} /></span>
-            <b>Founding price:</b> {w.foundingLeft} of {FOUNDING_SLOTS} founding spots left. It's locked for as long as you stay subscribed.
+            <b>Pay once, keep it.</b> {left > 0 ? `${left} of ${LIFETIME_SLOTS} lifetime licences left.` : "Lifetime licences have sold out."} If YouAsked ever shuts down, you get a year's notice, an export, and the server to run yourself.
           </p>
         )}
       </div>
@@ -148,53 +176,95 @@ export function Billing() {
       <ul className="plans">
         {ORDER.map((p) => {
           const L = PLANS[p];
-          const price = PRICES[p];
-          const list = price[interval];
-          const now = founding ? price.founding[interval] : list;
-          const isCurrent = cur.live && cur.plan === p && cur.interval === interval;
-          const sameButOtherInterval = cur.live && cur.plan === p && !isCurrent;
-          return (
-            <li key={p} data-current={isCurrent || undefined} data-feature={p === "pro" || undefined}>
-              <div className="plan-name">
-                <h3>{L.name}</h3>
-                <p className="muted">{BLURB[p]}</p>
+          const offered = isLifetimePlan(p);
+          const coveredByLicence = Boolean(life && RANK[p] <= RANK[life]);
+          let cta: ReactNode;
+          let priceBlock: ReactNode;
+
+          if (lifetime) {
+            const once = offered ? LIFETIME_PRICES[p] : null;
+            const monthsOfYearly = once ? Math.floor(once / (PRICES[p].year / 12)) : 0;
+            priceBlock = once ? (
+              <div className="plan-price">
+                <b>{money(once)}</b>
+                <span>once</span>
+                <small>
+                  <strong>Pay once, yours for good.</strong> The price of {monthsOfYearly} months on the yearly plan.
+                </small>
               </div>
+            ) : (
+              <div className="plan-price">
+                <b>{money(PRICES[p].year / 12)}</b>
+                <span>/month</span>
+                <small>Studio is monthly or yearly only.</small>
+              </div>
+            );
+            if (!offered) cta = <span className="current-tag muted">Monthly or yearly</span>;
+            else if (life === p || (life === "pro" && p === "solo")) cta = <span className="current-tag"><Icon name="check" size={15} /> {life === p ? "Your licence" : "Covered"}</span>;
+            else if (life === "solo" && p === "pro") cta = <span className="current-tag muted">Email hello@youasked.dev to upgrade for {money(LIFETIME_PRICES.pro - LIFETIME_PRICES.solo)}</span>;
+            else if (left <= 0) cta = <span className="current-tag muted">Sold out</span>;
+            else
+              cta = (
+                <Button kind={p === "pro" ? "primary" : "default"} busy={busy === p} onClick={() => checkout(p)}>
+                  Buy {L.name} lifetime
+                </Button>
+              );
+          } else {
+            const interval = choice as Interval;
+            const price = PRICES[p];
+            const now = founding && sub === p ? price.founding[interval] : price[interval];
+            const isCurrent = sub === p && cur.interval === interval;
+            const sameButOtherInterval = sub === p && !isCurrent;
+            priceBlock = (
               <div className="plan-price">
                 <b>{money(interval === "year" ? now / 12 : now)}</b>
                 <span>/month</span>
-                {(interval === "year" || founding) && price.month > (interval === "year" ? now / 12 : now) && <s>{money(price.month)}</s>}
+                {price.month > (interval === "year" ? now / 12 : now) && <s>{money(price.month)}</s>}
                 {interval === "year" ? (
                   <small>
                     <strong>{money(now)} billed yearly.</strong> You save {money(price.month * 12 - now)} a year.
                   </small>
                 ) : (
-                  founding && <small>Founding price, billed monthly.</small>
+                  <small>Billed monthly. Cancel any time.</small>
                 )}
               </div>
+            );
+            if (isCurrent) cta = <span className="current-tag"><Icon name="check" size={15} /> Your plan</span>;
+            else if (coveredByLicence) cta = <span className="current-tag"><Icon name="check" size={15} /> Covered by your licence</span>;
+            else
+              cta = (
+                <Button kind={p === "pro" ? "primary" : "default"} busy={busy === p} onClick={() => (sub ? portal() : checkout(p))}>
+                  {sameButOtherInterval ? `Switch to ${interval === "year" ? "yearly" : "monthly"}` : sub ? `Switch to ${L.name}` : `Choose ${L.name}`}
+                </Button>
+              );
+          }
+
+          const isMine = lifetime ? life === p : sub === p && cur.interval === choice;
+          return (
+            <li key={p} data-current={isMine || undefined} data-feature={p === "pro" || undefined} data-dim={(lifetime && !offered) || undefined}>
+              <div className="plan-name">
+                <h3>{L.name}</h3>
+                <p className="muted">{BLURB[p]}</p>
+              </div>
+              {priceBlock}
               <ul className="plan-feats">
-                {features(L).map((f) => (
-                  <li key={f.label}>
+                {features(L, lifetime && offered).map((f) => (
+                  <li key={f.label} data-off={f.off || undefined}>
                     <b>{f.label}</b>
                     {f.soon && <em className="soon-tag">Coming soon</em>}
                     <small>{f.sub}</small>
                   </li>
                 ))}
               </ul>
-              <div className="plan-cta">
-                {isCurrent ? (
-                  <span className="current-tag"><Icon name="check" size={15} /> Your plan</span>
-                ) : (
-                  <Button kind={p === "pro" ? "primary" : "default"} busy={busy === p} onClick={() => checkout(p)}>
-                    {sameButOtherInterval ? `Switch to ${interval === "year" ? "yearly" : "monthly"}` : cur.live ? `Switch to ${L.name}` : `Choose ${L.name}`}
-                  </Button>
-                )}
-              </div>
+              <div className="plan-cta">{cta}</div>
             </li>
           );
         })}
       </ul>
 
-      <p className="guarantee"><Icon name="check" size={15} /> 14-day money-back guarantee. Not for you? Email us within 14 days and we refund you, no questions.</p>
+      <p className="guarantee">
+        <Icon name="check" size={15} /> 14-day money-back guarantee, lifetime included. Not for you? Email us within 14 days and we refund you, no questions.
+      </p>
     </div>
   );
 }

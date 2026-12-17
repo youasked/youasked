@@ -120,10 +120,11 @@ export default function FeedbackScreen() {
 | `demo` | Fake data, no network |
 | `apiUrl` | Defaults to `https://api.youasked.dev` |
 | `captureScreenshot` | Optional "Show us" button, see below |
+| `pickImage` | Optional: lets people attach pictures to replies (up to 4, PNG, JPEG or WebP, 2 MB each). Return `{ uri }` from a picker such as `expo-image-picker`, or null if they cancel |
 
 ## Signed-in users
 
-Without this, people are anonymous (one ID per install). With sign-in, sign the user ID on your server so nobody can vote as someone else. On your server (Node 18+, an edge function, Bun or Deno):
+Without this, people are anonymous (one ID per install). With sign-in, sign the user ID on your server so nobody can vote as someone else. On your server (Node 18+, an edge function, Bun or Deno), with `@youasked/react` installed there for its `signUser` helper:
 
 ```ts
 import { signUser } from "@youasked/react/server";

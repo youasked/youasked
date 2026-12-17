@@ -2,7 +2,7 @@
 
 Feature requests your users can vote on, built into your React app. People ask and vote without leaving the app, you hear about it on your phone, and everyone who asked is told when it ships.
 
-Site and live demo: https://youasked.adenteo.workers.dev
+Site and live demo: https://youasked.dev. Docs: https://youasked.dev/docs
 
 ## Set up
 

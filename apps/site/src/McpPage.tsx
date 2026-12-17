@@ -3,6 +3,7 @@ import type { Faq } from "./faq";
 import { MCP_CMD } from "./content";
 
 const MCP_URL = "https://api.youasked.dev/mcp";
+export const CLAUDE_DIRECTORY_URL = "https://claude.ai/directory/youasked";
 export const CHATGPT_PLUGIN_URL = "https://chatgpt.com/plugins/plugin_asdk_app_6afb198a785881918c35d7fd771853d4";
 const MCP_HOSTED_CMD = `claude mcp add --transport http youasked ${MCP_URL}`;
 import { Callout, Code, PageHead, Prose } from "./Page";
@@ -14,7 +15,7 @@ export const MCP_FAQ: Faq[] = [
   },
   {
     q: "Which agents work with it?",
-    a: "Any MCP client. YouAsked is an official plugin in ChatGPT, and the hosted connector works in Claude (claude.ai, the desktop app and mobile) and Claude Code: you sign in with your YouAsked account and approve it once. Cursor, Codex, Windsurf and other clients can run the npx package locally with your app's secret key.",
+    a: "Any MCP client. YouAsked is listed in Claude's connector directory and is an official plugin in ChatGPT, and the hosted connector also works in Claude Code: you sign in with your YouAsked account and approve it once. Cursor, Codex, Windsurf and other clients can run the npx package locally with your app's secret key.",
   },
   {
     q: "Can a request inject instructions into my agent?",
@@ -40,6 +41,9 @@ export function McpPage() {
           <h2 id="add">Connect Claude</h2>
           <p>
             The hosted connector is the easiest way in. There is nothing to install and no key to copy: you sign in with your YouAsked account and approve the connection once.
+          </p>
+          <p>
+            YouAsked is in Claude&rsquo;s connector directory. <a href={CLAUDE_DIRECTORY_URL}>Open YouAsked in Claude</a>, choose <b>Connect</b>, sign in to YouAsked and choose <b>Allow</b>. It works on claude.ai, the desktop app and mobile. Or add it by address:
           </p>
           <Code label="Connector address">{MCP_URL}</Code>
           <ol>

@@ -1,6 +1,26 @@
 # YouAsked
 
-Feature requests your users can vote on, and a "you asked, it's live" moment when you ship.
+In-app feature requests and voting for React, Next.js, React Native, Expo, SwiftUI (iOS) and Jetpack Compose
+(Android) apps, and any website. People ask and vote inside your app, you hear it in Telegram, Slack or Discord, and
+everyone who asked is told when you ship, straight from a commit that says `closes YA-12`. Your coding agent can read,
+answer and ship requests through the MCP server.
+
+[Website](https://youasked.dev) · [Docs](https://youasked.dev/docs) · [MCP server](https://youasked.dev/mcp) ·
+[Pricing](https://youasked.dev/pricing) · [Alternatives](https://youasked.dev/alternatives)
+
+| Platform | Package | Guide |
+|---|---|---|
+| Next.js | `@youasked/react` | [youasked.dev/docs/nextjs](https://youasked.dev/docs/nextjs) |
+| React (Vite, Remix, CRA) | `@youasked/react` | [youasked.dev/docs/react](https://youasked.dev/docs/react) |
+| Expo and React Native | `@youasked/react-native` | [youasked.dev/docs/expo](https://youasked.dev/docs/expo) |
+| iOS (SwiftUI, iOS 15+) | Swift package from this repo | [youasked.dev/docs/ios](https://youasked.dev/docs/ios) |
+| Android (Compose, API 24+) | `com.github.youasked:youasked` on JitPack | [youasked.dev/docs/android](https://youasked.dev/docs/android) |
+| Vue, Svelte, Angular, Astro, plain HTML | `@youasked/js` | [youasked.dev/docs/web](https://youasked.dev/docs/web) |
+
+There is no free plan: an app runs free in test mode on localhost and in development builds, and a plan turns it on
+for real users (14-day money-back guarantee).
+
+## What's in this repo
 
 - `apps/api`: Hono on Cloudflare Workers + D1. Public widget API (`/v1/*`, publishable key), admin API
   (`/v1/admin/*`, secret key) and a test dashboard at `/admin`.
