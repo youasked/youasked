@@ -15,7 +15,7 @@ import {
 import { fail, requireApp, type AppEnv } from "./app-auth";
 import { buildFor, handoff } from "./build";
 import { cleanText, newId } from "./lib";
-import { esc, requestCard, rememberMessage, tg, tgUpload } from "./notify";
+import { esc, openBotToken, requestCard, rememberMessage, tg, tgUpload } from "./notify";
 import { STATUSES, type AppRow, type Env, type Status, type TelegramConfig } from "./types";
 
 export const SHARED_BOT = "youasked_bot";
@@ -275,7 +275,8 @@ async function bindSharedChat(env: Env, appId: string, chatId: string, title: st
   if (existing) {
     const old = JSON.parse(existing.config) as TelegramConfig;
     // The previous own bot would keep sending updates to a webhook that no longer routes anywhere.
-    if (!old.shared && old.interactive !== false && old.botToken) await tg(env, old.botToken, "deleteWebhook", {});
+    const oldToken = old.shared ? null : await openBotToken(env, old.botToken);
+    if (old.interactive !== false && oldToken) await tg(env, oldToken, "deleteWebhook", {});
     await env.DB.prepare("UPDATE integrations SET config = ? WHERE id = ?").bind(JSON.stringify(config), existing.id).run();
   } else {
     await env.DB.prepare("INSERT INTO integrations (id, app_id, kind, config, created_at) VALUES (?, ?, 'telegram', ?, ?)")

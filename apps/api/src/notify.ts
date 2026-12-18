@@ -2,6 +2,7 @@
 // buttons to act on them) and in plain Slack/Discord/JSON webhooks.
 import { ref } from "./actions";
 import { appUserId } from "./lib";
+import { decryptToken, encryptToken } from "./crypto";
 import { clientLine } from "./client-info";
 import { parseContext, type Env, type Integration, type RequestRow, type Status, type TelegramConfig, type WebhookConfig } from "./types";
 
@@ -77,8 +78,49 @@ export async function tgUpload(env: Env, token: string, method: string, form: Fo
 }
 
 /** The token to call Telegram with: the shared bot's for shared chats, the app's own otherwise. */
-export function botTokenFor(env: Env, cfg: TelegramConfig): string | null {
-  return (cfg.shared ? env.YOUASKED_BOT_TOKEN : cfg.botToken) || null;
+export async function botTokenFor(env: Env, cfg: TelegramConfig): Promise<string | null> {
+  return cfg.shared ? env.YOUASKED_BOT_TOKEN || null : openBotToken(env, cfg.botToken);
+}
+
+// An app's own bot token is stored encrypted with TOKEN_ENC_KEY ("v1.<iv>.<ciphertext>", the same AES-GCM helper
+// as GitHub tokens), so a copy of the database or a backup doesn't hand out working bots (audit L5, 18 Dec 2026).
+// Tokens saved before that are plain ("123:abc...") and still work; sealTelegramTokens() encrypts them.
+const SEALED = /^v1\.[^.]+\.[^.]+$/;
+
+export async function openBotToken(env: Env, stored: string | null | undefined): Promise<string | null> {
+  if (!stored) return null;
+  if (!SEALED.test(stored)) return stored;
+  if (!env.TOKEN_ENC_KEY) return null;
+  try {
+    return await decryptToken(env.TOKEN_ENC_KEY, stored);
+  } catch (err) {
+    console.error("[telegram] can't decrypt a bot token", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+/** What to store for a bot token: encrypted when the key is set (always in production), plain otherwise (tests). */
+export async function sealBotToken(env: Env, plain: string): Promise<string> {
+  if (!plain || SEALED.test(plain) || !env.TOKEN_ENC_KEY) return plain;
+  return encryptToken(env.TOKEN_ENC_KEY, plain);
+}
+
+/** Encrypts own-bot tokens saved before encryption. Idempotent; runs on the 10-minute tick. */
+export async function sealTelegramTokens(env: Env): Promise<number> {
+  if (!env.TOKEN_ENC_KEY) return 0;
+  const { results } = await env.DB.prepare("SELECT id, config FROM integrations WHERE kind = 'telegram'").all<{ id: string; config: string }>();
+  let sealed = 0;
+  for (const row of results) {
+    const cfg = JSON.parse(row.config) as TelegramConfig;
+    if (!cfg.botToken || SEALED.test(cfg.botToken)) continue;
+    const enc = await sealBotToken(env, cfg.botToken);
+    // Check it opens again before replacing the only copy.
+    if ((await openBotToken(env, enc)) !== cfg.botToken) continue;
+    // Only if the row is unchanged since we read it, so a reconnect in between isn't overwritten.
+    const res = await env.DB.prepare("UPDATE integrations SET config = ? WHERE id = ? AND config = ?").bind(JSON.stringify({ ...cfg, botToken: enc }), row.id, row.config).run();
+    sealed += res.meta.changes ? 1 : 0;
+  }
+  return sealed;
 }
 
 type Button = { text: string; callback_data: string };
@@ -99,9 +141,9 @@ export async function notifyInboxSetup(env: Env, appId: string, appName: string,
   await Promise.all(
     integrations
       .filter((i) => i.kind === "telegram")
-      .map((i) => {
+      .map(async (i) => {
         const cfg = i.config as TelegramConfig;
-        const token = botTokenFor(env, cfg);
+        const token = await botTokenFor(env, cfg);
         if (!cfg.chatId || !token) return null;
         return tg(env, token, "sendMessage", {
           chat_id: cfg.chatId,
@@ -173,7 +215,7 @@ async function rememberMessage(env: Env, chatId: string, messageId: number | und
 }
 
 async function sendTelegram(env: Env, cfg: TelegramConfig, e: TeamEvent) {
-  const token = botTokenFor(env, cfg);
+  const token = await botTokenFor(env, cfg);
   if (!cfg.chatId || !token) return;
   let text: string;
   let reply_markup: unknown;

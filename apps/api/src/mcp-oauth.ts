@@ -374,15 +374,41 @@ connections.get("/oauth/requests/:id", async (c) => {
   )
     .bind(c.get("account").id)
     .all<{ id: string; name: string }>();
-  let host = "";
-  try {
-    const u = new URL(row.redirect_uri);
-    host = u.protocol === "https:" ? u.host : u.protocol === "http:" ? "this computer" : u.protocol.replace(":", "");
-  } catch {
-    /* shown without a host */
-  }
-  return c.json({ client: { name: row.client_name ?? "An AI assistant", returnsTo: host }, apps, account: { email: c.get("account").email } });
+  const { returnsTo, trust } = clientTrust(row.redirect_uri);
+  const claimed = row.client_name ?? "An AI assistant";
+  // A stranger's website calling itself "Claude" is shown as what it is (audit M5, 18 Dec 2026).
+  const impostor = trust === "unverified" && LOOKALIKE.test(claimed);
+  return c.json({
+    client: { name: impostor ? "An unverified app" : claimed, returnsTo, trust, ...(impostor ? { claimedName: claimed } : {}) },
+    apps,
+    account: { email: c.get("account").email },
+  });
 });
+
+// Where the well known assistants send people back to after consent. Registration stays open to anyone (MCP
+// clients register themselves), so the consent screen says whether the destination is one of these.
+const KNOWN_HOSTS = ["claude.ai", "claude.com", "anthropic.com", "chatgpt.com", "chatgpt-staging.com", "openai.com", "vscode.dev", "cursor.com", "cursor.sh"];
+const LOOKALIKE = /claude|anthropic|chat ?gpt|openai|\bgpt|cursor|copilot|gemini|windsurf|codex|vs ?code|visual studio|youasked/i;
+
+/**
+ * Where the code goes after consent, as shown on the consent screen, and how much to trust it:
+ * "known" (one of the assistants above), "local" (this computer: a loopback address or an installed app's own
+ * scheme, which a stranger can't receive on), or "unverified" (any other website).
+ */
+export function clientTrust(redirectUri: string): { returnsTo: string; trust: "known" | "local" | "unverified" } {
+  try {
+    const u = new URL(redirectUri);
+    if (u.protocol === "https:") {
+      const host = u.hostname.toLowerCase();
+      const known = KNOWN_HOSTS.some((k) => host === k || host.endsWith(`.${k}`));
+      return { returnsTo: u.host, trust: known ? "known" : "unverified" };
+    }
+    if (u.protocol === "http:") return { returnsTo: "this computer", trust: "local" };
+    return { returnsTo: `an app on this computer (${u.protocol.replace(":", "")})`, trust: "local" };
+  } catch {
+    return { returnsTo: "", trust: "unverified" };
+  }
+}
 
 connections.post("/oauth/requests/:id/decision", async (c) => {
   const body = await c.req.json<{ allow?: boolean }>().catch(() => ({}) as { allow?: boolean });

@@ -41,7 +41,7 @@ import quality, { findSimilar, purgeRequest, unsubscribe } from "./quality";
 import { removeRequests, upsertRequests } from "./semantic";
 import { guardContent, limitIp, overLimit, reject } from "./spam";
 import publicBoards, { publicSettings, publicUrl, shareFields } from "./public";
-import { loadIntegrations, notifyTeam, tg } from "./notify";
+import { botTokenFor, loadIntegrations, notifyTeam, sealBotToken, sealTelegramTokens, tg } from "./notify";
 import {
   STATUSES,
   parseContext,
@@ -967,7 +967,7 @@ admin.put("/integrations/telegram", async (c) => {
     const chat = await tg(c.env, botToken, "getChat", { chat_id: chatId });
     if (!chat?.ok) fail(400, "chat_not_found");
     const config: TelegramConfig = {
-      botToken,
+      botToken: await sealBotToken(c.env, botToken),
       botUsername: me.result.username,
       secret: "",
       linkCode: null,
@@ -980,7 +980,7 @@ admin.put("/integrations/telegram", async (c) => {
     return c.json({ botUsername: config.botUsername, chatTitle: config.chatTitle, mode: "notify" });
   }
   const config: TelegramConfig = {
-    botToken,
+    botToken: await sealBotToken(c.env, botToken),
     botUsername: me.result.username,
     secret: newId("tgs", 32).replace("tgs_", ""),
     linkCode: newId("lnk", 12).replace("lnk_", ""),
@@ -1082,7 +1082,8 @@ admin.delete("/integrations/:kind", async (c) => {
   const kind = c.req.param("kind");
   const existing = (await loadIntegrations(c.env.DB, appId)).find((i) => i.kind === kind);
   if (existing?.kind === "telegram" && (existing.config as TelegramConfig).interactive !== false) {
-    await tg(c.env, (existing.config as TelegramConfig).botToken, "deleteWebhook", {});
+    const token = await botTokenFor(c.env, existing.config as TelegramConfig);
+    if (token) await tg(c.env, token, "deleteWebhook", {});
   }
   await c.env.DB.prepare("DELETE FROM integrations WHERE app_id = ? AND kind = ?").bind(appId, kind).run();
   return c.json({ ok: true });
@@ -1561,11 +1562,30 @@ async function sweepUploads(env: Env): Promise<void> {
 
 async function tick(env: Env, at: Date) {
   const daily = at.getUTCHours() === 2 && at.getUTCMinutes() >= 30 && at.getUTCMinutes() < 40;
-  await Promise.all([sweepDeliveries(env, daily), ...(daily ? [runListening(env), sweepUploads(env)] : [])]);
+  await Promise.all([sweepDeliveries(env, daily), sealTelegramTokens(env), ...(daily ? [runListening(env), sweepUploads(env)] : [])]);
+}
+
+/**
+ * Security headers on every API response (audit M2, 18 Dec 2026). HSTS and nosniff everywhere. The anti-framing
+ * headers only go on HTML (the admin pages, OAuth errors, unsubscribe pages): the JSON, image and widget routes are
+ * read cross-origin by customer apps and must stay exactly as they were, so no CORP/COEP and nothing that changes CORS.
+ */
+export function withSecurityHeaders(res: Response): Response {
+  if (res.status === 101) return res;
+  const out = new Response(res.body, res);
+  const h = out.headers;
+  h.set("strict-transport-security", "max-age=31536000");
+  h.set("x-content-type-options", "nosniff");
+  if (!h.has("referrer-policy")) h.set("referrer-policy", "strict-origin-when-cross-origin");
+  if ((h.get("content-type") ?? "").startsWith("text/html")) {
+    h.set("x-frame-options", "DENY");
+    if (!h.has("content-security-policy")) h.set("content-security-policy", "frame-ancestors 'none'");
+  }
+  return out;
 }
 
 export default {
-  fetch: app.fetch,
+  fetch: async (req: Request, env: Env, ctx: ExecutionContext) => withSecurityHeaders(await app.fetch(req, env, ctx)),
   // Support email forwarded to <app>-<token>@in.youasked.dev (Cloudflare Email Routing → this Worker).
   async email(message: ForwardableEmailMessage, env: Env, ctx: ExecutionContext) {
     try {

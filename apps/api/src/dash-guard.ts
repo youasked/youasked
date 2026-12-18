@@ -6,10 +6,16 @@
 // here, anything that could decode or normalise into something else afterwards is refused, and that same string
 // is what gets checked and forwarded. Pure.
 
-// Members triage (reply, set status, merge, approve, build). Settings, integrations (which hold tokens and
-// webhook secrets), imports, exports and deleting requests are for owners and admins.
+// Members triage (reply, set status, merge, approve, build). Settings (including the email sender, held-back
+// emails and Heard elsewhere), integrations (which hold tokens and webhook secrets), imports, exports and
+// deleting requests are for owners and admins.
 export const ADMIN_ONLY: [RegExp, string[]][] = [
   [/^\/app(\/avatar)?\/?$/, ["PATCH", "PUT", "POST", "DELETE"]],
+  // The reply sender address, and support emails the filter held back (reading or restoring them).
+  [/^\/app\/(sender|inbound)(\/|$)/, ["PUT", "POST", "PATCH", "DELETE"]],
+  [/^\/app\/inbound(\/|$)/, ["GET"]],
+  // Heard elsewhere settings and scans (each scan costs money). Its inbox stays triage, open to members.
+  [/^\/listening\/(config|run)\/?$/, ["PUT", "POST", "PATCH", "DELETE"]],
   [/^\/integrations(\/|$)/, ["GET", "PUT", "POST", "PATCH", "DELETE"]],
   [/^\/(import|export|embeddings)(\/|$)/, ["GET", "POST", "PUT"]],
   [/^\/requests\/[^/]+\/?$/, ["DELETE"]],

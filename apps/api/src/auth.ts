@@ -374,9 +374,12 @@ auth.post("/email", async (c) => {
     .bind(email, t - 60 * 60 * 1000)
     .first<{ n: number }>();
   if ((recent?.n ?? 0) >= 5) fail(429, "too_many_links");
-  // Per IP and overall, so nobody can use the sign-in form to mail strangers from our domain.
+  // Per IP and overall, so nobody can use the sign-in form to mail strangers from our domain. Addresses that
+  // already have an account skip the overall cap (they still have the per-address and per-IP ones), so someone
+  // flooding the form from many addresses can't stop existing developers from signing in.
   const ip = c.req.header("cf-connecting-ip") ?? "unknown";
-  if ((await overLimit(c.env.DB, `signin-mail:${ip}`, 10)) || (await overLimit(c.env.DB, "signin-mail:all", 400))) {
+  const known = await c.env.DB.prepare("SELECT 1 AS ok FROM accounts WHERE lower(email) = ? LIMIT 1").bind(email).first<{ ok: number }>();
+  if ((await overLimit(c.env.DB, `signin-mail:${ip}`, 10)) || (!known && (await overLimit(c.env.DB, "signin-mail:all", 400)))) {
     await alert(c.env, "signin-mail-limit", "The email sign-in limit was hit (per IP or overall). Could be a spike of real sign-ups, or someone hammering the form.", 60 * 60_000);
     fail(429, "too_many_links");
   }
@@ -417,14 +420,45 @@ auth.post("/password", async (c) => {
   const back = (error: string) => c.redirect(`${dashboardBase(c.env)}/login?error=${error}&next=${encodeURIComponent(next)}`, 302);
   if (!hasReviewLogin(c.env)) return back("provider_unavailable");
   const ip = c.req.header("cf-connecting-ip") ?? "unknown";
-  if ((await overLimit(c.env.DB, `signin-pw:${ip}`, 10)) || (await overLimit(c.env.DB, "signin-pw:all", 100))) return back("too_many_tries");
+  if (await overLimit(c.env.DB, `signin-pw:${ip}`, 10)) return back("too_many_tries");
   const email = cleanText(form.email, 320).toLowerCase();
-  const password = typeof form.password === "string" ? form.password : "";
-  const right =
-    safeEqual(email, c.env.REVIEW_LOGIN_EMAIL!.trim().toLowerCase()) && safeEqual(await sha256Hex(password), c.env.REVIEW_LOGIN_HASH!.trim().toLowerCase());
-  if (!right) return back("wrong_password");
+  const password = typeof form.password === "string" ? form.password.slice(0, 200) : "";
+  const emailRight = safeEqual(email, c.env.REVIEW_LOGIN_EMAIL!.trim().toLowerCase());
+  // Always check the password, so a wrong address takes as long as a wrong password.
+  const passwordRight = await checkReviewPassword(password, c.env.REVIEW_LOGIN_HASH!);
+  if (!emailRight || !passwordRight) {
+    // Only failures count towards the service-wide figure, and it raises an alert instead of locking the form:
+    // a lockout everyone shares would let anyone keep the store reviewer out during a review. The per-IP limit
+    // above, the long random password and the slow hash are what stop guessing.
+    if (await overLimit(c.env.DB, "signin-pw-fail:all", 100)) {
+      await alert(c.env, "signin-pw-fail", "Over 100 wrong reviewer passwords in the last hour, from many addresses. Someone may be guessing.", 60 * 60_000);
+    }
+    return back("wrong_password");
+  }
   return finish(c, { provider: "email", subject: email, email }, next);
 });
+
+/**
+ * REVIEW_LOGIN_HASH is "pbkdf2-sha256$<iterations>$<salt>$<hash>" (base64url, as `node scripts/review-hash.mjs` makes).
+ * A bare 64-character SHA-256 hex digest, the old format, is still accepted so the secret can be swapped
+ * after this code is live without a moment where the reviewer can't sign in.
+ */
+export async function checkReviewPassword(password: string, stored: string): Promise<boolean> {
+  const value = stored.trim();
+  const [alg, iter, salt, hash] = value.split("$");
+  if (alg === "pbkdf2-sha256" && iter && salt && hash) {
+    const n = Number(iter);
+    if (!Number.isInteger(n) || n < 1 || n > 100_000) return false;
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: fromB64url(salt), iterations: n }, key, 256);
+    return safeEqual(toB64url(new Uint8Array(bits)), hash);
+  }
+  if (/^[0-9a-f]{64}$/i.test(value)) return safeEqual(await sha256Hex(password), value.toLowerCase());
+  return false;
+}
+
+const toB64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const fromB64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (s.length % 4)) % 4)), (ch) => ch.charCodeAt(0));
 
 auth.post("/logout", async (c) => {
   const token = getCookie(c, SESSION_COOKIE);

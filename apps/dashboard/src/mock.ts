@@ -270,6 +270,14 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     s.members = s.members.filter((x) => x.accountId !== m![2]);
     return json({ ok: true });
   }
+  // The consent screen: ?req=claude shows a known assistant, ?req=impostor a stranger's site calling itself Claude.
+  if ((m = p.match(/^\/v1\/dash\/oauth\/requests\/([^/]+)$/)) && method === "GET") {
+    const client =
+      m[1] === "impostor"
+        ? { name: "An unverified app", claimedName: "Claude", returnsTo: "claude-connect.example", trust: "unverified" }
+        : { name: "Claude", returnsTo: "claude.ai", trust: "known" };
+    return json({ client, apps: [{ id: "app_1", name: "Acme" }], account: { email: "you@acme.app" } });
+  }
   if ((m = p.match(/^\/v1\/dash\/invites\/([^/]+)$/)) && method === "GET") return json({ invite: { id: m[1], workspace: "Acme", role: "member", accepted: false, expired: false } });
   if ((m = p.match(/^\/v1\/dash\/invites\/([^/]+)\/accept$/)) && method === "POST") return json({ workspace: { id: WID } });
   if ((m = p.match(/^\/v1\/dash\/workspaces\/([^/]+)\/invites\/([^/]+)$/)) && method === "DELETE") {

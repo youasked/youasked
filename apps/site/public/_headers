@@ -1,0 +1,5 @@
+# Security headers for files served straight from the asset store (worker/index.ts adds the same to everything it answers).
+/*
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

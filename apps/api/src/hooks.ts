@@ -35,12 +35,14 @@ hooks.post("/telegram/:id", async (c) => {
   if (!safeEqual(c.req.header("x-telegram-bot-api-secret-token"), cfg.secret)) return c.text("forbidden", 403);
   const update = await c.req.json<TgUpdate>();
   const env = c.env;
+  const botToken = await botTokenFor(env, cfg);
+  if (!botToken) return c.json({ ok: true });
 
   // Linking: /start <code> from the deep link connects that chat.
   const msg = update.message;
   if (msg?.text?.startsWith("/start")) {
     const say = (text: string) =>
-      tg(env, cfg.botToken, "sendMessage", { chat_id: msg.chat.id, text, parse_mode: "HTML", disable_web_page_preview: true });
+      tg(env, botToken, "sendMessage", { chat_id: msg.chat.id, text, parse_mode: "HTML", disable_web_page_preview: true });
     const code = msg.text.split(/\s+/)[1];
     if (code && cfg.linkCode && code === cfg.linkCode) {
       cfg.chatId = String(msg.chat.id);
@@ -56,7 +58,7 @@ hooks.post("/telegram/:id", async (c) => {
     return c.json({ ok: true });
   }
 
-  await handleBotUpdate(env, new URL(c.req.url).origin, update, cfg.botToken, resolveOwn(integ.app_id, integ.app_name, cfg), (p) => c.executionCtx.waitUntil(p));
+  await handleBotUpdate(env, new URL(c.req.url).origin, update, botToken, resolveOwn(integ.app_id, integ.app_name, cfg), (p) => c.executionCtx.waitUntil(p));
   return c.json({ ok: true });
 });
 
@@ -188,7 +190,7 @@ export async function sendDigests(env: Env) {
   const since = Date.now() - 7 * 24 * 60 * 60 * 1000;
   for (const app of apps) {
     const cfg = JSON.parse(app.config) as TelegramConfig;
-    const token = botTokenFor(env, cfg);
+    const token = await botTokenFor(env, cfg);
     if (!cfg.chatId || !token) continue;
     const stats = await env.DB.prepare(
       `SELECT

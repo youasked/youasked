@@ -683,6 +683,10 @@ select.input { appearance: none; background-image: url("data:image/svg+xml;utf8,
 .consent-list.can svg { color: var(--green, #1a8f4c); }
 .consent-list.cannot svg { color: var(--muted); }
 .consent-actions { display: grid; gap: 10px; margin-top: 8px; }
+.consent-dest { margin: -4px 0 4px; font-size: 14.5px; color: var(--text-2); overflow-wrap: anywhere; }
+.consent-warn { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; margin-bottom: 6px; border-radius: 12px; background: var(--danger-soft); color: var(--text); font-size: 14px; line-height: 1.45; }
+.consent-warn svg { flex: none; margin-top: 2px; color: var(--danger); }
+.consent-warn p { margin: 0; text-wrap: pretty; }
 .consent-actions .btn { height: 46px; font-size: 15px; }
 
 /* ---------- Private mode inbox: list, conversation, and what it's filed under */

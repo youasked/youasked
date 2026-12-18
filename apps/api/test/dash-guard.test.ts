@@ -77,6 +77,20 @@ const tests: [string, () => Promise<void>][] = [
       assert.equal((await call(role, "POST", "/requests/r1/handoff")).body, "reached handoff");
     }
   }],
+  ["members can't change the email sender, read held-back emails or run Heard elsewhere (audit L1, 18 Dec)", async () => {
+    assert.equal(adminOnly("/app/sender", "PUT"), true);
+    assert.equal(adminOnly("/app/inbound/filtered", "GET"), true);
+    assert.equal(adminOnly("/app/inbound/e1/restore", "POST"), true);
+    assert.equal(adminOnly("/listening/config", "PUT"), true);
+    assert.equal(adminOnly("/listening/run", "POST"), true);
+    // Still open to members: reading the app and sender status, Heard elsewhere's settings and triaging its inbox.
+    assert.equal(adminOnly("/app", "GET"), false);
+    assert.equal(adminOnly("/app/sender", "GET"), false);
+    assert.equal(adminOnly("/listening/config", "GET"), false);
+    assert.equal(adminOnly("/listening/inbox", "GET"), false);
+    assert.equal(adminOnly("/listening/inbox/i1/approve", "POST"), false);
+    assert.equal(adminOnly("/listening/inbox/i1/dismiss", "POST"), false);
+  }],
   ["proxiedPath decodes once and refuses what could change meaning later", async () => {
     assert.equal(proxiedPath("/%69ntegrations"), "/integrations");
     assert.equal(proxiedPath("/requests/r1/reply"), "/requests/r1/reply");

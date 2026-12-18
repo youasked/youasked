@@ -5,7 +5,11 @@ import { useState } from "react";
 import { api, type Me } from "../api";
 import { Button, ErrorState, Icon, Mark, Spinner, useFail, useLoad } from "../ui";
 
-type Pending = { client: { name: string; returnsTo: string }; apps: { id: string; name: string }[]; account: { email: string } };
+type Pending = {
+  client: { name: string; returnsTo: string; trust?: "known" | "local" | "unverified"; claimedName?: string };
+  apps: { id: string; name: string }[];
+  account: { email: string };
+};
 
 const CAN = [
   "Read feature requests, comments and vote counts for your apps",
@@ -59,12 +63,27 @@ export function Connect({ me, reqId }: { me: Me; reqId: string }) {
   } else if (p) {
     body = (
       <>
-        <h1>Connect {p.client.name} to YouAsked?</h1>
+        <h1>Connect {p.client.claimedName ? "this unverified app" : p.client.name} to YouAsked?</h1>
         <p className="sub">
           Signed in as <b>{me.account.email}</b>. <button className="linklike" onClick={otherAccount}>Use a different account</button>
         </p>
+        {p.client.returnsTo ? (
+          <p className="consent-dest">
+            Access goes to <b>{p.client.returnsTo}</b>
+          </p>
+        ) : null}
+        {p.client.trust === "unverified" ? (
+          <div className="consent-warn" role="alert">
+            <Icon name="warn" size={18} />
+            <p>
+              <b>YouAsked hasn't verified this app.</b>
+              {p.client.claimedName ? ` It calls itself "${p.client.claimedName}", but it isn't sending you back to that assistant.` : ""} Only allow it if
+              you started this connection yourself on <b>{p.client.returnsTo || "its website"}</b>.
+            </p>
+          </div>
+        ) : null}
         <div className="consent">
-          <h2>{p.client.name} will be able to</h2>
+          <h2>{p.client.claimedName ? "This app" : p.client.name} will be able to</h2>
           <ul className="consent-list can">
             {CAN.map((t) => (
               <li key={t}><Icon name="check" size={15} /> {t}</li>

@@ -73,8 +73,33 @@ async function card(env: Env, request: Request, ctx: ExecutionContext, slug: str
   return res;
 }
 
+/**
+ * Security headers on everything the worker answers (audit M2, 18 Dec 2026). Files that skip the worker get the
+ * same ones from public/_headers. Public boards (youasked.dev/<slug>) may be framed, in case someone embeds theirs;
+ * every other page may only be framed by youasked.dev itself.
+ */
+const boards = new WeakSet<Response>();
+
+function secure(res: Response): Response {
+  const out = new Response(res.body, res);
+  const h = out.headers;
+  h.set("strict-transport-security", "max-age=31536000");
+  h.set("x-content-type-options", "nosniff");
+  h.set("referrer-policy", "strict-origin-when-cross-origin");
+  if ((h.get("content-type") ?? "").startsWith("text/html") && !boards.has(res)) {
+    h.set("x-frame-options", "SAMEORIGIN");
+    h.set("content-security-policy", "frame-ancestors 'self'");
+  }
+  return out;
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    return secure(await handle(request, env, ctx));
+  },
+};
+
+async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const site = new URL(env.SITE_URL ?? SITE_DEFAULT);
 
@@ -97,11 +122,14 @@ export default {
       if (asset.status !== 404) return asset;
 
       const m = BOARD.exec(url.pathname);
-      if (m) return await board(env, request, m[1], m[2], m[3]);
+      if (m) {
+        const res = await board(env, request, m[1], m[2], m[3]);
+        boards.add(res);
+        return res;
+      }
       return asset;
     } catch (err) {
       console.error(err);
       return html("<!doctype html><title>Temporarily unavailable</title><p>This page is temporarily unavailable. Please try again in a minute.</p>", 502, "no-store");
     }
-  },
-};
+}
