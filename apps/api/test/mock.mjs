@@ -5,6 +5,7 @@ import http from "node:http";
 
 const PORT = Number(process.env.MOCK_PORT || 9911);
 let calls = [];
+const checkouts = new Map();
 let subMeta = {}; // metadata on subscriptions read back (POST /_sub sets it)
 let messageId = 100;
 let issueNo = 0;
@@ -108,7 +109,19 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { data: key ? [{ id: `price_${key}`, lookup_key: key }] : [] });
     }
     if (route === "/customers") return json(res, 200, { id: `cus_${calls.length}` });
-    if (route === "/checkout/sessions") return json(res, 200, { id: `cs_${calls.length}`, url: `https://checkout.stripe.test/${calls.length}` });
+    if (route === "/checkout/sessions" && req.method === "POST") {
+      const id = `cs_${calls.length}`;
+      const session = { id, url: `https://checkout.stripe.test/${calls.length}`, status: "open" };
+      checkouts.set(id, session);
+      return json(res, 200, session);
+    }
+    if (route.startsWith("/checkout/sessions/")) {
+      const [, , , id, action] = route.split("/");
+      const session = checkouts.get(id);
+      if (!session) return json(res, 404, {});
+      if (action === "expire") session.status = "expired";
+      return json(res, 200, session);
+    }
     if (route.startsWith("/subscriptions/")) {
       const id = route.split("/")[2];
       return json(res, 200, {

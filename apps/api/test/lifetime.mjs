@@ -94,11 +94,15 @@ ok(made?.form.mode === "payment" && made.form["line_items[0][price]"] === "price
 ok(made?.form["metadata[lifetime_plan]"] === "pro" && made.form["payment_intent_data[metadata][workspace_id]"] === wid, "the payment carries the workspace and plan");
 
 // ---------------------------------------------------------------- the webhook
-r = await hook("checkout.session.completed", session("pro", { payment_status: "unpaid" }));
+const attempt = made.form["metadata[checkout_attempt]"];
+ok(Boolean(attempt), "checkout has a reservation");
+const booked = session("pro");
+booked.metadata.checkout_attempt = attempt;
+r = await hook("checkout.session.completed", { ...booked, payment_status: "unpaid" });
 w = await ws();
 ok(r.status === 200 && w.workspace.live === false, "an unpaid (pending bank) session changes nothing");
 
-r = await hook("checkout.session.async_payment_succeeded", session("pro"));
+r = await hook("checkout.session.async_payment_succeeded", booked);
 w = await ws();
 ok(w.workspace.live === true && w.workspace.plan === "pro" && w.workspace.lifetimePlan === "pro", "paid: Pro lifetime is live", JSON.stringify(w.workspace));
 r = await dash("POST", `/workspaces/${wid}/apps`, { name: "Second app" });

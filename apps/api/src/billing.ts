@@ -20,12 +20,13 @@ export function encodeForm(value: Record<string, unknown>, prefix = "", out: str
   return out.join("&");
 }
 
-async function stripe<T>(env: Env, method: "GET" | "POST", path: string, form?: Record<string, unknown>): Promise<T> {
+async function stripe<T>(env: Env, method: "GET" | "POST", path: string, form?: Record<string, unknown>, key?: string): Promise<T> {
   if (!env.STRIPE_SECRET_KEY) fail(503, "billing_unavailable");
   const query = method === "GET" && form ? `?${encodeForm(form)}` : "";
   const res = await fetch(`${env.STRIPE_API ?? STRIPE_DEFAULT}${path}${query}`, {
     method,
     headers: {
+      ...(key ? { "Idempotency-Key": key } : {}),
       authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
       ...(method === "POST" ? { "content-type": "application/x-www-form-urlencoded" } : {}),
     },
@@ -70,6 +71,8 @@ billing.post("/workspaces/:wid/checkout", async (c) => {
   // A lifetime licence already covers its own plan and the ones below it; only Studio is a step up.
   if (isLifetimePlan(ws.lifetime_plan) && plan !== "studio") fail(409, "already_lifetime");
 
+  const resumed = await pendingUrl(c.env, ws, plan, interval);
+  if (resumed) return c.json({ url: resumed });
   const founding = await foundingAvailable(c.env.DB, ws);
   let price = await priceByLookup(c.env, lookupKey(plan, interval, founding));
   if (!price && founding) {
@@ -80,7 +83,7 @@ billing.post("/workspaces/:wid/checkout", async (c) => {
 
   const customer = await customerFor(c, ws);
   const back = `${dashboardBase(c.env)}/billing?workspace=${encodeURIComponent(ws.id)}`;
-  const session = await stripe<{ url: string }>(c.env, "POST", "/checkout/sessions", {
+  const url = await checkoutUrl(c.env, ws, plan, interval, {
     mode: "subscription",
     customer,
     client_reference_id: ws.id,
@@ -90,7 +93,7 @@ billing.post("/workspaces/:wid/checkout", async (c) => {
     cancel_url: `${back}&checkout=canceled`,
     subscription_data: { metadata: { workspace_id: ws.id, founding: price.founding ? "1" : "0" } },
   });
-  return c.json({ url: session.url });
+  return c.json({ url });
 });
 
 async function customerFor(c: import("hono").Context<Ctx>, ws: WorkspaceRow): Promise<string> {
@@ -99,9 +102,12 @@ async function customerFor(c: import("hono").Context<Ctx>, ws: WorkspaceRow): Pr
     email: c.get("account").email,
     name: ws.name,
     metadata: { workspace_id: ws.id },
-  });
-  await c.env.DB.prepare("UPDATE workspaces SET stripe_customer_id = ? WHERE id = ?").bind(made.id, ws.id).run();
-  return made.id;
+  }, "youasked-customer-" + ws.id);
+  const saved = await c.env.DB.prepare(
+    "UPDATE workspaces SET stripe_customer_id = COALESCE(stripe_customer_id, ?) WHERE id = ? RETURNING stripe_customer_id",
+  ).bind(made.id, ws.id).first<{ stripe_customer_id: string }>();
+  if (!saved?.stripe_customer_id) fail(409, "checkout_changed");
+  return saved.stripe_customer_id;
 }
 
 /** A one-time Checkout payment for a lifetime licence. The webhook turns it on once Stripe says it's paid. */
@@ -111,12 +117,14 @@ async function lifetimeCheckout(c: import("hono").Context<Ctx>, ws: WorkspaceRow
   // Solo to Pro is done by hand for the difference, so nobody pays the full Pro price twice.
   if (ws.lifetime_plan) fail(409, "lifetime_upgrade_by_email");
   if ((await lifetimeLeft(c.env.DB)) <= 0) fail(409, "lifetime_sold_out");
+  const resumed = await pendingUrl(c.env, ws, plan, "lifetime");
+  if (resumed) return c.json({ url: resumed });
   const price = await priceByLookup(c.env, lifetimeLookupKey(plan));
   if (!price) fail(503, "prices_not_set_up");
   const customer = await customerFor(c, ws);
   const back = `${dashboardBase(c.env)}/billing?workspace=${encodeURIComponent(ws.id)}`;
   const metadata = { workspace_id: ws.id, lifetime_plan: plan };
-  const session = await stripe<{ url: string }>(c.env, "POST", "/checkout/sessions", {
+  const url = await checkoutUrl(c.env, ws, plan, "lifetime", {
     mode: "payment",
     customer,
     client_reference_id: ws.id,
@@ -128,7 +136,92 @@ async function lifetimeCheckout(c: import("hono").Context<Ctx>, ws: WorkspaceRow
     metadata,
     payment_intent_data: { metadata },
   });
-  return c.json({ url: session.url });
+  return c.json({ url });
+}
+
+type CheckoutInterval = Interval | "lifetime";
+type Pending = { attempt: string; plan: Plan; interval: CheckoutInterval; form: string; expires_at: number; session_id: string | null };
+type Checkout = { id: string; url: string; status: "open" | "expired" | "complete"; subscription?: string; metadata?: { checkout_attempt?: string } };
+
+async function pendingUrl(env: Env, ws: WorkspaceRow, plan: Plan, interval: CheckoutInterval) {
+  const row = await env.DB.prepare("SELECT * FROM pending_checkouts WHERE workspace_id = ?").bind(ws.id).first<Pending>();
+  if (row) return resumeCheckout(env, ws, plan, interval, row);
+}
+
+/** Store the exact parameters before contacting Stripe. Both checkout modes compete for one row. */
+async function checkoutUrl(env: Env, ws: WorkspaceRow, plan: Plan, interval: CheckoutInterval,
+  form: Record<string, unknown> & { metadata?: Record<string, string> }): Promise<string> {
+  const db = env.DB;
+  const expires = Math.floor(Date.now() / 1000) + 2 * 3600;
+  const attempt = crypto.randomUUID();
+  const request = { ...form, metadata: { ...form.metadata, checkout_attempt: attempt }, expires_at: expires };
+  // Recheck eligibility at insert time. A webhook may have changed either entitlement during price lookup.
+  await db.prepare(`INSERT INTO pending_checkouts(workspace_id,attempt,plan,interval,form,expires_at)
+    SELECT id, ?, ?, ?, ?, ? FROM workspaces WHERE id = ?
+    AND stripe_subscription_id IS ? AND subscription_status IS ? AND plan IS ? AND lifetime_plan IS ?
+    ON CONFLICT(workspace_id) DO NOTHING`)
+    .bind(attempt, plan, interval, JSON.stringify(request), expires, ws.id,
+      ws.stripe_subscription_id, ws.subscription_status, ws.plan, ws.lifetime_plan ?? null).run();
+  const row = await db.prepare("SELECT * FROM pending_checkouts WHERE workspace_id = ?").bind(ws.id).first<Pending>();
+  // A competing first click on a different plan won. Don't expire its URL on the losing request.
+  if (!row || row.plan !== plan || row.interval !== interval) fail(409, "checkout_changed");
+  const url = await resumeCheckout(env, ws, plan, interval, row);
+  if (!url) fail(409, "checkout_changed");
+  return url;
+}
+
+async function resumeCheckout(env: Env, ws: WorkspaceRow, plan: Plan, interval: CheckoutInterval, row: Pending) {
+  const db = env.DB;
+  const wid = ws.id;
+  let session: Checkout | undefined;
+  if (row.session_id) {
+    session = await stripe<Checkout>(env, "GET", "/checkout/sessions/" + row.session_id);
+  } else if (row.expires_at - Date.now() / 1000 > 35 * 60) {
+    session = await stripe<Checkout>(env, "POST", "/checkout/sessions", JSON.parse(row.form), row.attempt);
+    const saved = await db.prepare("UPDATE pending_checkouts SET session_id = ? WHERE workspace_id = ? AND attempt = ?")
+      .bind(session.id, wid, row.attempt).run();
+    if (!saved.meta.changes) fail(409, "checkout_changed");
+    // Idempotent creates replay the original snapshot, even after the customer finishes paying.
+    session = await stripe<Checkout>(env, "GET", "/checkout/sessions/" + session.id);
+  } else {
+    // Too close to expiry to replay the create. Recover an ambiguous response using Stripe's durable history.
+    session = await recoverSession(env, row);
+    // A request whose response was lost could still appear at the provider.
+    if (!session && Date.now() / 1000 < row.expires_at) fail(503, "checkout_pending");
+  }
+
+  if (session?.status === "complete") {
+    if (!session.subscription) fail(409, "checkout_pending");
+    const sub = await stripe<StripeSub>(env, "GET", "/subscriptions/" + session.subscription);
+    // The existing lifetime flow allows a subscriber to buy a licence once the subscription has synced.
+    const synced = interval === "lifetime" && ws.stripe_subscription_id === session.subscription && subscriptionLive(ws);
+    if (!synced && sub.status !== "canceled" && sub.status !== "incomplete_expired") fail(409, "already_subscribed");
+  } else if (session?.status === "open") {
+    if (row.plan === plan && row.interval === interval) {
+      if (!session.url) fail(502, "checkout_pending");
+      return session.url;
+    }
+    session = await stripe<Checkout>(env, "POST", "/checkout/sessions/" + session.id + "/expire");
+    if (session.status !== "expired") fail(409, "checkout_pending");
+  } else if (session && session.status !== "expired") fail(502, "checkout_pending");
+
+  await db.prepare("DELETE FROM pending_checkouts WHERE workspace_id = ? AND attempt = ?").bind(wid, row.attempt).run();
+  // A concurrent plan change or webhook may have won. Reserve again against the current workspace state.
+  return undefined;
+}
+
+async function recoverSession(env: Env, row: Pending): Promise<Checkout | undefined> {
+  let cursor: string | undefined;
+  const { customer, metadata } = JSON.parse(row.form) as { customer: string; metadata: { checkout_attempt: string } };
+  do {
+    const page = await stripe<{ data: Checkout[]; has_more: boolean }>(env, "GET", "/checkout/sessions", {
+      customer, created: { gte: row.expires_at - 2 * 3600, lte: row.expires_at }, limit: 100, starting_after: cursor,
+    });
+    const hit = page.data.find(session => session.metadata?.checkout_attempt === metadata.checkout_attempt);
+    if (hit) return hit;
+    cursor = page.has_more ? page.data.at(-1)?.id : undefined;
+    if (page.has_more && !cursor) fail(502, "invalid_stripe_page");
+  } while (cursor);
 }
 
 /** Lifetime licences still for sale. */
@@ -343,6 +436,16 @@ stripeHook.post("/stripe", async (c) => {
     if (typeof obj.id !== "string") fail(400, "missing_subscription_id");
     const sub = await stripe<StripeSub>(c.env, "GET", `/subscriptions/${obj.id}`);
     await applySubscription(c.env, sub);
+  }
+  // A completed bank payment can be pending. Only a terminal result releases its own reservation.
+  if (obj.mode === "payment" && (event.type === "checkout.session.async_payment_failed" ||
+      ((event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") &&
+        (obj.payment_status === "paid" || obj.payment_status === "no_payment_required")))) {
+    const session = obj as unknown as LifetimeSession;
+    if (session.metadata?.checkout_attempt && session.metadata.workspace_id) {
+      await c.env.DB.prepare("DELETE FROM pending_checkouts WHERE workspace_id = ? AND attempt = ?")
+        .bind(session.metadata.workspace_id, session.metadata.checkout_attempt).run();
+    }
   }
   return c.json({ received: true });
 });
