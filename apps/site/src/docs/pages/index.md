@@ -32,7 +32,7 @@ Read https://youasked.dev/install.md and follow it from start to finish.
 - **People.** Visitors are anonymous by default, one id per device. If your app has sign-in, [sign each user's id](/docs/identity) so their requests and votes follow them.
 - **Requests.** Each one gets a number like `YA-12`, votes, comments and a status: open, planned, in progress, shipped or declined.
 - **Shipping.** Mark a request shipped in the dashboard, from Telegram, through the API, or by writing [closes YA-12](/docs/github) in a commit. Everyone who asked or voted is told in your app, by email if you signed their email, and through your [webhook](/docs/webhooks).
-- **Test mode.** Until you pick a plan, an app answers on localhost and in development builds for its first 25 people. See [test mode](/docs/test-mode).
+- **Free plan and test mode.** Your first app is live free. An unclaimed app, or one beyond your plan, answers only on localhost and in development builds for its first 25 people. See [test mode](/docs/test-mode).
 
 ## Example apps {#examples}
 
@@ -50,6 +50,6 @@ To try the web widget without any setup, pass `demo` to the provider: `<YouAsked
 ## Who it is for, and limits {#limits}
 
 - Apps with users who would ask you for things: SaaS, mobile apps, side projects. It works best when you reply and ship.
-- There is no free plan. Test mode is free for trying it in your own app; going live needs a plan, with a 14-day money-back guarantee. See [pricing](/pricing).
+- One live app is free for good, with unlimited users. Paid plans add more apps, teammates and no badge, with a 14-day money-back guarantee. See [pricing](/pricing).
 - YouAsked is in beta.
 - It isn't a support desk, a bug tracker or analytics. [Private mode](/docs/private-mode) is the closest it gets to support chat.

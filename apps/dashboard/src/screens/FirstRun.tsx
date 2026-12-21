@@ -43,7 +43,7 @@ export function CreateApp() {
       const upgrade = err instanceof ApiError && (err.upgrade || err.status === 402);
       setProblem({
         text: upgrade
-          ? `Your ${ws!.workspace.plan ? "plan" : "workspace in test mode"} is at its app limit. Pick or upgrade a plan to add another app.`
+          ? `Your ${ws!.workspace.plan ? "plan" : "free plan"} is at its app limit. ${ws!.workspace.plan ? "Upgrade" : "Pick a plan"} to add another app.`
           : explain(err),
         upgrade,
       });
@@ -127,7 +127,7 @@ export function Claim() {
             <input type="radio" name="ws" checked={pick === w.id} onChange={() => setPick(w.id)} />
             <span>
               <b>{w.name}</b>
-              <small>{w.live ? "Subscribed" : w.appLive ? "Live" : "Test mode"} · you are {w.role === "owner" ? "the owner" : `an ${w.role}`}</small>
+              <small>{w.live ? "Subscribed" : "Free plan"} · you are {w.role === "owner" ? "the owner" : `an ${w.role}`}</small>
             </span>
           </label>
         ))}

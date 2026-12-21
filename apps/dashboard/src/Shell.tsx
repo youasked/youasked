@@ -14,7 +14,8 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
   const appId = seg[0] === "a" ? seg[1] : undefined;
   const app = findApp(ws, appId ?? "") ?? ws!.apps[0];
   const hasApps = ws!.apps.length > 0;
-  // A workspace plan makes every app live; an app can also be live on its own (always_live), which the API already folds into app.live.
+  // A paid plan makes every app live; unpaid, the workspace's first app is live on the free plan, and an
+  // app can be live on its own (always_live). The API folds all of that into app.live.
   const live = app ? app.live : ws!.workspace.live;
   const bare = !hasApps && (seg[0] === "new" || seg[0] === "claim");
 
@@ -167,8 +168,8 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
         </header>
         {!live && (
           <div className="banner" role="note">
-            <span><b>Test mode.</b> YouAsked works on localhost until you pick a plan.</span>
-            <Link to="/billing" className="banner-link">Pick a plan <Icon name="right" size={14} /></Link>
+            <span><b>Test mode.</b> The free plan covers one live app. This one works on localhost until you pick a plan.</span>
+            <Link to="/billing" className="banner-link">See plans <Icon name="right" size={14} /></Link>
           </div>
         )}
         <main className="main">{children}</main>

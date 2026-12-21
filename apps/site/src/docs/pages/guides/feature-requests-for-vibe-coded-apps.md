@@ -25,7 +25,7 @@ run youasked init
 
 `init` detects Next.js, Vite, Remix, Create React App, Expo and plain web projects, creates the app, writes the keys, installs the package and wires it in. It can also add a Claude Code skill (`.claude/skills/youasked/SKILL.md`) and a section in `AGENTS.md`, so later sessions know how YouAsked is set up. Details are in the [CLI reference](/docs/cli).
 
-You can try everything on `localhost` or in a development build before paying: that's [test mode](/docs/test-mode).
+Your first app is live on the free plan as soon as it's in your workspace. Until you claim it, it works on `localhost` and in development builds: that's [test mode](/docs/test-mode).
 
 ## Give your agent the requests {#mcp}
 
@@ -63,4 +63,4 @@ Connect GitHub once ([how](/docs/github#setup)). From then on, when your agent's
 
 ## What it costs {#pricing}
 
-There is no free plan. Test mode is free for trying it in your own app, on `localhost` and in development builds, for the first 25 people. Plans are flat, with unlimited users and votes, and a 14-day money-back guarantee. See [pricing](/pricing).
+One live app is free for good, with unlimited users and votes. Plans are flat, with unlimited users and votes, and a 14-day money-back guarantee. See [pricing](/pricing).

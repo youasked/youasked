@@ -88,7 +88,7 @@ export function Settings({ app }: { app: WorkspaceApp }) {
           </Row>
           <Row
             title={'Show "Feedback by YouAsked"'}
-            hint={canRemoveBranding ? "A small line at the bottom of the sheet. Turn it off for a cleaner look." : <>A small line at the bottom of the sheet. Pro and Studio can turn it off. <Link to="/billing">See plans</Link></>}
+            hint={canRemoveBranding ? "A small line at the bottom of the sheet. Turn it off for a cleaner look." : <>A small line at the bottom of the sheet. The paid plans can turn it off. <Link to="/billing">See plans</Link></>}
           >
             <Switch label={'Show "Feedback by YouAsked"'} checked={canRemoveBranding ? d.watermark : true} disabled={!canRemoveBranding} onChange={(v) => patch({ watermark: v }, v ? "The line is back" : "The line is hidden")} />
             {!canRemoveBranding && <Icon name="lock" size={15} className="lock" />}
@@ -103,7 +103,7 @@ export function Settings({ app }: { app: WorkspaceApp }) {
           </Row>
 
           <h2 className="group">Email</h2>
-          <EmailInboxSettings app={app} info={d} entitled={Boolean(app.live) || Boolean(d.emailInbox?.enabled)} onChange={(next) => info.set((x) => ({ ...x, emailInbox: next }))} />
+          <EmailInboxSettings app={app} info={d} entitled={Boolean(ws!.workspace.live) || Boolean(app.alwaysLive) || Boolean(d.emailInbox?.enabled)} onChange={(next) => info.set((x) => ({ ...x, emailInbox: next }))} />
           <Row title="Link to your app" hint="When you reply or ship something, the email gets a button that opens this link. Leave empty for no button." stack>
             <div className="inline-form">
               <input className="input" type="url" inputMode="url" aria-label="Link to your app" placeholder="https://acme.app" value={link} maxLength={300} onChange={(e) => setLink(e.target.value)} />

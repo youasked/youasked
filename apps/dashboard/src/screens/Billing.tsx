@@ -21,7 +21,7 @@ function features(L: PlanLimits, lifetime: boolean): { label: string; sub: strin
     { label: "Alerts, GitHub and MCP", sub: "Requests land in Telegram, Slack or Discord. “closes YA-12” in a commit ships one, and your coding agent can too." },
     L.removeBranding
       ? { label: "Hide the “Feedback by YouAsked” line", sub: "It is the small credit at the bottom of the feedback sheet your users see. Turn it off in Settings." }
-      : { label: "Shows a small “Feedback by YouAsked” line", sub: "It is a small credit at the bottom of the feedback sheet your users see. Pro and Studio can hide it." },
+      : { label: "Shows a small “Feedback by YouAsked” line", sub: "It is a small credit at the bottom of the feedback sheet your users see. The paid plans can hide it." },
     ...(L.listeningApps
       ? [
           lifetime
@@ -35,7 +35,7 @@ function features(L: PlanLimits, lifetime: boolean): { label: string; sub: strin
 }
 
 const BLURB: Record<Plan, string> = {
-  solo: "One app, just you.",
+  solo: "Up to three apps, no badge.",
   pro: "A few apps and a small team.",
   studio: "Every app you ship, with your team.",
 };
@@ -153,8 +153,8 @@ export function Billing() {
           </>
         ) : (
           <div>
-            <h2>Test mode</h2>
-            <p className="muted">YouAsked works on localhost until you pick a plan. After that, your apps answer on your real website too.</p>
+            <h2>Free plan</h2>
+            <p className="muted">One live app, unlimited users, with the “Feedback by YouAsked” line. Pick a plan for more apps, a teammate, no badge, the email inbox and AI build prompts.</p>
           </div>
         )}
       </section>

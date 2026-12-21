@@ -14,7 +14,7 @@ Timestamps are Unix milliseconds, except in [webhooks](/docs/webhooks), which us
 Errors are JSON with an `error` code, and sometimes a `message` you can show:
 
 ```json
-{ "error": "test_mode", "message": "This app is in test mode. It works on localhost and in dev builds until it's on a paid plan: https://app.youasked.dev" }
+{ "error": "test_mode", "message": "This app is in test mode. It works on localhost and in dev builds until it's claimed in a workspace or on a paid plan: https://app.youasked.dev" }
 ```
 
 | Status | `error` | Meaning |
@@ -22,7 +22,7 @@ Errors are JSON with an `error` code, and sometimes a `message` you can show:
 | 401 | `missing_key` | No `x-youasked-key` header. |
 | 401 | `invalid_key` | The publishable key isn't one of ours. |
 | 401 | `unauthorized` | Admin route without a valid `Authorization: Bearer ya_sec_…`. |
-| 402 | `test_mode` | The app isn't on a paid plan and the caller isn't a development client, or 25 people already use it in test mode. See [test mode](/docs/test-mode). |
+| 402 | `test_mode` | The app isn't live (unclaimed, or beyond the plan's apps) and the caller isn't a development client, or 25 people already use it in test mode. See [test mode](/docs/test-mode). |
 | 403 | `origin_not_allowed` | The page's origin isn't in the app's allowed origins. |
 | 400 | `bad_user_header` | `x-youasked-user` isn't base64url JSON. |
 | 400 | `bad_user_id` | The user id is missing, empty, longer than 200 characters, or not a string or number. |

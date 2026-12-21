@@ -118,7 +118,7 @@ export function Install({ app }: { app: WorkspaceApp }) {
       {!app.live && (
         <div className="note-line">
           <Icon name="clock" size={16} />
-          <span><b>Test mode:</b> it works on localhost until you pick a plan.</span>
+          <span><b>Test mode:</b> the free plan covers one live app, so this one works on localhost until you pick a plan.</span>
           <Link to="/billing">See plans</Link>
         </div>
       )}

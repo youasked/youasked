@@ -200,8 +200,8 @@ export async function handleEmail(message: ForwardableEmailMessage, env: Env, di
     await log(env, a.id, { messageId, from, subject, status: "rejected", reason: "inbox-off" });
     return message.setReject("This inbox is turned off");
   }
-  const live = a.always_live ? true : (await entitlements(env, a)).live;
-  if (!live) {
+  const paid = a.always_live ? true : (await entitlements(env, a)).paid;
+  if (!paid) {
     await log(env, a.id, { messageId, from, subject, status: "rejected", reason: "plan" });
     return message.setReject("This inbox needs a paid YouAsked plan");
   }

@@ -8,7 +8,7 @@
 
 ## The widget works on localhost but not on my domain {#domain}
 
-That's test mode. Pick a plan in the dashboard; nothing in your code changes. Until then, the API answers `402 test_mode` on any non-local address.
+That's test mode. Claim the app in your workspace (your first app is live free), or pick a plan for more apps; nothing in your code changes. Until then, the API answers `402 test_mode` on any non-local address.
 
 ## 403 origin_not_allowed {#origin}
 

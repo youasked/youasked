@@ -16,8 +16,8 @@ export const PLANS: Record<Plan, {
   linear: boolean;
   customDomain: boolean;
 }> = {
-  solo: { name: "Solo", apps: 1, members: 1, listeningApps: 0, removeBranding: false, linear: false, customDomain: false },
-  pro: { name: "Pro", apps: 5, members: 5, listeningApps: 1, removeBranding: true, linear: true, customDomain: true },
+  solo: { name: "Solo", apps: 3, members: 2, listeningApps: 0, removeBranding: true, linear: false, customDomain: false },
+  pro: { name: "Pro", apps: 10, members: 5, listeningApps: 1, removeBranding: true, linear: true, customDomain: true },
   studio: { name: "Studio", apps: Infinity, members: 15, listeningApps: 5, removeBranding: true, linear: true, customDomain: true },
 };
 
@@ -48,8 +48,12 @@ export const LIFETIME_SLOTS = 150;
 export const isLifetimePlan = (p: unknown): p is LifetimePlan => p === "solo" || p === "pro";
 export const lifetimeLookupKey = (plan: LifetimePlan) => `youasked_${plan}_lifetime`;
 
-/** Apps a workspace can hold before it has paid (they only answer on localhost). */
-export const TEST_MODE_APPS = 3;
+/**
+ * The free plan (2026-12-21): a workspace that hasn't paid gets one live app, with the "Feedback by
+ * YouAsked" line on and no paid extras (AI build prompts, the email inbox, Heard elsewhere). Its
+ * oldest app is the free one; any others (left over after a paid plan ends) go back to test mode.
+ */
+export const FREE = { name: "Free", apps: 1, members: 1, listeningApps: 0, removeBranding: false, linear: false, customDomain: false } as const;
 
 /** Test mode is for trying it out: the first this-many people of an unpaid app can use it. */
 export const TEST_MODE_USERS = 25;
@@ -125,17 +129,32 @@ export function isLocalOrigin(origin: string | null | undefined): boolean {
   }
 }
 
-/** The workspace an app belongs to (null when unclaimed) and what it may do. */
-export async function entitlements(env: Env, app: Pick<AppRow, "workspace_id">) {
+/** The free app of an unpaid workspace: its oldest app. */
+export async function freeAppId(db: D1Database, workspaceId: string): Promise<string | null> {
+  const row = await db.prepare("SELECT id FROM apps WHERE workspace_id = ? ORDER BY created_at, id LIMIT 1").bind(workspaceId).first<{ id: string }>();
+  return row?.id ?? null;
+}
+
+/** Whether one app answers real users: a paid workspace, an always-live app, or a workspace's free app. */
+export const appLive = (app: { id: string; always_live?: number | null }, paid: boolean, freeId: string | null) =>
+  paid || Boolean(app.always_live) || app.id === freeId;
+
+/**
+ * The workspace an app belongs to (null when unclaimed) and what it may do. `paid` is a live
+ * subscription or lifetime licence; `live` is whether this app answers real users, which the free
+ * plan grants to one app per workspace.
+ */
+export async function entitlements(env: Env, app: Pick<AppRow, "workspace_id"> & { id?: string }) {
   const ws = app.workspace_id
     ? await env.DB.prepare("SELECT * FROM workspaces WHERE id = ?").bind(app.workspace_id).first<WorkspaceRow>()
     : null;
-  const live = isLive(ws);
-  return { workspace: ws, live, plan: planOf(ws), limits: limitsOf(ws) };
+  const paid = isLive(ws);
+  const live = paid || Boolean(ws && app.id && (await freeAppId(env.DB, ws.id)) === app.id);
+  return { workspace: ws, paid, live, plan: planOf(ws), limits: limitsOf(ws) };
 }
 
-/** Whether an app may use the paid model passes (build refinement). Test-mode apps get everything else. */
+/** Whether an app may use the paid model passes (build refinement). Free and test-mode apps get the rest. */
 export async function aiAllowed(env: { DB: D1Database }, app: { workspace_id: string | null; always_live?: number }): Promise<boolean> {
   if (app.always_live) return true;
-  return (await entitlements(env as never, app)).live;
+  return (await entitlements(env as never, app)).paid;
 }

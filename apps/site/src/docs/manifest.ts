@@ -43,9 +43,9 @@ export const DOCS: DocPage[] = [
     nav: "Test mode",
     group: "Start",
     title: "Test mode",
-    seoTitle: "Test mode: try YouAsked free on localhost and dev builds | YouAsked docs",
+    seoTitle: "Test mode: unclaimed and extra apps on localhost and dev builds | YouAsked docs",
     description:
-      "How YouAsked test mode works: localhost and development builds only, the first 25 people, the test_mode and origin_not_allowed errors, and going live.",
+      "How YouAsked test mode works for unclaimed and extra apps: localhost and development builds only, the first 25 people, the test_mode and origin_not_allowed errors, and going live free.",
     lede: "Try YouAsked free in your own app on localhost and in development builds, then go live by picking a plan. No code changes.",
   },
   {

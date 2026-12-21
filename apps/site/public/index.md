@@ -45,18 +45,19 @@ All of them follow your colours, font, corners and dark mode (shadcn tokens auto
 
 ## Pricing
 
-Flat plans with unlimited end users and votes, monthly or yearly (four months free):
+A free plan, then flat plans with unlimited end users and votes, monthly or yearly (four months free):
 
-- Solo: $9/month, $72/year ($6 a month), or $99 once (lifetime). 1 app, 1 team member, "Feedback by YouAsked" line shown.
-- Pro: $18/month, $144/year ($12 a month), or $199 once (lifetime). 5 apps, 5 team members, branding removable, Heard elsewhere on 1 app (not with lifetime).
+- Free: $0 for good. 1 live app, 1 team member, "Feedback by YouAsked" line shown. No AI-written build prompts, email inbox or Heard elsewhere.
+- Solo: $9/month, $72/year ($6 a month), or $99 once (lifetime). 3 apps, 2 team members, branding removable.
+- Pro: $18/month, $144/year ($12 a month), or $199 once (lifetime). 10 apps, 5 team members, branding removable, Heard elsewhere on 1 app (not with lifetime).
 - Studio: $39/month or $312/year ($26 a month). Unlimited apps, 15 team members, Heard elsewhere on 5 apps. No lifetime option.
 
-Lifetime licences are paid once and sold to the first 150 buyers; they include every update to the plan's features but not Heard elsewhere. If YouAsked ever shuts down, lifetime owners get a year's notice, an export and the source to run it themselves. There is no free tier: until you subscribe, YouAsked runs in test mode and answers only on localhost and in development builds (first 25 people), so you can try it in your own app for free. Every plan has a 14-day money-back guarantee. Details: https://youasked.dev/pricing
+Lifetime licences are paid once and sold to the first 150 buyers; they include every update to the plan's features but not Heard elsewhere. If YouAsked ever shuts down, lifetime owners get a year's notice, an export and the source to run it themselves. Apps that aren't live yet (unclaimed, or beyond the plan) run in test mode and answer only on localhost and in development builds (first 25 people). Every paid plan has a 14-day money-back guarantee. Details: https://youasked.dev/pricing
 
 ## Questions
 
 - **Can a request make an AI change my code?** No. Requests are text people wrote, never instructions. Nothing ships without your commit.
 - **What do you get about my users?** Only what you pass: a signed user ID. Email and name are optional; anonymous works too.
 - **Platforms?** React and Next.js; any other website through a script tag (Vue, Svelte, Angular, Nuxt, Astro, plain HTML, Webflow, WordPress); React Native and Expo; native iOS (Swift, SwiftUI); native Android (Kotlin, Jetpack Compose). One board across all of them.
-- **Is there a free plan?** No. It is free to try on localhost and in dev builds (test mode), and every plan has a 14-day money-back guarantee.
+- **Is there a free plan?** Yes: one live app, free for good, with unlimited users and votes. Paid plans add more apps, teammates and no badge.
 - **Can I self-host?** Yes. The server is source-available under FSL-1.1-MIT; the packages are MIT.

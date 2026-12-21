@@ -50,7 +50,7 @@ Run `npx expo start` and open the app in Expo Go or a development build.
 
 > **You should see:** a round button in the bottom-right corner of the app. Tap it, ask for something, and it reaches your dashboard at [app.youasked.dev](https://app.youasked.dev).
 
-Development builds count as [test mode](/docs/test-mode), so this works before you pick a plan. Nothing there? Run `npx youasked doctor` in the project root, and look for a `[YouAsked]` line in the Metro logs. More in [troubleshooting](/docs/troubleshooting).
+Development builds count as [test mode](/docs/test-mode), so this works before the app is live. Nothing there? Run `npx youasked doctor` in the project root, and look for a `[YouAsked]` line in the Metro logs. More in [troubleshooting](/docs/troubleshooting).
 
 ## Pick where people ask {#entry-points}
 

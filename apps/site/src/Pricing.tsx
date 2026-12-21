@@ -3,6 +3,7 @@ import { useState } from "react";
 import { FaqList } from "./Sections";
 import { PRICING_FAQ } from "./faq";
 import {
+  FREE,
   GUARANTEE_DAYS,
   LIFETIME_PRICES,
   LIFETIME_SLOTS,
@@ -14,6 +15,7 @@ import {
   priceView,
   yearlyTag,
   money,
+  freeFeatures,
   planFeatures,
   price,
   type Billing,
@@ -54,7 +56,7 @@ function Notes() {
   return (
     <ul className="plan-notes">
       <li>
-        <b>Test it free.</b> Until you subscribe, YouAsked runs in test mode and answers only from localhost.
+        <b>Start free.</b> One live app is free for good, with unlimited users. No card.
       </li>
       <li>
         <b>{GUARANTEE_DAYS}-day money-back guarantee.</b> Not for you? Get a refund, no questions asked.
@@ -63,6 +65,39 @@ function Notes() {
         <b>No per-user pricing.</b> Unlimited end users, votes and requests on every plan.
       </li>
     </ul>
+  );
+}
+
+/** The free plan: one live app, the same in every billing mode. */
+function FreeCard() {
+  return (
+    <div className="plan" data-plan="free">
+      <div className="plan-top">
+        <span className="name">{FREE.name}</span>
+      </div>
+      <div className="plan-amt">
+        <span className="amt">
+          $0<small>/month</small>
+        </span>
+      </div>
+      <p className="plan-sub">
+        <b>Free for good.</b> No card, no trial clock.
+      </p>
+      <a className="btn btn-ink plan-cta" href="https://app.youasked.dev">
+        Start free
+      </a>
+      <ul>
+        {freeFeatures().map((f) => (
+          <li key={f.label}>
+            <Check size={18} />
+            <span className="feat">
+              <span className="feat-label">{f.label}</span>
+              <small>{f.sub}</small>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -77,6 +112,7 @@ export function Plans() {
         <LifetimeChip on={lifetime} onPick={() => setBilling("lifetime")} />
       </div>
       <div className="plans">
+        <FreeCard />
         {PLAN_ORDER.map((key) => {
           const p = PLANS[key];
           const life = lifetimeView(key);
@@ -152,7 +188,7 @@ export function Pricing() {
       <div className="wrap">
         <Reveal className="section-head">
           <h2 className="h2">One flat price. Unlimited users.</h2>
-          <p className="lede">No per-seat or per-user pricing, and no free tier to outgrow. Try it on localhost first, then pick a plan.</p>
+          <p className="lede">Your first app is free, with unlimited users. Pay when you want more apps or to hide the badge. Never per seat or per user.</p>
         </Reveal>
         <Reveal>
           <Plans />
@@ -173,7 +209,7 @@ export function PricingPage() {
       <PageHead
         eyebrow="Pricing"
         title="Flat plans. Unlimited users and votes."
-        lede="Pay for your apps, not for how many people use them. Install and try YouAsked on localhost for free, then pick a plan when you're ready to go live."
+        lede="Your first app is live for free. Pay for more apps and extras, never for how many people use them."
       />
       <section className="page-section">
         <div className="wrap">
@@ -191,9 +227,9 @@ export function PricingPage() {
                   <th scope="col">
                     <span className="sr">Feature</span>
                   </th>
-                  {PLAN_ORDER.map((k) => (
-                    <th scope="col" key={k}>
-                      {PLANS[k].name}
+                  {[FREE.name, ...PLAN_ORDER.map((k) => PLANS[k].name)].map((name) => (
+                    <th scope="col" key={name}>
+                      {name}
                     </th>
                   ))}
                 </tr>
@@ -217,7 +253,7 @@ export function PricingPage() {
             </table>
           </div>
           <p className="fine">
-            Prices in US dollars. Monthly: {money(price("solo", "month", false))}, {money(price("pro", "month", false))} and {money(price("studio", "month", false))}.
+            Prices in US dollars. Free is one live app, for good. Monthly: {money(price("solo", "month", false))}, {money(price("pro", "month", false))} and {money(price("studio", "month", false))}.
             Yearly is {monthsFree("solo")} months free: {money(price("solo", "year", false))}, {money(price("pro", "year", false))} and{" "}
             {money(price("studio", "year", false))} a year. Lifetime licences are {money(LIFETIME_PRICES.solo)} for Solo and {money(LIFETIME_PRICES.pro)} for Pro, paid
             once, for the first {LIFETIME_SLOTS} buyers. They include every update to the plan&rsquo;s features, but not Heard elsewhere. See the{" "}

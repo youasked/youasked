@@ -4,7 +4,7 @@ export type Faq = { q: string; a: string };
 
 const FREE_PLAN: Faq = {
   q: "Is there a free plan?",
-  a: `No. You can install YouAsked and try it in your own app for free: until you subscribe it runs in test mode, which answers only from localhost. When you're ready to go live, pick a plan. Every plan has a ${GUARANTEE_DAYS}-day money-back guarantee, no questions asked. We don't run a free tier because free apps cost real money here (AI, screenshots, notifications) and we'd rather keep the price flat and low.`,
+  a: `Yes. One live app is free for good, with unlimited users and votes, alerts, the public board, MCP and shipping with a commit. It shows a small "Feedback by YouAsked" line, and it's just you in the dashboard. Paid plans add more apps, teammates, no badge, AI-written build prompts and the email inbox, from $9 a month, with a ${GUARANTEE_DAYS}-day money-back guarantee.`,
 };
 
 const SELF_HOST: Faq = {
@@ -14,7 +14,7 @@ const SELF_HOST: Faq = {
 
 const TEST_MODE: Faq = {
   q: "What is test mode?",
-  a: "Before you subscribe, your app answers widget requests only from local origins (localhost, 127.0.0.1 and *.localhost). That means you can install YouAsked, see it in your own app and send yourself a test request without paying. Visitors on your real domain see nothing until a plan is active.",
+  a: "An app made from the command line answers only local origins (localhost, 127.0.0.1 and *.localhost) and development builds until you claim it in a workspace. Your first app is then live on the free plan. Extra apps beyond your plan stay in test mode until you pick a plan.",
 };
 
 const LIFETIME: Faq = {

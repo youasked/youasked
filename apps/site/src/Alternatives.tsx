@@ -73,7 +73,7 @@ export function Lists({ rival, better, worse }: { rival: string; better: ReactNo
 export const CANNY_FAQ: Faq[] = [
   {
     q: "Is YouAsked a good Canny alternative?",
-    a: "If you build an app on your own or with a small team and want feature requests inside the product, a flat price and an agent-friendly setup, yes. If you need a long-established portal, a wide set of support-tool integrations or a free tier, Canny is the safer pick today.",
+    a: "If you build an app on your own or with a small team and want feature requests inside the product, a flat price and an agent-friendly setup, yes. If you need a long-established portal or a wide set of support-tool integrations, Canny is the safer pick today.",
   },
   {
     q: "How does Canny charge?",
@@ -85,7 +85,7 @@ export const CANNY_FAQ: Faq[] = [
   },
   {
     q: "Does YouAsked have a free plan like Canny?",
-    a: "No. You can try YouAsked for free on localhost in test mode, and every plan has a 14-day money-back guarantee, but there is no free tier for live apps.",
+    a: "Yes, and it is not capped by tracked users. One live app is free for good with unlimited users and votes; Canny's free plan stops at 25 tracked users. Paid YouAsked plans start at $9 a month.",
   },
 ];
 
@@ -110,7 +110,7 @@ export function CannyPage() {
           <h2>The short version</h2>
           <ul>
             <li>
-              <b>Pick Canny</b> if you want a proven hosted portal, a free tier, or integrations with support tools, and your tracked-user count stays small.
+              <b>Pick Canny</b> if you want a proven hosted portal or integrations with support tools, and your tracked-user count stays small.
             </li>
             <li>
               <b>Pick YouAsked</b> if you want the whole thing to feel built into your app, you don&rsquo;t want your bill to grow with your audience, and you like the idea of Claude Code or Codex reading and shipping requests.
@@ -121,7 +121,7 @@ export function CannyPage() {
           <Compare
             rival="Canny"
             rows={[
-              ["Free tier", "Yes: 25 tracked users, 5 managers, Autopilot AI", "No. Free test mode on localhost, 14-day money-back guarantee on every plan"],
+              ["Free tier", "Yes: 25 tracked users, 5 managers, Autopilot AI", "Yes: 1 live app, unlimited users and votes, MCP and alerts. Shows a \u201cFeedback by YouAsked\u201d line"],
               ["Paid pricing", "Core from about $19 a month and Pro from about $79 a month on yearly billing, for 100 tracked users, then rising with tracked users", OUR_PRICE],
               ["What you are billed on", "Tracked users: anyone who votes, comments or is identified", "Workspace plan. Unlimited end users, votes and requests"],
               ["Where people ask", "A hosted portal. A widget exists, though Canny's docs recommend the full hosted site for most cases", "A chat-style sheet inside your app with several entry points: ask bar, cards, buttons, launcher, board"],
@@ -161,7 +161,7 @@ export function CannyPage() {
           />
 
           <Callout title="Honest caveats">
-            YouAsked is in beta. It has no free tier, no SSO, and no Linear or Jira sync yet. If any of those is a blocker, Canny is the better choice today.
+            YouAsked is in beta. It has no SSO and no Linear or Jira sync yet. If any of those is a blocker, Canny is the better choice today.
           </Callout>
 
           <h2>Questions</h2>
@@ -184,7 +184,7 @@ export const FEATUREBASE_FAQ: Faq[] = [
   },
   {
     q: "Is there a cheaper Featurebase alternative for a solo developer?",
-    a: "Featurebase has a free plan for one seat. If you need more than that, YouAsked Solo costs $9 a month, or $99 once for a lifetime licence, with no per-seat or per-resolution charges.",
+    a: "Both have a free plan: Featurebase for one seat and one board, YouAsked for one live app with unlimited users, MCP and alerts. If you need more than that, YouAsked Solo costs $9 a month, or $99 once for a lifetime licence, with no per-seat or per-resolution charges.",
   },
   {
     q: "Does Featurebase have an MCP server?",
@@ -217,7 +217,7 @@ export function FeaturebasePage() {
           <h2>The short version</h2>
           <ul>
             <li>
-              <b>Pick Featurebase</b> if you want feedback, a help center and AI support in one product, or you want a free plan for a single seat.
+              <b>Pick Featurebase</b> if you want feedback, a help center and AI support in one product, or you need a help center in the free plan.
             </li>
             <li>
               <b>Pick YouAsked</b> if you only need feature requests, want them inside your app, and prefer one flat price to seats and metered AI.
@@ -228,11 +228,11 @@ export function FeaturebasePage() {
           <Compare
             rival="Featurebase"
             rows={[
-              ["Free tier", "Yes: 1 seat, 1 board, 1 roadmap, 50 help articles. No AI, API or MCP", "No. Free test mode on localhost, 14-day money-back guarantee on every plan"],
+              ["Free tier", "Yes: 1 seat, 1 board, 1 roadmap, 50 help articles. No AI, API or MCP", "Yes: 1 live app, unlimited users and votes, MCP and alerts. Shows a \u201cFeedback by YouAsked\u201d line"],
               ["Paid pricing", "Growth $29, Professional $59, Enterprise $99 per seat a month (about 20% less on yearly billing)", OUR_PRICE],
               ["What you are billed on", "Seats. End users are unlimited. AI agent is $0.49 per resolution", "Workspace plan. Unlimited end users and votes, no metered AI charges"],
-              ["Removing branding", "An extra $69 a month on Professional and Enterprise", `Included on Pro and Studio. Shown on Solo`],
-              ["Trial", "10 days, no card", `No trial. Test mode on localhost, and a ${GUARANTEE_DAYS}-day money-back guarantee`],
+              ["Removing branding", "An extra $69 a month on Professional and Enterprise", `Included on every paid plan. Shown on Free`],
+              ["Trial", "10 days, no card", `No trial needed: one app is free for good, and paid plans have a ${GUARANTEE_DAYS}-day money-back guarantee`],
               ["Scope", "Feedback boards, roadmap, changelog, help center, AI support agent", "Feature requests, roadmap, changelog and closing the loop. No help center"],
               ["Where people ask", "Hosted portal and an embeddable widget for JavaScript and React", "A chat-style sheet inside your app with several entry points"],
               ["Hearing about requests", "Dashboard, integrations", "Telegram with action buttons, Slack, Discord, GitHub, dashboard"],
@@ -245,7 +245,7 @@ export function FeaturebasePage() {
 
           <h2>The pricing difference</h2>
           <p>
-            Featurebase prices by seat, so a team of three on Growth is $87 a month before any extras (3 &times; $29). YouAsked Pro covers {PLANS.pro.members} team members for {ours.pro} a month (or {money(LIFETIME_PRICES.pro)} once for a lifetime licence). On the other hand, Featurebase&rsquo;s free plan for one seat costs nothing, and YouAsked has no free tier for live apps.
+            Featurebase prices by seat, so a team of three on Growth is $87 a month before any extras (3 &times; $29). YouAsked Pro covers {PLANS.pro.members} team members for {ours.pro} a month (or {money(LIFETIME_PRICES.pro)} once for a lifetime licence). Both start free: Featurebase for one seat, YouAsked for one live app.
           </p>
 
           <Lists
@@ -294,7 +294,7 @@ const OTHERS: [name: string, free: string, paid: string, note: string][] = [
 export const HUB_FAQ: Faq[] = [
   {
     q: "What is the best Canny alternative for a solo developer or small team?",
-    a: "It depends on what you need. For a free tier and a long track record, look at Canny itself or UserJot. For a full support suite, Featurebase. For feature requests inside your app, a flat price and an agent that can ship them, YouAsked. Open-source options include Quackback and Fider if you want to self-host.",
+    a: "It depends on what you need. For a long track record, look at Canny itself or UserJot. For a full support suite, Featurebase. For feature requests inside your app, a flat price and an agent that can ship them, YouAsked. Open-source options include Quackback and Fider if you want to self-host.",
   },
   {
     q: "Which feedback tools charge per user?",
@@ -349,7 +349,7 @@ export function AlternativesPage() {
                 ))}
                 <tr className="us-row">
                   <th scope="row">YouAsked</th>
-                  <td>No. Test mode on localhost</td>
+                  <td>Yes: 1 live app, unlimited users</td>
                   <td>{OUR_PRICE}</td>
                   <td>In-app sheet, Telegram, MCP, ships from a commit. Beta</td>
                 </tr>
@@ -360,7 +360,7 @@ export function AlternativesPage() {
           <h2>How to choose</h2>
           <ul>
             <li>
-              <b>You want a free plan:</b> Canny, Featurebase, UserJot, Sleekplan or WishKit, within their limits.
+              <b>You want a free plan:</b> YouAsked, Canny, Featurebase, UserJot, Sleekplan or WishKit all have one, within their limits.
             </li>
             <li>
               <b>You need help center and AI support too:</b> Featurebase.

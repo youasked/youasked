@@ -539,10 +539,10 @@ admin.patch("/app", async (c) => {
   const a = c.get("app");
   const name = body.name === undefined ? a.name : cleanText(String(body.name), 60);
   if (!name) fail(400, "name_required");
-  // The "Feedback by YouAsked" line comes off on Pro and Studio only.
+  // The "Feedback by YouAsked" line comes off on the paid plans only.
   if (body.watermark === false && a.watermark && !a.always_live) {
     const { limits } = await entitlements(c.env, a);
-    if (!limits?.removeBranding) fail(402, "upgrade_required", { upgrade: true, message: "Removing the YouAsked line is on Pro and Studio." });
+    if (!limits?.removeBranding) fail(402, "upgrade_required", { upgrade: true, message: "Removing the YouAsked line is on the paid plans." });
   }
   const pubSettings = await publicSettings(c.env, a, body);
   const origins =
@@ -590,8 +590,8 @@ admin.patch("/app", async (c) => {
   }
   if (body.emailInbox !== undefined) {
     if (body.emailInbox) {
-      const live = a.always_live ? true : (await entitlements(c.env, a)).live;
-      if (!live) fail(402, "plan_required", { message: "The email inbox is part of the paid plans." });
+      const paid = a.always_live ? true : (await entitlements(c.env, a)).paid;
+      if (!paid) fail(402, "plan_required", { message: "The email inbox is part of the paid plans." });
     }
     // The address stays the same when it's switched off and on again, so forwarding rules keep working.
     const token = a.email_token ?? newInboxToken();
@@ -1143,10 +1143,11 @@ pub.use("*", async (c, next) => {
     const origin = c.req.header("origin");
     if (origin && !(JSON.parse(row.allowed_origins) as string[]).includes(origin)) fail(403, "origin_not_allowed");
   }
-  // Test mode: until the workspace is on a paid plan, the app only answers development clients
-  // (localhost, React Native dev builds), and only for its first TEST_MODE_USERS people.
+  // Test mode: an app that is neither paid for nor its workspace's free app (unclaimed apps, extra apps
+  // left after a paid plan ends) only answers development clients (localhost, React Native dev builds),
+  // and only for its first TEST_MODE_USERS people.
   const live = row.always_live ? true : (await entitlements(c.env, row)).live;
-  const testModeMessage = `This app is in test mode. It works on localhost and in dev builds until it's on a paid plan: ${dashboardBase(c.env)}`;
+  const testModeMessage = `This app is in test mode. It works on localhost and in dev builds until it's claimed in a workspace or on a paid plan: ${dashboardBase(c.env)}`;
   if (!live && !isDevClient(c.req.raw.headers)) fail(402, "test_mode", { message: testModeMessage });
   c.set("app", row);
   c.set("mode", live ? "live" : "test");

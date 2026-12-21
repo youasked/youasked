@@ -103,11 +103,11 @@ export const ROUTES: Route[] = [
   },
   {
     path: "/pricing",
-    title: "YouAsked pricing: flat plans, unlimited users and votes",
+    title: "YouAsked pricing: free for one app, flat plans after that",
     description:
-      "Solo, Pro and Studio plans with unlimited users and votes. Monthly, yearly, or a lifetime licence paid once, free test mode on localhost and a 14-day money-back guarantee.",
+      "One live app free for good, with unlimited users. Solo, Pro and Studio for more apps and no badge: monthly, yearly, or a lifetime licence paid once, with a 14-day money-back guarantee.",
     component: PricingPage,
-    card: { eyebrow: "Pricing", title: "Flat plans. Unlimited users and votes.", sub: "Try it free on localhost, then pick a plan when you go live. 14-day money-back guarantee." },
+    card: { eyebrow: "Pricing", title: "Your first app is free.", sub: "Unlimited users on every plan, free included. Flat paid plans from $9 a month when you want more." },
     source: "apps/site/src/Pricing.tsx",
     faq: PRICING_FAQ,
     priority: 0.9,

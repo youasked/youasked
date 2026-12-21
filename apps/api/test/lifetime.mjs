@@ -58,9 +58,28 @@ const session = (plan, extra = {}) => ({
 
 // ---------------------------------------------------------------- before buying
 let w = await ws();
+let r;
 ok(w.workspace?.live === false && w.lifetimeLeft === 150, "starts in test mode with 150 licences left", JSON.stringify({ live: w.workspace?.live, left: w.lifetimeLeft }));
 
-let r = await dash("POST", `/workspaces/${wid}/checkout`, { plan: "studio", interval: "lifetime" });
+// ---------------------------------------------------------------- the free plan
+// The first app is live for everyone; a second one needs a plan; paid extras stay paid.
+const pubGet = (key, origin) => fetch(`${API}/v1/config`, { headers: { "x-youasked-key": key, origin } }).then(j);
+const first = await dash("POST", `/workspaces/${wid}/apps`, { name: "Free app" });
+ok(first.status === 201 && first.body.app?.live === true, "free plan: the first app is live", JSON.stringify(first));
+r = await pubGet(first.body.app.publicKey, "https://free-app.example");
+ok(r.status === 200, "free plan: the first app answers a real domain", JSON.stringify(r));
+r = await dash("POST", `/workspaces/${wid}/apps`, { name: "Second app" });
+ok(r.status === 402 && r.body.error === "app_limit_reached_free_plan", "free plan: a second app needs a plan", JSON.stringify(r));
+const adminPatch = (body) =>
+  fetch(`${API}/v1/admin/app`, { method: "PATCH", headers: { authorization: `Bearer ${first.body.app.secretKey}`, "content-type": "application/json" }, body: JSON.stringify(body) }).then(j);
+r = await adminPatch({ watermark: false });
+ok(r.status === 402, "free plan: the YouAsked line stays", JSON.stringify(r));
+r = await adminPatch({ emailInbox: true });
+ok(r.status === 402, "free plan: no email inbox", JSON.stringify(r));
+w = await ws();
+ok(w.workspace.live === false && w.apps?.[0]?.live === true && w.limits?.apps === 1, "free plan: workspace unpaid, app live, 1 app allowed", JSON.stringify({ ws: w.workspace?.live, apps: w.apps, limits: w.limits }));
+
+r = await dash("POST", `/workspaces/${wid}/checkout`, { plan: "studio", interval: "lifetime" });
 ok(r.status === 400 && r.body.error === "lifetime_not_offered", "no Studio lifetime", JSON.stringify(r));
 
 await reset();
@@ -78,8 +97,12 @@ ok(r.status === 200 && w.workspace.live === false, "an unpaid (pending bank) ses
 r = await hook("checkout.session.async_payment_succeeded", session("pro"));
 w = await ws();
 ok(w.workspace.live === true && w.workspace.plan === "pro" && w.workspace.lifetimePlan === "pro", "paid: Pro lifetime is live", JSON.stringify(w.workspace));
+r = await dash("POST", `/workspaces/${wid}/apps`, { name: "Second app" });
+ok(r.status === 201 && r.body.app?.live === true, "paid: a second app is live straight away", JSON.stringify(r));
+r = await adminPatch({ watermark: false });
+ok(r.status === 200, "paid: the YouAsked line can come off", JSON.stringify(r));
 ok(w.workspace.interval === null && w.workspace.currentPeriodEnd === null, "no interval or renewal date on a licence");
-ok(w.limits.apps === 5 && w.limits.members === 5 && w.limits.removeBranding === true, "Pro limits apply", JSON.stringify(w.limits));
+ok(w.limits.apps === 10 && w.limits.members === 5 && w.limits.removeBranding === true, "Pro limits apply", JSON.stringify(w.limits));
 ok(w.limits.listeningApps === 0, "Heard elsewhere is not part of a licence");
 ok(w.lifetimeLeft === 149, "one licence fewer for sale", String(w.lifetimeLeft));
 
@@ -117,12 +140,12 @@ await fetch(`${MOCK}/_sub`, { method: "POST", body: JSON.stringify({ workspace_i
 await hook("customer.subscription.updated", { id: "sub_solo", object: "subscription", customer: "cus_sub", status: "active", metadata: { workspace_id: wid } });
 w = await ws();
 ok(w.workspace.live && w.workspace.subscriptionPlan === "solo" && w.workspace.interval === "month", "Solo monthly subscription is live", JSON.stringify(w.workspace));
-ok(w.limits.listeningApps === 0 && w.limits.apps === 1, "Solo subscription limits");
+ok(w.limits.listeningApps === 0 && w.limits.apps === 3 && w.limits.removeBranding === true, "Solo subscription limits");
 
 await reset();
 r = await hook("checkout.session.completed", session("pro", { payment_intent: "pi_pro_2" }));
 w = await ws();
-ok(w.workspace.plan === "pro" && w.limits.apps === 5, "the licence outranks the cheaper subscription", JSON.stringify(w.workspace));
+ok(w.workspace.plan === "pro" && w.limits.apps === 10, "the licence outranks the cheaper subscription", JSON.stringify(w.workspace));
 ok(w.limits.listeningApps === 0, "Heard elsewhere follows the subscription (Solo has none)");
 const cancel = (await calls()).find((c) => c.kind === "stripe" && c.method === "POST" && c.route === "/subscriptions/sub_solo");
 ok(cancel?.form.cancel_at_period_end === "true", "the covered subscription is set to end at the period end", JSON.stringify(cancel));

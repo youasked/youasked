@@ -51,14 +51,14 @@ export type Comment = { id: string; body: string; is_team: number; created_at: n
 export type Voter = { email: string | null; name: string | null; is_anon: number };
 
 export type Account = { id: string; email: string; name: string | null; avatarUrl: string | null };
-export type WorkspaceSummary = { id: string; name: string; role: Role; plan: Plan | null; live: boolean; /** True when an app in the workspace is live on its own (always_live) without a plan. */ appLive?: boolean };
+export type WorkspaceSummary = { id: string; name: string; role: Role; plan: Plan | null; live: boolean; /** True when the workspace has an app live without a paid plan (the free plan's app, or always_live). */ appLive?: boolean };
 export type Role = "owner" | "admin" | "member";
 export type Plan = "solo" | "pro" | "studio";
 export type Interval = "month" | "year";
 
 export type Me = { account: Account; workspaces: WorkspaceSummary[] };
 
-export type WorkspaceApp = { id: string; name: string; publicKey: string; secretKeyHint?: string; live: boolean; createdAt: number; privateMode?: boolean };
+export type WorkspaceApp = { id: string; name: string; publicKey: string; secretKeyHint?: string; live: boolean; /** Live on its own, outside any plan (apps we run). */ alwaysLive?: boolean; createdAt: number; privateMode?: boolean };
 export type Member = { accountId: string; email: string; name: string | null; role: Role };
 export type Invite = { id: string; email: string; role: Role; createdAt?: number };
 export type Limits = { plan?: Plan | null; apps: number | null; members: number; listeningApps: number; removeBranding: boolean; linear: boolean; customDomain: boolean };
@@ -207,7 +207,7 @@ export function explain(e: unknown): string {
     slug_taken: "That address is taken. Try another one.",
     slug_reserved: "That address is reserved. Try another one.",
     slug_required: "Choose an address for your public board first.",
-    test_mode: "This app is in test mode. Pick a plan to use it on your real website.",
+    test_mode: "This app is in test mode. The free plan covers one live app; pick a plan to put more apps live.",
     bad_image: "Use a PNG, JPEG or WebP image.",
     too_large: "Images can be up to 2 MB each.",
     too_many_images: "A reply can have up to 4 images.",

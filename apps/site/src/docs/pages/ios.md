@@ -47,7 +47,7 @@ Run a debug build in the simulator.
 
 > **You should see:** a round button in the bottom-right corner. Tap it for a native sheet, ask for something, and it reaches your dashboard at [app.youasked.dev](https://app.youasked.dev).
 
-Debug builds count as [test mode](/docs/test-mode), so this works before you pick a plan. If the app is in test mode on a release build, the SDK hides itself and prints `[YouAsked] This app is in test mode…` to the console. See [troubleshooting](/docs/troubleshooting).
+Debug builds count as [test mode](/docs/test-mode), so this works before the app is live. If the app is in test mode on a release build, the SDK hides itself and prints `[YouAsked] This app is in test mode…` to the console. See [troubleshooting](/docs/troubleshooting).
 
 ## Pick where people ask {#entry-points}
 

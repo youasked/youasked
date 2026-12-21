@@ -5,6 +5,12 @@ type Entry = { date: string; title: string; body: string; tags: string[] };
 // Newest first. Static for now: see the note at the bottom of the page.
 export const ENTRIES: Entry[] = [
   {
+    date: "2026-12-21",
+    title: "A free plan: your first app is live for free",
+    body: "One live app is now free for good, with unlimited users and votes, alerts, the public board, MCP and shipping with a commit. It shows a small \u201cFeedback by YouAsked\u201d line. Solo is now 3 apps and 2 teammates with the line removable, and Pro is 10 apps. Prices stay the same.",
+    tags: ["Pricing"],
+  },
+  {
     date: "2026-12-14",
     title: "Pay once: lifetime licences",
     body: "Rather not subscribe? Solo is $99 and Pro is $199, paid once, with every update to the plan's features. Heard elsewhere stays on monthly and yearly plans, because every scan costs us money, and Studio stays monthly or yearly. We're selling 150 licences. If YouAsked ever shuts down, lifetime owners get a year's notice, an export, and the server's source to run themselves. Founding prices are closed to new subscribers.",
@@ -81,6 +87,18 @@ export const ENTRIES: Entry[] = [
     title: "The occasional prompt, and fixes for the Android keyboard",
     body: "A small “Got an idea?” card invites people to share, at most once a week by default, after 30 seconds of use and never on a first visit. Set how often in the dashboard. On Android the React Native sheet now sits right on the keyboard.",
     tags: ["New", "React Native"],
+  },
+  {
+    date: "2026-11-03",
+    title: "Public boards, roadmaps and changelogs",
+    body: "Any app can turn on a public board at youasked.dev/your-app, with tabs for top requests, the roadmap and a changelog. Pages are rendered on the server so search engines can read them. Public pages show titles, votes, statuses and ship notes, and never emails or request text.",
+    tags: ["New", "Public board"],
+  },
+  {
+    date: "2026-11-03",
+    title: "“You asked, it's live” share cards",
+    body: "Every shipped request has a share page and a 1200 by 630 image to post, showing the request, how many people asked and where it's live. They work even when the board is private.",
+    tags: ["New", "Share"],
   },
   {
     date: "2026-11-03",

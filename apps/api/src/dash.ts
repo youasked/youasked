@@ -14,7 +14,7 @@ import { billing, foundingLeft, lifetimeLeft } from "./billing";
 import { cleanText, newId, replierName } from "./lib";
 import { adminOnly, forwardPath, proxiedPath } from "./dash-guard";
 import { connections } from "./mcp-oauth";
-import { TEST_MODE_APPS, isLive, limitsOf, planOf, subscriptionLive, type WorkspaceRow } from "./plans";
+import { FREE, appLive, freeAppId, isLive, limitsOf, planOf, subscriptionLive, type WorkspaceRow } from "./plans";
 import type { AppRow, Env } from "./types";
 
 type Ctx = { Bindings: Env; Variables: AuthVars & { app: AppRow } };
@@ -39,7 +39,7 @@ async function membership(c: C, wid: string): Promise<{ ws: WorkspaceRow; role: 
   return { ws, role };
 }
 
-/** What a workspace may hold right now. null means unlimited. Unpaid workspaces are in test mode. */
+/** What a workspace may hold right now. null means unlimited. Unpaid workspaces are on the free plan. */
 function limitsFor(ws: WorkspaceRow) {
   const p = limitsOf(ws);
   if (p) {
@@ -53,7 +53,7 @@ function limitsFor(ws: WorkspaceRow) {
       customDomain: p.customDomain,
     };
   }
-  return { plan: null, apps: TEST_MODE_APPS, members: 1, listeningApps: 0, removeBranding: false, linear: false, customDomain: false };
+  return { plan: null, apps: FREE.apps, members: FREE.members, listeningApps: 0, removeBranding: false, linear: false, customDomain: false };
 }
 
 const maskSecret = (key: string) => `ya_sec_…${key.slice(-4)}`;
@@ -63,6 +63,7 @@ const appView = (a: Pick<AppRow, "id" | "name" | "public_key" | "always_live" | 
   name: a.name,
   publicKey: a.public_key,
   live: live || Boolean(a.always_live),
+  alwaysLive: Boolean(a.always_live),
   createdAt: a.created_at,
   privateMode: Boolean(a.private_mode),
 });
@@ -78,12 +79,12 @@ async function usage(db: D1Database, wid: string) {
 
 const upgrade = (message: string): never => fail(402, message, { upgrade: true });
 
-/** Room for one more app? Paid plans use their limit, unpaid workspaces the test-mode allowance. */
+/** Room for one more app? Paid plans use their limit, unpaid workspaces the free plan's one app. */
 async function checkAppRoom(db: D1Database, ws: WorkspaceRow) {
   const limit = limitsFor(ws).apps;
   if (limit === null) return;
   const { apps } = await usage(db, ws.id);
-  if (apps >= limit) upgrade(isLive(ws) ? "app_limit_reached" : "app_limit_reached_test_mode");
+  if (apps >= limit) upgrade(isLive(ws) ? "app_limit_reached" : "app_limit_reached_free_plan");
 }
 
 // ---------------------------------------------------------------- the router
@@ -100,7 +101,7 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
   dash.get("/me", async (c) => {
     const a = c.get("account");
     const { results } = await c.env.DB.prepare(
-      "SELECT w.id, w.name, w.plan, w.subscription_status, w.lifetime_plan, m.role, (SELECT COUNT(*) FROM apps x WHERE x.workspace_id = w.id AND x.always_live = 1) AS live_apps FROM workspaces w JOIN members m ON m.workspace_id = w.id WHERE m.account_id = ? ORDER BY m.created_at",
+      "SELECT w.id, w.name, w.plan, w.subscription_status, w.lifetime_plan, m.role, (SELECT COUNT(*) FROM apps x WHERE x.workspace_id = w.id) AS live_apps FROM workspaces w JOIN members m ON m.workspace_id = w.id WHERE m.account_id = ? ORDER BY m.created_at",
     )
       .bind(a.id)
       .all<{ id: string; name: string; plan: WorkspaceRow["plan"]; subscription_status: string | null; lifetime_plan: string | null; role: Role; live_apps: number }>();
@@ -124,7 +125,7 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
   dash.get("/workspaces/:wid", async (c) => {
     const { ws } = await membership(c, c.req.param("wid"));
     const live = isLive(ws);
-    const [members, invites, apps, used, left, lifeLeft] = await Promise.all([
+    const [members, invites, apps, used, left, lifeLeft, freeId] = await Promise.all([
       c.env.DB.prepare(
         "SELECT a.id, a.email, a.name, m.role FROM members m JOIN accounts a ON a.id = m.account_id WHERE m.workspace_id = ? ORDER BY m.created_at",
       )
@@ -139,6 +140,7 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
       usage(c.env.DB, ws.id),
       foundingLeft(c.env.DB),
       lifetimeLeft(c.env.DB),
+      live ? null : freeAppId(c.env.DB, ws.id),
     ]);
     return c.json({
       workspace: {
@@ -159,7 +161,7 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
       usage: { apps: used.apps, members: used.members },
       members: members.results.map((m) => ({ accountId: m.id, email: m.email, name: m.name, role: m.role })),
       invites: invites.results.map((i) => ({ id: i.id, email: i.email, role: i.role, createdAt: i.created_at, expiresAt: i.expires_at })),
-      apps: apps.results.map((a) => ({ ...appView(a, live), secretKeyHint: maskSecret(a.secret_key) })),
+      apps: apps.results.map((a) => ({ ...appView(a, appLive(a, live, freeId)), secretKeyHint: maskSecret(a.secret_key) })),
       foundingLeft: left,
       lifetimeLeft: lifeLeft,
     });
@@ -190,7 +192,8 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
       .bind(app.id, name, app.publicKey, app.secretKey, ws.id, Date.now())
       .run();
     // The only time the full secret key is returned.
-    return c.json({ app: { id: app.id, name, publicKey: app.publicKey, secretKey: app.secretKey, live: isLive(ws) } }, 201);
+    const live = isLive(ws) || (await freeAppId(c.env.DB, ws.id)) === app.id;
+    return c.json({ app: { id: app.id, name, publicKey: app.publicKey, secretKey: app.secretKey, live } }, 201);
   });
 
   /** The app, if the signed-in account belongs to its workspace. */
@@ -223,7 +226,7 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
     // The WHERE guard makes a double claim (two tabs) a no-op for the second one.
     const moved = await c.env.DB.prepare("UPDATE apps SET workspace_id = ?, claim_token = NULL WHERE id = ? AND workspace_id IS NULL").bind(ws.id, app.id).run();
     if (!moved.meta.changes) fail(409, "already_claimed");
-    return c.json({ app: appView(app, isLive(ws)) });
+    return c.json({ app: appView(app, isLive(ws) || (await freeAppId(c.env.DB, ws.id)) === app.id) });
   });
 
   // ------------------------------------------------------------ team
@@ -240,7 +243,7 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
     if (already) fail(409, "already_member");
     const used = await usage(c.env.DB, ws.id);
     const limit = limitsFor(ws).members;
-    if (used.members + used.pendingInvites >= limit) upgrade(isLive(ws) ? "member_limit_reached" : "member_limit_reached_test_mode");
+    if (used.members + used.pendingInvites >= limit) upgrade(isLive(ws) ? "member_limit_reached" : "member_limit_reached_free_plan");
 
     const t = Date.now();
     const id = newId("inv");

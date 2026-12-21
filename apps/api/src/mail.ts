@@ -52,9 +52,9 @@ async function claim(db: D1Database, requestId: string, userId: string, kind: st
 /** Emails per app per day. Far above a real ship (people who asked), far below a spam run. */
 const DAILY_CAP = 300;
 
-/** Only apps on a plan (or ones we run) email their users, so a throwaway test-mode app can't send mail. */
+/** Only live apps (paid, free or ones we run) email their users, so a throwaway test-mode app can't send mail. */
 async function canEmail(env: Env, appId: string): Promise<boolean> {
-  const app = await env.DB.prepare("SELECT workspace_id, always_live FROM apps WHERE id = ?").bind(appId).first<{ workspace_id: string | null; always_live: number | null }>();
+  const app = await env.DB.prepare("SELECT id, workspace_id, always_live FROM apps WHERE id = ?").bind(appId).first<{ id: string; workspace_id: string | null; always_live: number | null }>();
   if (!app) return false;
   if (app.always_live) return true;
   return (await entitlements(env, app)).live;

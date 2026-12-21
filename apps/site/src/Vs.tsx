@@ -29,8 +29,8 @@ export type Rival = {
 };
 
 const US = {
-  free: "No. Free test mode on localhost and dev builds (first 25 people), 14-day money-back guarantee",
-  billing: `Flat per workspace. Unlimited end users, votes and requests. ${PLANS.solo.apps} app on Solo, ${PLANS.pro.apps} on Pro, unlimited on Studio`,
+  free: "Yes: 1 live app, unlimited users and votes, with a \u201cFeedback by YouAsked\u201d line",
+  billing: `Flat per workspace. Unlimited end users, votes and requests. 1 live app free, ${PLANS.solo.apps} on Solo, ${PLANS.pro.apps} on Pro, unlimited on Studio`,
   platforms: "Native SDKs for iOS (SwiftUI) and Android (Compose), React Native and Expo, React, and any website",
   loop: "Everyone who asked or voted sees “You asked for it. It's live.” in your app, plus email if you signed it and a webhook to your server",
   hear: "Telegram with buttons to plan, reply, merge and ship, Slack, Discord, the dashboard",
@@ -41,7 +41,7 @@ const US = {
 
 const caveat = (
   <Callout title="Honest caveats">
-    YouAsked is in beta. It has no free plan, no SSO, and no Jira or Linear sync. Team seats are capped by plan ({PLANS.solo.members} on Solo, {PLANS.pro.members} on Pro,{" "}
+    YouAsked is in beta. It has no SSO and no Jira or Linear sync. Team seats are capped by plan ({PLANS.solo.members} on Solo, {PLANS.pro.members} on Pro,{" "}
     {PLANS.studio.members} on Studio). If any of those is a blocker, pick the other tool.
   </Callout>
 );
@@ -53,7 +53,7 @@ const commonFaq = (name: string): Faq[] => [
   },
   {
     q: "Does YouAsked have a free plan?",
-    a: "No. Test mode is free for trying it in your own app, on localhost and in development builds, for the first 25 people. Live apps need a plan, and every plan has a 14-day money-back guarantee.",
+    a: "Yes. One live app is free for good, with unlimited users and votes, alerts, the public board and MCP. It shows a small \u201cFeedback by YouAsked\u201d line. Paid plans add more apps, teammates and no badge, with a 14-day money-back guarantee.",
   },
 ];
 
@@ -236,12 +236,11 @@ export const RIVALS: Rival[] = [
     ],
     pricing: (
       <p>
-        WishKit has a free plan, which YouAsked doesn&rsquo;t, and its Premium plan costs about the same as YouAsked&rsquo;s Pro. The bigger difference is reach: one YouAsked app covers
+        Both have a free plan, though WishKit&rsquo;s stops at 5 feature requests while YouAsked&rsquo;s has no request or user cap, and WishKit&rsquo;s Premium costs about the same as YouAsked&rsquo;s Pro. The bigger difference is reach: one YouAsked app covers
         your iOS, Android and web users on one board.
       </p>
     ),
     rivalBetter: [
-      "A free plan to start with.",
       "More Apple platforms: macOS, visionOS, watchOS and tvOS.",
       "Revenue per voter, an in-app chat and App Store review reading.",
     ],
@@ -254,7 +253,7 @@ export const RIVALS: Rival[] = [
     faq: [
       {
         q: "Is YouAsked a good WishKit alternative?",
-        a: "If your app is on more than Apple platforms, yes: one board covers iOS, Android and web. If you only ship SwiftUI apps and want a free plan or macOS and visionOS support, WishKit fits better.",
+        a: "If your app is on more than Apple platforms, yes: one board covers iOS, Android and web. If you only ship SwiftUI apps and want macOS and visionOS support, WishKit fits better.",
       },
     ],
     sources: [

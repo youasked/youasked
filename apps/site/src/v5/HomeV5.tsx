@@ -66,8 +66,7 @@ function Hero() {
           <CopyButton text={AGENT_PROMPT} label="Copy setup prompt" />
         </div>
         <p className="h5-note">
-          Free while you build on localhost. Plans from {money(price("solo", "year", true) / 12)} a month billed yearly, with a{" "}
-          {GUARANTEE_DAYS}‑day money-back guarantee.
+          Your first app is free, with unlimited users. Paid plans from {money(price("solo", "year", false) / 12)} a month billed yearly.
         </p>
         <WorksWith />
         <div className="h5-show" id="how">

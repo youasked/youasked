@@ -38,7 +38,7 @@ Run a debug build with `npx react-native run-ios` or `run-android`.
 
 > **You should see:** a round button in the bottom-right corner. Tap it to open a bottom sheet you can swipe away, ask for something, and it reaches your dashboard at [app.youasked.dev](https://app.youasked.dev).
 
-Debug builds (`__DEV__`) count as [test mode](/docs/test-mode), so this works before you pick a plan. Release builds stay hidden until the app is live. Nothing there? Look for a `[YouAsked]` warning in the Metro logs and see [troubleshooting](/docs/troubleshooting).
+Debug builds (`__DEV__`) count as [test mode](/docs/test-mode), so this works before the app is live. Release builds stay hidden until it is (your first claimed app is live free). Nothing there? Look for a `[YouAsked]` warning in the Metro logs and see [troubleshooting](/docs/troubleshooting).
 
 ## Pick where people ask {#entry-points}
 

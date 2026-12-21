@@ -111,7 +111,7 @@ export function SignIn({ next, onSignedIn, error }: { next: string; onSignedIn: 
             )}
           </>
         )}
-        <p className="legal">New here? Signing in creates your account. Test mode is free; plans come with a 14-day money-back guarantee.</p>
+        <p className="legal">New here? Signing in creates your account. One live app is free; paid plans come with a 14-day money-back guarantee.</p>
       </div>
     </div>
   );
