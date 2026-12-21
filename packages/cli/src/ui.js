@@ -11,7 +11,8 @@ export const green = wrap(32, 39);
 export const yellow = wrap(33, 39);
 export const cyan = wrap(36, 39);
 
-export const say = (/** @type {string} */ s = "") => console.log(s);
+// A diff or error can include a key copied from user code.
+export const say = (/** @type {string} */ s = "") => console.log(s.replace(/ya_(?:pub|sec)_[\w-]+/g, "[redacted]"));
 export const ok = (/** @type {string} */ s) => say(`  ${green("✓")} ${s}`);
 export const warn = (/** @type {string} */ s) => say(`  ${yellow("!")} ${s}`);
 export const bad = (/** @type {string} */ s) => say(`  ${red("✗")} ${s}`);
@@ -41,7 +42,7 @@ export function makePrompter({ yes }) {
         piped = Buffer.concat(chunks).toString("utf8").split(/\r?\n/);
       }
       const a = (piped.shift() ?? "").trim();
-      process.stdout.write(`${q}${a}\n`);
+      say(`${q}${a}`);
       return a;
     }
     rl ??= readline.createInterface({ input: process.stdin, output: process.stdout });

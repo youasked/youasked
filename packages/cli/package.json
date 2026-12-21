@@ -1,6 +1,6 @@
 {
   "name": "youasked",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Add in-app feature requests and voting to your app in one command: npx youasked init. Detects Next.js, React, Expo and web projects.",
   "license": "MIT",
   "type": "module",

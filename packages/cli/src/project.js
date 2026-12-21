@@ -148,12 +148,15 @@ export function hasDependency(/** @type {Project} */ p, /** @type {string} */ na
 // ---------------------------------------------------------------- env files and .gitignore
 
 /** Reads KEY=value pairs from an env file. Missing file is an empty object. */
-export function readEnv(/** @type {string} */ file) {
+export function readEnv(/** @type {string} */ file, /** @type {string[]} */ unique = []) {
   /** @type {Record<string, string>} */
   const out = {};
   if (!exists(file)) return out;
   for (const line of read(file).split(/\r?\n/)) {
     const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
+    if (m && unique.includes(m[1]) && Object.hasOwn(out, m[1])) {
+      throw new Error(`Check ${m[1]} in ${path.basename(file)}. It appears more than once.`);
+    }
     if (m) out[m[1]] = m[2].replace(/^(['"])(.*)\1$/, "$2");
   }
   return out;

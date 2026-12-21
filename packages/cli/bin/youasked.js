@@ -36,9 +36,11 @@ function parse(/** @type {string[]} */ argv) {
     else if (a === "-v") flags.version = true;
     else if (a.startsWith("--")) {
       const [name, inline] = a.slice(2).split(/=(.*)/s);
+      const repeatedKey = (name === "key" || name === "secret") && Object.hasOwn(flags, name);
       if (inline !== undefined) flags[name] = inline;
       else if (valued.has(name) && argv[i + 1] && !argv[i + 1].startsWith("-")) flags[name] = argv[++i];
       else flags[name] = true;
+      if (repeatedKey) flags[name] = true; // Reject like a missing value instead of taking the last one.
     } else rest.push(a);
   }
   return { command: rest[0], flags };

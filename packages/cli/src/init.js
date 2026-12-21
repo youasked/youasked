@@ -60,26 +60,18 @@ export async function init({ flags, cwd }) {
     // ------------------------------------------------------------ keys
     step("1. Your app");
     const envPath = path.join(cwd, project.envFile);
-    const existing = readEnv(envPath);
-    let publicKey = String(flags.key || "");
-    let secretKey = String(flags.secret || "");
+    let { publicKey, secretKey } = setupKeys(project, flags, api);
     let dashboardUrl = "https://app.youasked.dev";
     let claimUrl = "";
 
-    if (!publicKey && existing[project.keyVar]?.startsWith("ya_pub_")) {
-      const reuse = await ask.confirm(`${project.envFile} already has a YouAsked key. Keep using it?`, true);
-      if (reuse) {
-        publicKey = existing[project.keyVar];
-        secretKey = existing[project.secretVar] ?? "";
-      }
-    }
     if (publicKey) {
-      if (!publicKey.startsWith("ya_pub_")) throw new Error("--key should be a publishable key starting with ya_pub_");
-      if (secretKey && !secretKey.startsWith("ya_sec_")) throw new Error("--secret should be a secret key starting with ya_sec_");
+      if (flags.key === undefined && !(await ask.confirm(`${project.envFile} already has a YouAsked key. Keep using it?`, true))) {
+        throw new Error("Setup cancelled. Check the intended app in the dashboard before retrying.");
+      }
       const valid = await checkPublicKey(api, publicKey);
       if (valid === false) throw new Error(`${api} doesn't know that publishable key.`);
       if (valid === null) warn(`Couldn't reach ${api} to check the key. Carrying on.`);
-      ok(`Using your existing app ${dim(publicKey.slice(0, 14) + "…")}`);
+      ok("Using your existing app");
     } else {
       const name = await ask.text("App name?", niceName(project.pkg.name) || "My App");
       const made = await signup(api, name);
@@ -145,12 +137,16 @@ export async function init({ flags, cwd }) {
     }
 
     // ------------------------------------------------------------ what to add
+    const placeholder = "<publishable-key>";
+    if (!project.keyExpr || project.kind === "unknown") {
+      manual.push(`Replace ${placeholder} below with ${project.keyVar} from ${project.envFile}. Never use the secret key here.`);
+    }
     if (project.kind === "unknown") {
-      printManual(project, publicKey, manual);
+      printManual(project, placeholder, manual);
     } else if (project.kind === "ios" || project.kind === "android") {
-      printNative(project, publicKey, manual);
+      printNative(project, placeholder, manual);
     } else if (project.kind === "web") {
-      printWeb(project, publicKey, manual);
+      printWeb(project, placeholder, manual);
     } else if (project.kind === "expo") {
       step("3. Where should people ask?");
       /** @type {string[]} */
@@ -276,6 +272,55 @@ export async function init({ flags, cwd }) {
   } finally {
     ask.close();
   }
+}
+
+/** Resolve one unambiguous setup before any request or file change. Never copy shell keys into files. */
+function setupKeys(/** @type {Project} */ p, /** @type {Record<string, string | boolean>} */ flags, /** @type {string} */ api) {
+  const { keyVar, secretVar, apiVar, envFile } = p;
+  // Some Expo and Next setups use the shorter _API name. Check it, never select a server from it.
+  const apiNames = [apiVar];
+  if (p.kind === "expo" || p.kind.startsWith("next-")) apiNames.push(apiVar.replace(/_URL$/, ""));
+  const names = [keyVar, secretVar, ...apiNames];
+  const saved = readEnv(path.join(p.cwd, envFile), names);
+  const pub = saved[keyVar];
+  const sec = saved[secretVar];
+
+  if (sec !== undefined && pub === undefined) {
+    throw new Error(`Found ${secretVar} without ${keyVar} in ${envFile}. Verify the pair in the dashboard first.`);
+  }
+  if (flags.secret !== undefined && flags.key === undefined && sec === undefined) {
+    throw new Error("Supply --secret only with its matching --key.");
+  }
+
+  for (const [flag, name, format] of /** @type {const} */ ([
+    ["key", keyVar, /^ya_pub_[a-zA-Z0-9_-]+$/],
+    ["secret", secretVar, /^ya_sec_[a-zA-Z0-9_-]+$/],
+  ])) {
+    const value = flags[flag];
+    if (value !== undefined && (typeof value !== "string" || !format.test(value))) {
+      throw new Error(`Pass --${flag} once with a valid, nonempty value.`);
+    }
+    const current = saved[name];
+    if (current !== undefined && (!format.test(current) || (value !== undefined && value !== current))) {
+      throw new Error(`Check ${name} in ${envFile} against the intended app in the dashboard before retrying.`);
+    }
+  }
+
+  // Match doctor's development sources. No precedence guess when the project and shell differ.
+  for (const source of ["shell", ".env.local", ".env", ".env.development.local", ".env.development"]) {
+    const env = source === "shell" ? process.env : source === envFile ? saved : readEnv(path.join(p.cwd, source), names);
+    for (const name of [keyVar, secretVar]) {
+      if (env[name] !== undefined && env[name] !== saved[name]) {
+        throw new Error(`Check ${name} in ${source} and ${envFile}. Resolve the override privately before retrying.`);
+      }
+    }
+    for (const name of apiNames) {
+      if (env[name] !== undefined && env[name]?.replace(/\/$/, "") !== api) {
+        throw new Error(`Check ${name} in ${source}. Use --api only after confirming the intended server.`);
+      }
+    }
+  }
+  return { publicKey: pub ?? String(flags.key ?? ""), secretKey: sec ?? String(flags.secret ?? "") };
 }
 
 function installLine(/** @type {Project} */ p) {
