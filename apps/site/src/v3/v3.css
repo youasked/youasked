@@ -187,5 +187,19 @@
   .v3-menu-btn { display: inline-flex; }
   .v3-sheet { display: block; position: absolute; top: 100%; left: 0; right: 0; max-height: calc(100dvh - 64px); overflow-y: auto; padding: 4px 20px 24px; background: #fff; border-bottom: 1px solid var(--line); border-radius: 0 0 28px 28px; box-shadow: 0 30px 60px -30px rgba(11, 13, 18, 0.35); }
 }
+/* Keep the full mark and both actions on one line on narrow phones. */
+@media (max-width: 430px) {
+  .v3-nav-in { gap: 8px; padding-inline: 16px; }
+  .v3-nav-in > a { display: flex; flex: none; }
+  .v3-nav-in .wordmark { gap: 6px; }
+  .v3-nav-cta { gap: 8px; }
+  .v3-nav-cta .v3-menu-btn { gap: 6px; }
+  .v3-nav-in .v3-nav-cta :is(.v3-btn, .v3-menu-btn) { padding-inline: 12px; }
+}
+@media (max-width: 359px) {
+  .v3-nav-in { padding-inline: 10px; }
+  .v3-nav-in .wordmark { font-size: 17px; }
+  .v3-nav-in .v3-nav-cta :is(.v3-btn, .v3-menu-btn) { padding-inline: 8px; font-size: 14px; }
+}
 @media (min-width: 981px) { .v3-sheet { display: none !important; } }
 .v3-nav .v3-btn, .v3-menu-btn { white-space: nowrap; }
