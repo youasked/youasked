@@ -19,6 +19,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -585,7 +586,15 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
             if (shotError != null) {
                 T(shotError!!, size = 13.5f, color = t.muted, lineHeight = 19f, modifier = Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Assertive })
             }
-            if (config?.watermark == true) T("Feedback by YouAsked", size = 11.5f, color = t.muted, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            if (config?.watermark == true) {
+                val uri = androidx.compose.ui.platform.LocalUriHandler.current
+                val link = badgeUrl(config?.appName)
+                T(
+                    "Feedback by YouAsked", size = 11.5f, color = t.muted, align = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { runCatching { uri.openUri(link) } },
+                )
+            }
         }
     }
 }

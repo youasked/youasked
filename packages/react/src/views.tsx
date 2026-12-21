@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { YouAskedError, type FeatureRequest, type Notice, type RequestComment } from "./client";
+import { YouAskedError, badgeUrl, type FeatureRequest, type Notice, type RequestComment } from "./client";
 import { useInternal, type Route } from "./context";
 import { IconCheck, IconChevron, IconClose, IconFrame, IconLock, IconPlus, IconSend, IconSpark } from "./icons";
 import { MessageFrom } from "./message";
@@ -505,7 +505,13 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
             {shotError}
           </p>
         )}
-        {config?.watermark && <p className="ya-mark">Feedback by YouAsked</p>}
+        {config?.watermark && (
+          <p className="ya-mark">
+            <a href={badgeUrl(config.app?.name)} target="_blank" rel="noopener">
+              Feedback by YouAsked
+            </a>
+          </p>
+        )}
       </div>
     </>
   );

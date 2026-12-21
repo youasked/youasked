@@ -408,7 +408,12 @@ struct HomeView: View {
             }
             if let shotError { Text(shotError).ya(13.5, .regular, .muted, line: 19).padding(.top, 10) }
             if model.config?.watermark == true {
-                Text("Feedback by YouAsked").ya(11.5, .regular, .muted, style: .caption2).frame(maxWidth: .infinity).padding(.top, 8)
+                if let url = badgeURL(model.config?.app.name) {
+                    Link(destination: url) {
+                        Text("Feedback by YouAsked").ya(11.5, .regular, .muted, style: .caption2).frame(maxWidth: .infinity).padding(.top, 8)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
         .padding(.top, 8).padding(.horizontal, 12).padding(.bottom, 10)

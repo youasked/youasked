@@ -171,7 +171,8 @@ const WID = "ws_acme";
 function workspaceDetail() {
   const s = state();
   const live = Boolean(s.plan || s.lifetime);
-  const appLive = live || scenario === "always";
+  // The free plan makes a workspace's first app live; ?mock=test shows an app in test mode.
+  const appLive = live || scenario !== "test";
   const inForce = s.plan || s.lifetime;
   const limits = inForce ? { ...PLANS[inForce as keyof typeof PLANS], ...(s.plan ? {} : { listeningApps: 0 }) } : null;
   const apps = [
@@ -240,7 +241,7 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     if (!signedIn) return err(401, "unauthorized");
     return json({
       account: { id: "acc_1", email: "you@acme.app", name: "Alex Rivera", avatarUrl: null },
-      workspaces: [{ id: WID, name: "Acme", role: "owner", plan: s.plan ?? s.lifetime, live: Boolean(s.plan || s.lifetime), appLive: scenario === "always" }],
+      workspaces: [{ id: WID, name: "Acme", role: "owner", plan: s.plan ?? s.lifetime, live: Boolean(s.plan || s.lifetime), appLive: scenario !== "test" }],
     });
   }
   if (!signedIn) return err(401, "unauthorized");

@@ -11,7 +11,7 @@ import { cleanText, newId, safeEqual } from "./lib";
 import { isLocalOrigin } from "./plans";
 import type { Env } from "./types";
 
-export type AccountRow = { id: string; email: string; name: string | null; avatar_url: string | null; created_at: number };
+export type AccountRow = { id: string; email: string; name: string | null; avatar_url: string | null; created_at: number; ref?: string | null; heard_from?: string | null };
 export type AuthVars = { account: AccountRow };
 export type AuthCtx = Context<{ Bindings: Env; Variables: AuthVars }>;
 
@@ -144,7 +144,7 @@ type Identity = { provider: "google" | "github" | "email"; subject: string; emai
  * land on one account. A brand-new account gets a workspace named after them. Pending invites
  * for the email are accepted.
  */
-export async function signInIdentity(env: Env, id: Identity): Promise<string> {
+export async function signInIdentity(env: Env, id: Identity, ref: string | null = null): Promise<string> {
   const email = id.email.trim().toLowerCase();
   const t = Date.now();
   const db = env.DB;
@@ -164,11 +164,11 @@ export async function signInIdentity(env: Env, id: Identity): Promise<string> {
     const first = raw.charAt(0).toUpperCase() + raw.slice(1);
     try {
       await db.batch([
-        db.prepare("INSERT INTO accounts (id, email, name, avatar_url, created_at) VALUES (?, ?, ?, ?, ?)").bind(accountId, email, name, id.avatarUrl ?? null, t),
+        db.prepare("INSERT INTO accounts (id, email, name, avatar_url, created_at, ref) VALUES (?, ?, ?, ?, ?, ?)").bind(accountId, email, name, id.avatarUrl ?? null, t, ref),
         db.prepare("INSERT INTO account_identities (provider, subject, account_id, created_at) VALUES (?, ?, ?, ?)").bind(id.provider, id.subject, accountId, t),
         ...workspaceStatements(db, accountId, `${first}'s workspace`, t).statements,
       ]);
-      await alert(env, `account:${email}`, `New account: ${email} (signed in with ${id.provider}).`, 60_000);
+      await alert(env, `account:${email}`, `New account: ${email} (signed in with ${id.provider}${ref ? `, came from ${ref}` : ""}).`, 60_000);
     } catch (err) {
       // A parallel first sign-in with the same email won the insert; use that account.
       const existing = await db.prepare("SELECT id FROM accounts WHERE email = ?").bind(email).first<{ id: string }>();
@@ -238,8 +238,19 @@ auth.get("/providers", (c) =>
 
 const loginError = (c: Context<any>, error: string) => c.redirect(`${dashboardBase(c.env)}/login?error=${error}`, 302);
 
+/**
+ * The ?ref= code someone first landed on youasked.dev with. The site sets it as the ya_ref cookie on
+ * the whole domain, so it reaches this host at sign-in. Only tidy codes count.
+ */
+export function refFrom(cookieHeader: string | null | undefined): string | null {
+  const m = /(?:^|;\s*)ya_ref=([^;]+)/.exec(cookieHeader ?? "");
+  if (!m) return null;
+  const v = decodeURIComponent(m[1]).toLowerCase();
+  return /^[a-z0-9][a-z0-9._-]{0,59}$/.test(v) ? v : null;
+}
+
 async function finish(c: Context<any>, identity: Identity, next: string) {
-  const accountId = await signInIdentity(c.env, identity);
+  const accountId = await signInIdentity(c.env, identity, refFrom(c.req.header("cookie")));
   await startSession(c, accountId);
   return c.redirect(`${dashboardBase(c.env)}${next}`, 302);
 }

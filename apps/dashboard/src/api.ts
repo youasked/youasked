@@ -50,7 +50,7 @@ export type Attachment = { id: string; url: string };
 export type Comment = { id: string; body: string; is_team: number; created_at: number; name: string | null; email: string | null; attachments?: Attachment[] };
 export type Voter = { email: string | null; name: string | null; is_anon: number };
 
-export type Account = { id: string; email: string; name: string | null; avatarUrl: string | null };
+export type Account = { id: string; email: string; name: string | null; avatarUrl: string | null; createdAt?: number; /** Answer to "How did you hear about YouAsked?"; null until asked, "skip" when dismissed. */ heardFrom?: string | null };
 export type WorkspaceSummary = { id: string; name: string; role: Role; plan: Plan | null; live: boolean; /** True when the workspace has an app live without a paid plan (the free plan's app, or always_live). */ appLive?: boolean };
 export type Role = "owner" | "admin" | "member";
 export type Plan = "solo" | "pro" | "studio";

@@ -20,3 +20,6 @@ DEV=$!
 trap 'kill $DEV $MOCK 2>/dev/null || true' EXIT
 until curl -s localhost:18744/ > /dev/null; do sleep 1; done
 LOGIN_EMAIL=$LOGIN_EMAIL LOGIN_PASSWORD=$LOGIN_PASSWORD node test/lifetime.mjs
+# The ?ref= cookie at sign-up is kept on the new account.
+REF=$(npx wrangler d1 execute youasked --local --config test/wrangler.test.jsonc --persist-to "$STATE" --json --command "SELECT ref FROM accounts WHERE email = '$LOGIN_EMAIL'" 2>/dev/null | grep -o '"ref": *"[^"]*"')
+case "$REF" in *badge-acme*) echo "PASS  lifetime: the sign-up kept where it came from (badge-acme)";; *) echo "FAIL  lifetime: sign-up ref not saved: $REF"; exit 1;; esac

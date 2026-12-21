@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { appApi, type Req } from "./api";
+import { api, appApi, type Req } from "./api";
+import { mockEnabled } from "./mock";
 import { Link, navigate, useRoute } from "./router";
 import { appUrl, findApp, useSession } from "./session";
 import { Icon, Mark, Menu, MenuItem, useLoad } from "./ui";
@@ -166,12 +167,18 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
             <Icon name="menu" size={20} />
           </button>
         </header>
-        {!live && (
+        {mockEnabled() ? (
+          <div className="banner demo-banner" role="note">
+            <span><b>Demo.</b> A sample app with made-up requests. Click around: nothing is saved.</span>
+            <a href="/login" className="banner-link" onClick={(e) => { e.preventDefault(); leaveDemo(); }}>Start free <Icon name="right" size={14} /></a>
+          </div>
+        ) : !live && (
           <div className="banner" role="note">
             <span><b>Test mode.</b> The free plan covers one live app. This one works on localhost until you pick a plan.</span>
             <Link to="/billing" className="banner-link">See plans <Icon name="right" size={14} /></Link>
           </div>
         )}
+        <HeardFrom />
         <main className="main">{children}</main>
       </div>
 
@@ -243,3 +250,51 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
 }
 
 const initials = (s: string) => s.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
+
+const SOURCES = ["Google or another search", "ChatGPT, Claude or another AI", "X / Twitter", "Reddit", "Hacker News", "Saw it in someone's app", "A friend or colleague", "GitHub or npm"];
+
+/** One question for new accounts, so we know which channels bring people. Answering or skipping hides it for good. */
+function HeardFrom() {
+  const { me } = useSession();
+  const [done, setDone] = useState(false);
+  const [other, setOther] = useState<string | null>(null);
+  const a = me.account;
+  const fresh = a.createdAt !== undefined && Date.now() - a.createdAt < 14 * 86400_000;
+  if (done || !fresh || a.heardFrom) return null;
+  const send = (heardFrom: string) => {
+    setDone(true);
+    api("/v1/dash/me", { method: "PATCH", body: { heardFrom } }).catch(() => {});
+  };
+  return (
+    <div className="heard" role="region" aria-label="How did you hear about YouAsked?">
+      <span className="heard-q">How did you hear about YouAsked?</span>
+      <div className="heard-opts">
+        {SOURCES.map((s) => (
+          <button key={s} type="button" className="heard-opt" onClick={() => send(s)}>{s}</button>
+        ))}
+        {other === null ? (
+          <button type="button" className="heard-opt" onClick={() => setOther("")}>Somewhere else</button>
+        ) : (
+          <form className="heard-other" onSubmit={(e) => { e.preventDefault(); if (other.trim()) send(`Other: ${other.trim()}`); }}>
+            <input className="input" autoFocus maxLength={100} placeholder="Where?" value={other} onChange={(e) => setOther(e.target.value)} aria-label="Where did you hear about YouAsked?" />
+            <button type="submit" className="heard-opt">Send</button>
+          </form>
+        )}
+      </div>
+      <button type="button" className="heard-skip" aria-label="Don't ask again" onClick={() => send("skip")}>
+        <Icon name="x" size={14} />
+      </button>
+    </div>
+  );
+}
+
+/** Out of the demo and on to sign-in, remembering that the demo is where this person came from. */
+function leaveDemo() {
+  try {
+    sessionStorage.removeItem("ya_mock");
+    if (!/(?:^|;\s*)ya_ref=/.test(document.cookie)) document.cookie = "ya_ref=demo; Domain=youasked.dev; Path=/; Max-Age=7776000; Secure; SameSite=Lax";
+  } catch {
+    /* storage or cookies blocked */
+  }
+  location.href = "/login";
+}

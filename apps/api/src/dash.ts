@@ -14,6 +14,7 @@ import { billing, foundingLeft, lifetimeLeft } from "./billing";
 import { cleanText, newId, replierName } from "./lib";
 import { adminOnly, forwardPath, proxiedPath } from "./dash-guard";
 import { connections } from "./mcp-oauth";
+import { alert } from "./alert";
 import { FREE, appLive, freeAppId, isLive, limitsOf, planOf, subscriptionLive, type WorkspaceRow } from "./plans";
 import type { AppRow, Env } from "./types";
 
@@ -98,6 +99,19 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
   dash.use("*", ...dashCors());
   dash.use("*", requireAccount);
 
+  /** The answer to "How did you hear about YouAsked?", asked once on a new account. "skip" hides it. */
+  dash.patch("/me", async (c) => {
+    const body = await c.req.json<{ heardFrom?: string }>().catch(() => ({}) as { heardFrom?: string });
+    const heard = cleanText(body.heardFrom, 120).replace(/\n/g, " ");
+    if (!heard) fail(400, "heard_from_required");
+    await c.env.DB.prepare("UPDATE accounts SET heard_from = ? WHERE id = ?").bind(heard, c.get("account").id).run();
+    if (heard !== "skip") {
+      const a = c.get("account");
+      c.executionCtx.waitUntil(alert(c.env, `heard:${a.id}`, `${a.email} heard about YouAsked from: ${heard}${a.ref ? ` (landed with ref ${a.ref})` : ""}.`, 60_000).catch(() => {}));
+    }
+    return c.json({ ok: true });
+  });
+
   dash.get("/me", async (c) => {
     const a = c.get("account");
     const { results } = await c.env.DB.prepare(
@@ -106,7 +120,7 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
       .bind(a.id)
       .all<{ id: string; name: string; plan: WorkspaceRow["plan"]; subscription_status: string | null; lifetime_plan: string | null; role: Role; live_apps: number }>();
     return c.json({
-      account: { id: a.id, email: a.email, name: a.name, avatarUrl: a.avatar_url },
+      account: { id: a.id, email: a.email, name: a.name, avatarUrl: a.avatar_url, createdAt: a.created_at, heardFrom: a.heard_from ?? null },
       workspaces: results.map((w) => ({ id: w.id, name: w.name, role: w.role, plan: planOf(w), live: isLive(w), appLive: w.live_apps > 0 })),
     });
   });

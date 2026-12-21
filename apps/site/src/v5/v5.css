@@ -666,3 +666,6 @@
 .ph-msg-x::after { transform: rotate(-45deg); }
 .nc-card.ph-msg { left: 14px; right: 14px; }
 @media (prefers-reduced-motion: reduce) { .ph-msg-in-phone, .ph-msg-in-phone.leaving { animation: none; } }
+
+.t5-dash { margin-top: 18px; font-size: 15px; }
+.t5-dash a { font-weight: 600; color: inherit; text-decoration: underline; text-underline-offset: 3px; }

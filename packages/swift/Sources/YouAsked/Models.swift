@@ -259,3 +259,11 @@ public struct YouAskedError: Error, Equatable, LocalizedError, Sendable {
     public var errorDescription: String? { detail ?? code }
     public static let testMode = YouAskedError("test_mode")
 }
+
+/// Where the "Feedback by YouAsked" line goes, tagged so YouAsked knows which app sent the visitor.
+func badgeURL(_ appName: String?) -> URL? {
+    let slug = (appName ?? "").lowercased()
+        .replacingOccurrences(of: "[^a-z0-9]+", with: "-", options: .regularExpression)
+        .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+    return URL(string: "https://youasked.dev/?ref=badge-\(slug.isEmpty ? "app" : String(slug.prefix(40)))")
+}

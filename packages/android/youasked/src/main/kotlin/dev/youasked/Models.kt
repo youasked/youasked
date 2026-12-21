@@ -119,3 +119,9 @@ public class YouAskedException(
     /** A ready-to-show sentence from the server, when it sent one (spam, rate limits, delete). */
     public val detail: String? = null,
 ) : Exception(code)
+
+/** Where the "Feedback by YouAsked" line goes, tagged so YouAsked knows which app sent the visitor. */
+internal fun badgeUrl(appName: String?): String {
+    val slug = (appName ?: "").lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(40)
+    return "https://youasked.dev/?ref=badge-${slug.ifEmpty { "app" }}"
+}

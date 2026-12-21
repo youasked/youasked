@@ -95,9 +95,25 @@ function secure(res: Response): Response {
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    return secure(await handle(request, env, ctx));
+    return remember(request, secure(await handle(request, env, ctx)));
   },
 };
+
+/**
+ * First touch: a visit with ?ref= (the "Feedback by YouAsked" badge, a public board's footer, a link we
+ * posted) is remembered for 90 days in the ya_ref cookie on the whole domain. The API reads it when the
+ * visitor makes an account, so new accounts say where they came from. An existing code is kept.
+ */
+function remember(request: Request, res: Response): Response {
+  const raw = new URL(request.url).searchParams.get("ref")?.toLowerCase().slice(0, 60) ?? "";
+  if (!/^[a-z0-9][a-z0-9._-]*$/.test(raw)) return res;
+  if (/(?:^|;\s*)ya_ref=/.test(request.headers.get("cookie") ?? "")) return res;
+  if (!(res.headers.get("content-type") ?? "").includes("text/html")) return res;
+  const out = new Response(res.body, res);
+  out.headers.append("set-cookie", `ya_ref=${raw}; Domain=youasked.dev; Path=/; Max-Age=7776000; Secure; SameSite=Lax`);
+  out.headers.set("cache-control", "private, no-store");
+  return out;
+}
 
 async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);

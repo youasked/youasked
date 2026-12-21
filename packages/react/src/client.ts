@@ -146,7 +146,7 @@ function base64Url(text: string): string {
 export type ClientOptions = { appKey: string; apiUrl: string; user?: YouAskedUser | null; signature?: string | null; appVersion?: string | null };
 
 /** Bump with package.json. */
-export const SDK_VERSION = "0.12.0";
+export const SDK_VERSION = "0.12.1";
 
 export function createClient({ appKey, apiUrl, user, signature, appVersion }: ClientOptions) {
   // For the app's team only: the SDK and the site's own version. The browser and OS come from the User-Agent.
@@ -201,3 +201,7 @@ export function createClient({ appKey, apiUrl, user, signature, appVersion }: Cl
 }
 
 export type Client = ReturnType<typeof createClient>;
+
+/** Where the "Feedback by YouAsked" line goes, tagged so YouAsked knows which app sent the visitor. */
+export const badgeUrl = (appName: string | undefined) =>
+  `https://youasked.dev/?ref=badge-${(appName ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "app"}`;

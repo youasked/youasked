@@ -122,6 +122,9 @@ function Try() {
               <span>When you reply or ship, a card shows up the next time they open your app. No email, no push setup.</span>
             </li>
           </ul>
+          <p className="t5-dash">
+            <a href="https://app.youasked.dev/?mock=1">See your side: the dashboard, with sample data</a>. No sign-up.
+          </p>
         </div>
         <div className="t5-phone" ref={root}>
           <Phone card={card} onClose={() => setCard(null)} />

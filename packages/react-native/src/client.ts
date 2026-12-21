@@ -196,3 +196,7 @@ export function createClient({ appKey, apiUrl, user, signature, getAnon }: Clien
 }
 
 export type Client = ReturnType<typeof createClient>;
+
+/** Where the "Feedback by YouAsked" line goes, tagged so YouAsked knows which app sent the visitor. */
+export const badgeUrl = (appName: string | undefined) =>
+  `https://youasked.dev/?ref=badge-${(appName ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "app"}`;

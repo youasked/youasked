@@ -163,7 +163,7 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 .ya-switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s cubic-bezier(.3,1.3,.5,1)}
 [aria-checked=true] > .ya-switch{background:var(--_accent)}
 [aria-checked=true] > .ya-switch::after{transform:translateX(14px)}
-.ya-mark{text-align:center;font-size:11.5px;color:var(--_muted);margin-top:8px}
+.ya-mark{text-align:center;font-size:11.5px;color:var(--_muted);margin-top:8px}.ya-mark a{color:inherit;text-decoration:none;padding:4px 6px}.ya-mark a:hover{text-decoration:underline;text-underline-offset:2px}
 
 
 .ya-bubble-kicker{font-size:12.5px;font-weight:650;color:var(--_muted)}

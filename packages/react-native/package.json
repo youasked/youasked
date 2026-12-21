@@ -1,6 +1,6 @@
 {
   "name": "@youasked/react-native",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "In-app feature requests and voting for React Native and Expo, as a native bottom sheet: users ask and vote, and everyone who asked is told when you ship.",
   "license": "MIT",
   "sideEffects": false,

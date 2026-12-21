@@ -17,7 +17,7 @@ const j = async (res) => ({ status: res.status, body: await res.json().catch(() 
 const login = await fetch(`${API}/v1/auth/password`, {
   method: "POST",
   redirect: "manual",
-  headers: { "content-type": "application/x-www-form-urlencoded" },
+  headers: { "content-type": "application/x-www-form-urlencoded", cookie: "ya_ref=badge-acme" },
   body: new URLSearchParams({ email: process.env.LOGIN_EMAIL, password: process.env.LOGIN_PASSWORD, next: "/" }),
 });
 const cookie = (login.headers.get("set-cookie") ?? "").split(";")[0];
@@ -30,6 +30,10 @@ const dash = (method, path, body) =>
   }).then(j);
 
 let me = await dash("GET", "/me");
+ok(me.body.account?.heardFrom === null && typeof me.body.account?.createdAt === "number", "a new account hasn't said where it heard about us", JSON.stringify(me.body.account));
+let heard = await dash("PATCH", "/me", { heardFrom: "Hacker News" });
+me = await dash("GET", "/me");
+ok(heard.status === 200 && me.body.account?.heardFrom === "Hacker News", "how they heard is saved", JSON.stringify(me.body.account));
 let wid = me.body.workspaces?.[0]?.id;
 if (!wid) wid = (await dash("POST", "/workspaces", { name: "Lifetime test" })).body.workspace?.id;
 ok(Boolean(wid), "has a workspace", JSON.stringify(me.body));

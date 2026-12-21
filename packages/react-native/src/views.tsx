@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, FlatList, Image, Linking, RefreshControl, ScrollView, TextInput, View } from "react-native";
-import { YouAskedError, type FeatureRequest, type Notice, type RequestComment } from "./client";
+import { YouAskedError, badgeUrl, type FeatureRequest, type Notice, type RequestComment } from "./client";
 import { useInternal, type Route } from "./context";
 import { IconChevron, IconClose, IconFrame, IconImage, IconPlus, IconSend, IconSpark } from "./icons";
 import { haptic } from "./platform";
@@ -524,7 +524,11 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
             {shotError}
           </T>
         )}
-        {config?.watermark && <T style={s.mark}>Feedback by YouAsked</T>}
+        {config?.watermark && (
+          <T style={s.mark} accessibilityRole="link" onPress={() => Linking.openURL(badgeUrl(config.app?.name)).catch(() => {})} suppressHighlighting>
+            Feedback by YouAsked
+          </T>
+        )}
       </View>
     </>
   );

@@ -83,7 +83,7 @@ internal fun userHeaderJson(user: YouAskedUser): String {
 }
 
 /** Bump with each release. */
-internal const val SDK_VERSION = "0.4.0"
+internal const val SDK_VERSION = "0.4.1"
 
 /** "platform=android&app=1.5.3&build=109&os=Android 15&device=Google Pixel 8&sdk=android/0.4.0", URL-encoded. */
 internal fun clientInfoHeader(appVersion: String?, build: Long?, release: String?, manufacturer: String?, model: String?): String {
