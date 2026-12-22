@@ -214,13 +214,13 @@ export function AgentLine({ d }: { d: TodayData }) {
   return (
     <div className="td-start">
       <b>{agent.name ? <><i />{agent.name} stopped {agent.seenAt ? timeAgo(agent.seenAt) : ""}</> : "Let your coding agent write the first reply"}</b>
-      <p>{agent.name ? "Messages still arrive, but new ones won't get a draft. " : "It reads the message, looks through your code and drafts an answer. You check it and hit send. The first time, this opens your browser to connect. "}{where}</p>
+      <p>{agent.name ? "Messages still arrive, but new ones won't get a draft. " : "It reads the message, looks through your code and drafts an answer. You check it and hit send. "}{where}</p>
       <div className="td-cmd"><code>{command}</code><CopyButton text={command} /></div>
       {phone && typeof navigator.share === "function" && (
         <Button className="td-share" onClick={() => navigator.share({ text: `Run this in your app's folder:\n${command}` }).catch(() => {})}>Send it to my computer</Button>
       )}
       <small>
-        {codex ? "Uses the Codex you already have. It can't change anything, but it can read other files on your computer. " : "Uses the Claude Code you already have. It can read your code but can't change it. "}
+        The first time, it opens your browser to connect. {codex ? "Uses the Codex you already have. It can't change anything, but it can read other files on your computer. " : "Uses the Claude Code you already have. It can read your code but can't change it. "}
         <button type="button" className="linkish" onClick={() => setCodex(!codex)}>{codex ? "Use Claude Code instead" : "Use Codex instead"}</button>
       </small>
     </div>
