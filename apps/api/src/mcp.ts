@@ -311,11 +311,12 @@ const TOOLS: Tool[] = [
       const got = await Promise.all(
         all.slice(0, 20).map(async (id) => {
           const api = await x.api(id);
-          return api.brief().catch(() => ({ text: `${api.appInfo().name}: couldn't check this one. Try again in a moment.`, waiting: 0, stuck: 0, live: 0, first: null }));
+          return api.brief().then((b) => ({ ...b, name: api.appInfo().name })).catch(() => ({ name: api.appInfo().name, text: `${api.appInfo().name}: couldn't check this one. Try again in a moment.`, waiting: 0, stuck: 0, live: 0, first: null }));
         }),
       );
       got.sort((p, q) => q.stuck - p.stuck || q.waiting - p.waiting || q.live - p.live);
-      const next = got.find((g) => g.first)?.first;
+      const at = got.find((g) => g.first);
+      const next = at ? `${at.first}${all.length > 1 ? ` and app: "${at.name}"` : ""}` : "";
       return [
         `Connected as ${me}.`,
         ...got.map((g) => g.text),
@@ -610,7 +611,7 @@ const TOOLS: Tool[] = [
       if (!hits.length) return `Nothing matches "${query}".`;
       const show = (rows: (Summary & { score: number })[]) => rows.map((r) => `${line(r)}  (match ${Math.round(r.score * 100)}%)${stuckLines(r)}`).join("\n");
       const n = hits.reduce((t, f) => t + f.requests.length, 0);
-      return `${plural(n, "match", "matches")} for "${query}", best first:\n\n${ids.length === 1 ? show(hits[0].requests) : hits.map((f) => `In ${f.name}:\n${show(f.requests)}`).join("\n\n")}${hits.some((f) => f.requests.some((r) => r.stuck)) ? STUCK_NOTE : ""}`;
+      return `${plural(n, "match", "matches")} for "${query}", best first:\n\n${ids.length === 1 ? show(hits[0].requests) : hits.map((f) => `In ${f.name} (pass app: "${f.name}"):\n${show(f.requests)}`).join("\n\n")}${hits.some((f) => f.requests.some((r) => r.stuck)) ? STUCK_NOTE : ""}`;
     },
   },
   {

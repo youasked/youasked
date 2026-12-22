@@ -214,19 +214,43 @@ Finish with:
   3. Connect Telegram, Slack or Discord in the dashboard (Telegram is one tap with @youasked_bot).
   4. Add the GitHub webhook so `closes YA-12` in a commit ships request YA-12 and tells everyone who asked.
 
-## Working on requests later
+## 11. Connect yourself
 
-Claim the app first, then give your agent the MCP server. There is no key to copy: run this, then `/mcp` in Claude Code, and sign in.
+The developer will run all of this through you, so finish by connecting. The app has to be claimed first. There's no key to copy.
+
+Claude Code, then `/mcp` to sign in:
 
 ```sh
 claude mcp add --transport http youasked https://api.youasked.dev/mcp
 ```
 
+Codex:
+
+```sh
+codex mcp add youasked --url https://api.youasked.dev/mcp
+codex mcp login youasked
+```
+
 Other agents, or before the app is claimed: run the npm package with the secret key from your env file. See https://youasked.dev/mcp.
 
-1. `next_request` returns the best request to build next.
-2. `build_prompt` gives you a full brief for it.
-3. Build it.
-4. Commit with `closes YA-n`.
+Then add this to the project's `AGENTS.md`, or make one:
 
-To ask the requester something, use `reply`. It reaches them inside the app.
+```md
+## The people who use this app
+
+They write to me from inside it. You reach them with the `youasked` tools.
+
+- Before you change a screen or feature they use, call `search` with its name. If someone had trouble there or is still stuck, start your answer to me with that, even if I didn't ask.
+- When I ask if anything is new or broken, call `catch_up`, then look at their messages, pictures and the code before you answer.
+- Never send a reply until I've said yes to the exact words.
+```
+
+Tell the developer they can now just ask "anything I should know?".
+
+## Later
+
+- "Anything I should know?": `catch_up`, then `get_request` for the urgent ones. You get the actual screenshots.
+- Fixing something: find the cause from their words, picture, screen and app version, and test with what they really typed.
+- Replying: show the exact words, wait for a yes, then `reply`. `more` sends several with one yes. If nobody is there to say yes, `draft_reply`.
+- Once a fix is live for them: `set_status` with shipped, or `closes YA-n` in the commit if every merge to the main branch goes live right away. The app then asks them if it works, and a no comes back as still stuck.
+- While the computer is off: `npx youasked wake` starts the developer's own Claude agent in the cloud when someone writes in. It drafts, and never sends.
