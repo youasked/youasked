@@ -287,7 +287,8 @@ console.log("== tools against seeded data");
     const bad = await call(AT, "reply", { request: "YA-4", message: "Must not go out.", more: [{ request: "YA-1" }] });
     ok(bad.isError && !/Must not go out/.test((await call(AT, "get_request", { request: "YA-4" })).text), "if one is malformed, none of them go", bad.text);
   }
-  const sh = await call(AT, "set_status", { request: "YA-3", status: "shipped", shipNote: "Find it in Settings, then Export." });
+  const sh = await call(AT, "set_status", { request: "YA-3", status: "shipped", shipNote: "Find it in Settings, then Export.", was_broken: true });
+  ok(/asked if it works now/.test(sh.text), "a fix says people will be asked if it works", sh.text);
   ok(/YA-3 is now shipped\. [1-9]\d* (person|people) will be told/.test(sh.text), "set_status shipped notifies the askers", sh.text);
   const sh2 = await call(AT, "set_status", { request: "YA-3", status: "shipped" });
   ok(/YA-3 is now shipped\. 0 people will be told/.test(sh2.text), "shipping again notifies nobody a second time", sh2.text);

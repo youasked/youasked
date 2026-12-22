@@ -245,8 +245,8 @@ function makeApi(c: Context<{ Bindings: Env }>, app: AppRow, dispatch: Dispatch)
       if (!res.ok || !json.id) throw new ToolError(json.error === "bad_image" ? "That file isn't a png, jpeg or webp image." : json.error === "too_large" ? "Images can be up to 2 MB each." : `The image upload failed (${json.error ?? res.status}).`);
       return json.id;
     },
-    setStatus: (id: string, status: string, shipNote?: string) =>
-      call<{ notified: boolean; told: number; linked?: number; root?: { number: number } }>("PATCH", `/requests/${id}`, { status, ...(shipNote === undefined ? {} : { shipNote }) }),
+    setStatus: (id: string, status: string, shipNote?: string, bug?: boolean) =>
+      call<{ notified: boolean; told: number; linked?: number; root?: { number: number } }>("PATCH", `/requests/${id}`, { status, ...(shipNote === undefined ? {} : { shipNote }), ...(bug === undefined ? {} : { bug }) }),
     build: (id: string) => call<{ prompt: string; issueUrl?: string }>("POST", `/requests/${id}/build`),
     merge: (id: string, into: string) => call<{ ok: true; linked: boolean }>("POST", `/requests/${id}/merge`, { into }),
   };
@@ -546,6 +546,7 @@ const TOOLS: Tool[] = [
       request: requestRef,
       status: { type: "string", enum: ["open", "planned", "in_progress", "shipped", "declined", "closed"] },
       shipNote: { type: "string", maxLength: 500, description: "Shown to users with the shipped message. Write it for them, not for developers." },
+      was_broken: { type: "boolean", description: "Set it to true when this fixes something that was broken. They're then asked if it works now, and a no comes back to you as still stuck. Leave it out for a new feature." },
     },
     required: ["request", "status"],
     // Overwrites the previous status and ship note, and shipped sends notices that can't be recalled.
@@ -556,10 +557,11 @@ const TOOLS: Tool[] = [
       const shipNote = a.shipNote === undefined ? undefined : str(a.shipNote, "shipNote", 0, 500);
       const api = await x.api(a.app);
       const r = await resolve(api, a.request);
-      const res = await api.setStatus(r.id, status, shipNote);
+      if (a.was_broken !== undefined && typeof a.was_broken !== "boolean") throw new ToolError("was_broken is true or false.");
+      const res = await api.setStatus(r.id, status, shipNote, a.was_broken as boolean | undefined);
       const via = res.root && res.root.number !== Number(r.ref.slice(3)) ? ` (it's linked, so this changed ${ref(res.root.number)})` : "";
       const linked = res.linked ? ` ${plural(res.linked, "linked conversation")} followed.` : "";
-      return `${r.ref} is now ${status}${via}.${linked}${status === "shipped" ? ` ${plural(res.told, "person", "people")} will be told in the app.` : ""}`;
+      return `${r.ref} is now ${status}${via}.${linked}${status === "shipped" ? ` ${plural(res.told, "person", "people")} will be told in the app${a.was_broken && res.told ? " and asked if it works now" : ""}.` : ""}`;
     },
   },
   {

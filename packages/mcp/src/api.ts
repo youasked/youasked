@@ -80,10 +80,11 @@ export function createApi(secretKey: string, baseUrl = DEFAULT_API) {
       if (!res.ok || !json.id) throw new ApiError(res.status, json.error ?? "unknown");
       return json.id;
     },
-    setStatus: (id: string, status: string, shipNote?: string) =>
+    setStatus: (id: string, status: string, shipNote?: string, bug?: boolean) =>
       call<{ request: RequestSummary; notified: boolean; told: number }>("PATCH", `/requests/${id}`, {
         status,
         ...(shipNote === undefined ? {} : { shipNote }),
+        ...(bug === undefined ? {} : { bug }),
       }),
     build: (id: string) => call<{ prompt: string; issueUrl?: string; refined?: boolean }>("POST", `/requests/${id}/build`),
     merge: (id: string, into: string) => call<{ ok: true }>("POST", `/requests/${id}/merge`, { into }),

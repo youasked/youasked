@@ -163,6 +163,14 @@ await fixApp.api("PATCH", `/requests/${crash.id}`, { status: "shipped", shipNote
 const notices = async (who) => (await who("GET", "/config")).body.unseen;
 let nt = (await notices(eve)).find((n) => n.kind === "shipped");
 ok(nt?.ask === true, "someone who reported a problem is asked if the fix worked", JSON.stringify(nt));
+{
+  // No draft anywhere: the owner's agent answered and fixed it directly.
+  const direct = await ask(sam, "Export gives me an empty file");
+  await fixApp.api("PATCH", `/requests/${direct.id}`, { status: "shipped", shipNote: "Exports have your maps in them again.", bug: true });
+  ok((await notices(sam)).find((n) => n.requestId === direct.id || n.request?.id === direct.id || n.kind === "shipped")?.ask === true, "a fix made without a draft asks too", JSON.stringify(await notices(sam)));
+  res = await sam("POST", `/requests/${direct.id}/outcome`, { working: true });
+  ok(res.status === 200 && !(await notices(sam)).some((n) => n.kind === "shipped"), "and a yes settles it", JSON.stringify(res.body));
+}
 ok((await sam("POST", `/requests/${crash.id}/outcome`, { working: false })).status === 400, "someone who never asked can't answer for them");
 res = await eve("POST", `/requests/${crash.id}/outcome`, { working: false, note: "It still closes on the third zoom" });
 ok(res.status === 200 && !(await notices(eve)).some((n) => n.kind === "shipped"), "Still stuck is saved and the question goes away", JSON.stringify(res.body));
@@ -184,7 +192,7 @@ await fixApp.api("PATCH", `/requests/${crash.id}`, { status: "shipped" });
 nt = (await notices(eve)).find((n) => n.kind === "shipped");
 ok(nt?.ask === true, "the second fix is announced and asked about too", JSON.stringify(nt));
 await eve("POST", `/requests/${crash.id}/outcome`, { working: true });
-ok((await fixApp.api("GET", "/today")).body.workingThisWeek === 1 && (await fixApp.api("GET", `/requests/${crash.id}`)).body.request.status === "shipped", "Working now is counted and it stays shipped");
+ok((await fixApp.api("GET", "/today")).body.workingThisWeek === 2 && (await fixApp.api("GET", `/requests/${crash.id}`)).body.request.status === "shipped", "Working now is counted and it stays shipped");
 ok((await fixApp.api("GET", "/today")).body.pendingCount === 0, "nothing is waiting for approval");
 const wish = await ask(sam, "Add a night map");
 fj = (await claim(fixApp)).body.job;

@@ -21,7 +21,7 @@ First `search` for that screen or feature, with words a user would use, and open
 2. Fix it and test it with what they actually typed or did.
 3. Tell them the truth about when. A merged fix isn't in their hands until it's deployed or the new version is out. Before that, say it's coming.
 
-When it's live, `set_status` with shipped and a ship note tells everyone who asked. The app then asks them if it's working, and anyone who says no comes back as still stuck. Treat that as the most urgent thing there is.
+When it's live, `set_status` with shipped and a ship note tells everyone who asked. For something that was broken, add `was_broken`: the app then asks them if it's working, and anyone who says no comes back as still stuck. Treat that as the most urgent thing there is.
 
 ## Replies
 

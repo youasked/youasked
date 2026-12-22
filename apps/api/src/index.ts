@@ -751,7 +751,7 @@ async function linkedFor(db: D1Database, appId: string, r: RequestRow) {
 
 admin.patch("/requests/:id", async (c) => {
   const r = await loadRequest(c, c.req.param("id"));
-  const body = await c.req.json<{ status?: string; title?: string; body?: string; shipNote?: string | null; private?: boolean }>();
+  const body = await c.req.json<{ status?: string; title?: string; body?: string; shipNote?: string | null; private?: boolean; bug?: boolean }>();
   // Making a request private is one-way: turning a private conversation public could show
   // someone's own words or account details to everyone (asked for 26 Nov 2026).
   if (body.private === false && r.private) fail(400, "cant_make_public");
@@ -771,6 +771,10 @@ admin.patch("/requests/:id", async (c) => {
       .run();
   }
   const shipNote = body.shipNote !== undefined ? cleanText(body.shipNote, 500) || null : undefined;
+  // Before the notice goes out, so "it's live" already comes with "is it working now?".
+  if (typeof body.bug === "boolean") {
+    await c.env.DB.prepare("UPDATE requests SET bug = ?1 WHERE id = ?2 OR id = (SELECT linked_to FROM requests WHERE id = ?2)").bind(body.bug ? 1 : 0, r.id).run();
+  }
   const { notified, root, linked } = await setStatus(c.env.DB, r, status, shipNote, mailOf(c));
   // Picking Closed again after the person wrote back marks it done again.
   if (body.status === "closed" && r.status === "closed" && !r.closed_at) await setDone(c.env.DB, r, true);

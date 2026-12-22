@@ -252,5 +252,5 @@ Tell the developer they can now just ask "anything I should know?".
 - "Anything I should know?": `catch_up`, then `get_request` for the urgent ones. You get the actual screenshots.
 - Fixing something: find the cause from their words, picture, screen and app version, and test with what they really typed.
 - Replying: show the exact words, wait for a yes, then `reply`. `more` sends several with one yes. If nobody is there to say yes, `draft_reply`.
-- Once a fix is live for them: `set_status` with shipped, or `closes YA-n` in the commit if every merge to the main branch goes live right away. The app then asks them if it works, and a no comes back as still stuck.
+- Once a fix is live for them: `set_status` with shipped, or `closes YA-n` in the commit if every merge to the main branch goes live right away. Add `was_broken` when you fixed something: web apps then ask them if it works, and a no comes back as still stuck.
 - While the computer is off: `npx youasked wake` starts the developer's own Claude agent in the cloud when someone writes in. It drafts, and never sends.

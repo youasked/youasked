@@ -33,13 +33,10 @@ async function ask(app, title, body = "") {
 }
 const mock = () => fetch(`${MOCK}/_calls`).then((r) => r.json());
 const reset = () => fetch(`${MOCK}/_reset`, { method: "POST" });
-// sql() blocks this whole process. On a busy machine the server hangs up on the idle connection meanwhile, and the next
-// call would go out on a dead one. A moment first lets Node notice. No retry: that could hide a server that really fell over.
+// sql() blocks this whole process, and on a busy machine the server hangs up on the idle connection meanwhile. A fresh
+// connection for every call means none can go stale, so a dropped one is a real failure. No retry: that could hide one.
 const plainFetch = globalThis.fetch;
-globalThis.fetch = async (...args) => {
-  await new Promise((r) => setTimeout(r, 5));
-  return plainFetch(...args);
-};
+globalThis.fetch = (url, init = {}) => plainFetch(url, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), connection: "close" } });
 const sql = (q) => execSync(`npx wrangler d1 execute youasked --local --persist-to /tmp/ya-state --config test/wrangler.test.jsonc --command "${q.replace(/"/g, '\\"')}"`, { cwd: new URL("..", import.meta.url).pathname, stdio: "pipe" }).toString();
 
 let msgSeq = 5000;

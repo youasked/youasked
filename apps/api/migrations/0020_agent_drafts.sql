@@ -56,6 +56,9 @@ ALTER TABLE requests ADD COLUMN stuck_at INTEGER;
 ALTER TABLE requests ADD COLUMN stuck_fix_at INTEGER;
 ALTER TABLE requests ADD COLUMN stuck_fix_note TEXT;
 
+-- Something was broken, rather than something they wanted. When the fix is live, they're asked if it works.
+ALTER TABLE requests ADD COLUMN bug INTEGER NOT NULL DEFAULT 0;
+
 -- One-time codes that connect a project folder from the terminal (npx youasked watch). Gone after one use or two minutes.
 CREATE TABLE cli_grants (
   code_hash TEXT PRIMARY KEY,

@@ -129,7 +129,8 @@ export async function askIfLive(db: D1Database, r: RequestRow, sha: string, note
 
 /** On a notification `n` of request `r`: a problem (not an idea) that this person hasn't answered for yet. */
 export const ASK_SQL = `(n.kind = 'shipped' AND r.status = 'shipped'
-  AND EXISTS (SELECT 1 FROM drafts d WHERE d.kind = 'bug' AND (d.request_id = r.id OR d.request_id = r.linked_to))
+  AND (EXISTS (SELECT 1 FROM requests q WHERE q.bug = 1 AND (q.id = r.id OR q.id = r.linked_to))
+    OR EXISTS (SELECT 1 FROM drafts d WHERE d.kind = 'bug' AND (d.request_id = r.id OR d.request_id = r.linked_to)))
   AND NOT EXISTS (SELECT 1 FROM outcomes o WHERE o.request_id = r.id AND o.user_id = n.user_id))`;
 
 /**

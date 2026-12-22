@@ -13,6 +13,10 @@ const ok = (cond, label, extra = "") => {
   console.log(`${cond ? "PASS" : "FAIL"}  ${label}${!cond && extra ? "  -> " + extra : ""}`);
   if (!cond) failures++;
 };
+// sql() blocks this whole process, and on a busy machine the server hangs up on the idle connection meanwhile. A fresh
+// connection for every call means none can go stale, so a dropped one is a real failure. No retry: that could hide one.
+const plainFetch = globalThis.fetch;
+globalThis.fetch = (url, init = {}) => plainFetch(url, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), connection: "close" } });
 const sql = (command) =>
   JSON.parse(
     execFileSync("npx", ["wrangler", "d1", "execute", "youasked", "--local", "--config", "test/wrangler.test.jsonc", "--persist-to", STATE, "--json", "--command", command], {
