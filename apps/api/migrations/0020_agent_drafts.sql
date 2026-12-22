@@ -38,3 +38,14 @@ CREATE INDEX live_checks_app ON live_checks (app_id, state);
 -- When `npx youasked watch` last checked in, and which agent it runs.
 ALTER TABLE apps ADD COLUMN agent_seen_at INTEGER;
 ALTER TABLE apps ADD COLUMN agent_name TEXT;
+
+-- "Did it work?" One answer per person per request, asked once a fix they reported is live.
+CREATE TABLE outcomes (
+  request_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  app_id TEXT NOT NULL,
+  answer TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (request_id, user_id)
+);
+CREATE INDEX outcomes_app ON outcomes (app_id, created_at);

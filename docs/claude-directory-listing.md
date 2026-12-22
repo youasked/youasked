@@ -59,7 +59,7 @@ Claude cannot see your secret keys, billing or payment details, change app setti
 | set_status | Change a request's status | no | yes | yes | yes | Overwrites the status and ship note; shipped sends notices that cannot be recalled |
 | merge | Merge a duplicate | no | yes | yes | no | The duplicate leaves the board and is not split back out here |
 
-In private-mode apps the same ten tools behave differently: `reply` reaches only the one person (or everyone linked, when asked), `list_requests` takes a `needs_reply` filter, and `merge` links conversations instead of merging them. Names, titles, annotations and tool count do not change, so nothing here needs re-entering. Re-check the tool descriptions in the portal's Tools step after the private-mode release is deployed.
+In private-mode apps the same eleven tools behave differently: `reply` reaches only the one person (or everyone linked, when asked), `list_requests` takes a `needs_reply` filter, and `merge` links conversations instead of merging them. Names, titles, annotations and tool count do not change, so nothing here needs re-entering. Re-check the tool descriptions in the portal's Tools step after the private-mode release is deployed.
 
 Read tools carry end-user text (request titles, bodies, comments); every result says to treat it as data.
 

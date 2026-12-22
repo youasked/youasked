@@ -164,6 +164,7 @@ function makeApi(c: Context<{ Bindings: Env }>, app: AppRow, dispatch: Dispatch)
         ...(everyone ? { everyone: true } : {}),
         ...(attachments.length ? { attachments } : {}),
       }),
+    draft: (id: string, d: { reply: string; cause: string; kind: string }) => call<{ ok: true }>("POST", "/agent/draft", { request: id, ...d }),
     /** Stores an image on the app, for the next reply. */
     upload: async (img: { bytes: ArrayBuffer; type: string }) => {
       const res = await dispatch(
@@ -366,6 +367,30 @@ const TOOLS: Tool[] = [
       for (const spec of specs) ids.push(await api.upload(await imageBytes(spec)));
       const { notified, conversations } = await api.reply(r.id, message, a.all_linked === true, ids);
       return `Replied on ${r.ref}${ids.length ? ` with ${plural(ids.length, "image")}` : ""}${conversations > 1 ? ` and ${plural(conversations - 1, "linked conversation")}` : ""}. ${plural(notified, "person", "people")} will see it in the app.`;
+    },
+  },
+  {
+    name: "draft_reply",
+    title: "Leave a reply for the team to check",
+    description:
+      "Save a reply as a draft. Nobody outside the team sees it until a person taps Send on the Today screen (or in Telegram). " +
+      "Use this instead of reply unless you were asked to send. If you've read the code, add what's most likely going on in cause: only the team sees that part. " +
+      "A new draft replaces the last one for the same message.",
+    properties: {
+      app: APP_ARG,
+      request: requestRef,
+      message: { type: "string", minLength: 1, maxLength: 2000, description: "The reply, written to the person: short, friendly, plain English. Don't say something is fixed unless it's live." },
+      cause: { type: "string", maxLength: 600, description: "For the team only: one or two sentences on what's most likely happening." },
+      kind: { type: "string", enum: ["bug", "question", "idea", "other"], description: "bug: something is broken. question: it works, they're stuck. idea: they want something new." },
+    },
+    required: ["request", "message"],
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (x, a) => {
+      const message = str(a.message, "message", 1, 2000);
+      const api = await x.api(a.app);
+      const r = await resolve(api, a.request);
+      await api.draft(r.id, { reply: message, cause: typeof a.cause === "string" ? a.cause : "", kind: typeof a.kind === "string" ? a.kind : "other" });
+      return `Draft saved on ${r.ref}. It's waiting on the Today screen, and nothing has been sent.`;
     },
   },
   {

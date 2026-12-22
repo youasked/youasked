@@ -246,8 +246,8 @@ export const DOCS: DocPage[] = [
     nav: "CLI",
     group: "Reference",
     title: "CLI",
-    seoTitle: "npx youasked init, doctor and open: the YouAsked CLI",
-    description: "The youasked CLI: init sets up your project in one command, doctor checks keys and wiring, open prints your dashboard. Every flag and what init writes.",
+    seoTitle: "npx youasked init, watch and doctor: the YouAsked CLI",
+    description: "The youasked CLI: init sets up your project in one command, watch has your coding agent draft replies, doctor checks keys and wiring, open prints your dashboard. Every flag and what init writes.",
     lede: "Set up a project in one command and check it with another.",
   },
   {

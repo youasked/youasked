@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { createClient, YouAskedError, type Config, type Notice, type WhatsNew, type YouAskedUser } from "./client";
+import { createClient, YouAskedError, type Client, type Config, type Notice, type WhatsNew, type YouAskedUser } from "./client";
 import { YouAskedContext, toRoute, type InternalContext, type OpenOptions, type Route } from "./context";
 import { createDemoClient } from "./demo";
 import { IconCheck, IconClose, IconIdea } from "./icons";
@@ -8,7 +8,7 @@ import { resolveNudge, useNudge, type NudgeSettings } from "./nudge";
 import { MessagePopup, defaultMessage, resolvePersona, type Persona } from "./message";
 import { injectStyles } from "./styles";
 import { resolveTokens, tokenStyle, type Appearance } from "./theme";
-import { whatsNewHeading } from "./shared";
+import { DidItWork, whatsNewHeading } from "./shared";
 import { Navigator } from "./views";
 
 let warnedTestMode = false;
@@ -280,8 +280,8 @@ export function YouAsked({
   );
 
   // "It's live" notices for things already in the what's-new list wait for that list instead of saying it twice.
-  const standing = unseen.filter((n) => !coveredBy(whatsNew, n));
-  const notice = standing.find((n) => n.kind === "shipped") ?? standing.find((n) => n.kind === "reply");
+  const standing = unseen.filter((n) => n.ask || !coveredBy(whatsNew, n));
+  const notice = standing.find((n) => n.ask) ?? standing.find((n) => n.kind === "shipped") ?? standing.find((n) => n.kind === "reply");
 
   const nudgeSettings = useMemo(
     () => (config && cards && !testMode ? resolveNudge(config.nudge, nudgeProp) : null),
@@ -336,6 +336,8 @@ export function YouAsked({
             )}
             {cards && notice && route === null && (
               <ShippedToast
+                key={notice.id}
+                client={client}
                 notice={notice}
                 position={position}
                 trigger={trigger}
@@ -608,12 +610,14 @@ function Launcher({
 }
 
 function ShippedToast({
+  client,
   notice,
   position,
   trigger,
   onOpen,
   onDismiss,
 }: {
+  client: Client;
   notice: Notice;
   position: string;
   trigger: string;
@@ -641,6 +645,8 @@ function ShippedToast({
             </button>
           </div>
         </>
+      ) : notice.ask ? (
+        <DidItWork client={client} notice={notice} onDone={onDismiss} />
       ) : (
         <ShippedBody notice={notice} onOpen={onOpen} onDismiss={onDismiss} />
       )}

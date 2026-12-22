@@ -116,6 +116,7 @@ env = { YOUASKED_SECRET_KEY = "ya_sec_your_key" }`}</Code>
                   ["list_requests", "Requests by status (default: open, planned, in progress), sorted by votes or newest. In private mode, needs_reply lists the conversations waiting on your team."],
                   ["get_request", "One request in full: description, status, votes, ship note and every comment. Takes YA-12, 12 or an id."],
                   ["reply", "Posts a team reply. The person who asked sees it inside the app. In private mode it reaches only that person, or everyone linked to the same request when you ask."],
+                  ["draft_reply", "Leaves a reply on your Today screen for you to check. Nothing is sent until you tap Send."],
                   ["set_status", "open, planned, in_progress, shipped or declined. Shipping notifies everyone who asked."],
                   ["next_request", "The best request to build next, with a one-line reason."],
                   ["build_prompt", "A ready-to-use build brief for one request. Reading it posts nothing."],

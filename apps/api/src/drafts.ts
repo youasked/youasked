@@ -4,7 +4,7 @@
 // a likely cause and a reply. Nothing here reaches a user until someone on the team sends it: the agent's endpoints
 // only ever write a draft, and sending is its own step.
 import { Hono } from "hono";
-import { LAST_MESSAGE_SQL, addTeamComment, lastMessage, loadRequestById, needsReply, ref, setStatus, type LastMessageCols } from "./actions";
+import { LAST_MESSAGE_SQL, addTeamComment, lastMessage, loadRequestById, needsReply, recount, ref, setStatus, type LastMessageCols } from "./actions";
 import { fail, requireApp, type AppEnv } from "./app-auth";
 import { clientLine } from "./client-info";
 import { cleanText, newId, replierName } from "./lib";
@@ -122,6 +122,44 @@ export async function askIfLive(db: D1Database, r: RequestRow, sha: string, note
     .bind(r.id, r.app_id, sha, note || null, Date.now())
     .run();
   return true;
+}
+
+/** On a notification `n` of request `r`: a problem (not an idea) that this person hasn't answered for yet. */
+export const ASK_SQL = `(n.kind = 'shipped' AND r.status = 'shipped'
+  AND EXISTS (SELECT 1 FROM drafts d WHERE d.kind = 'bug' AND (d.request_id = r.id OR d.request_id = r.linked_to))
+  AND NOT EXISTS (SELECT 1 FROM outcomes o WHERE o.request_id = r.id AND o.user_id = n.user_id))`;
+
+/**
+ * Saves the answer. "Still stuck" is a message from them, and the request opens again when it's only theirs, so the
+ * next fix can be announced to them too. A conversation filed under a bigger request goes back to being its own:
+ * what fixed it for everyone else didn't fix it here. Returns what they said, for the team, or null when it works.
+ */
+export async function saveOutcome(db: D1Database, r: RequestRow, userId: string, working: boolean, note: string): Promise<string | null> {
+  const t = Date.now();
+  const answer = db.prepare("INSERT OR REPLACE INTO outcomes (request_id, user_id, app_id, answer, created_at) VALUES (?, ?, ?, ?, ?)").bind(r.id, userId, r.app_id, working ? "working" : "stuck", t);
+  const seen = db.prepare("UPDATE notifications SET seen_at = ? WHERE request_id = ? AND user_id = ? AND seen_at IS NULL").bind(t, r.id, userId);
+  if (working) {
+    await db.batch([answer, seen]);
+    return null;
+  }
+  const said = note || "It's still not working for me.";
+  const own = Boolean(r.private) || (r.author_id === userId && r.vote_count <= 1);
+  await db.batch([
+    answer,
+    seen,
+    db.prepare("INSERT INTO comments (id, request_id, user_id, is_team, body, created_at) VALUES (?, ?, ?, 0, ?, ?)").bind(newId("cmt"), r.id, userId, said, t),
+    db.prepare("UPDATE requests SET comment_count = comment_count + 1, updated_at = ?, closed_at = NULL WHERE id = ?").bind(t, r.id),
+    ...(own
+      ? [
+          db.prepare("UPDATE requests SET status = 'open', shipped_at = NULL, ship_note = NULL, linked_to = NULL WHERE id = ?").bind(r.id),
+          db.prepare("DELETE FROM notifications WHERE request_id = ? AND user_id = ? AND kind = 'shipped'").bind(r.id, userId),
+          db.prepare("DELETE FROM email_log WHERE request_id = ? AND user_id = ? AND kind = 'shipped'").bind(r.id, userId),
+          db.prepare("DELETE FROM outcomes WHERE request_id = ? AND user_id = ?").bind(r.id, userId),
+          ...(r.linked_to ? [recount(db, r.linked_to, t)] : []),
+        ]
+      : []),
+  ]);
+  return said;
 }
 
 const drafts = new Hono<AppEnv>();
@@ -263,7 +301,7 @@ drafts.get("/today", async (c) => {
   const app = c.get("app");
   const db = c.env.DB;
   const t = Date.now();
-  const [people, rows, live, told, agentRow] = await Promise.all([
+  const [people, rows, live, told, works, agentRow] = await Promise.all([
     waiting(db, app.id),
     db.prepare("SELECT * FROM drafts WHERE app_id = ? AND state IN ('ready','working','dismissed','failed') ORDER BY updated_at DESC LIMIT 500").bind(app.id).all<DraftRow>(),
     db
@@ -272,6 +310,7 @@ drafts.get("/today", async (c) => {
       .bind(app.id)
       .all<Conv & { live_sha: string; live_note: string | null; live_at: number }>(),
     db.prepare("SELECT COUNT(*) AS n FROM comments c JOIN requests r ON r.id = c.request_id WHERE r.app_id = ? AND c.is_team = 1 AND c.created_at > ?").bind(app.id, t - 7 * DAY).first<{ n: number }>(),
+    db.prepare("SELECT COUNT(*) AS n FROM outcomes WHERE app_id = ? AND answer = 'working' AND created_at > ?").bind(app.id, t - 7 * DAY).first<{ n: number }>(),
     db.prepare("SELECT agent_seen_at, agent_name FROM apps WHERE id = ?").bind(app.id).first<{ agent_seen_at: number | null; agent_name: string | null }>(),
   ]);
   const byMessage = new Map(rows.results.map((d) => [`${d.request_id}:${d.seen_at}`, d]));
@@ -297,6 +336,7 @@ drafts.get("/today", async (c) => {
     waiting: undrafted.slice(0, 10),
     waitingCount: undrafted.length,
     repliesThisWeek: told?.n ?? 0,
+    workingThisWeek: works?.n ?? 0,
   });
 });
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { YouAskedError, type Client, type FeatureRequest, type Status } from "./client";
+import { YouAskedError, type Client, type FeatureRequest, type Notice, type Status } from "./client";
 import { IconBack, IconChat, IconCheck, IconClose, IconUp } from "./icons";
 
 /** http(s) links in a message; trailing punctuation stays text, so "see https://x.com." links only the URL. */
@@ -245,6 +245,94 @@ export function Header({
         <button type="button" className="ya-icon-btn" onClick={onClose} aria-label="Close">
           <IconClose />
         </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * "Did it work?", for someone who reported a problem that's now fixed. One tap when it did. When it didn't, they can
+ * say what happens now, and that goes back into their conversation with the team.
+ */
+export function DidItWork({ client, notice, onDone }: { client: Client; notice: Notice; onDone: () => void }) {
+  const [step, setStep] = useState<"ask" | "stuck" | "thanks" | "again">("ask");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const finished = step === "thanks" || step === "again";
+  const done = useRef(onDone);
+  done.current = onDone;
+
+  useEffect(() => {
+    if (!finished) return;
+    const t = setTimeout(() => done.current(), 2600);
+    return () => clearTimeout(t);
+  }, [finished]);
+
+  const answer = async (working: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await client.outcome(notice.requestId, working, note.trim() || undefined);
+      setStep(working ? "thanks" : "again");
+    } catch (e) {
+      setError(errorText(e instanceof YouAskedError ? e.code : null));
+      setBusy(false);
+    }
+  };
+
+  if (finished) {
+    return (
+      <p className="ya-ask-done" role="status">
+        <span className="ya-shipped-dot">
+          <IconCheck />
+        </span>
+        {step === "thanks" ? "Great, thanks for telling us." : "Thanks. We'll take another look."}
+      </p>
+    );
+  }
+  return (
+    <div className="ya-ask">
+      <div className="ya-toast-top">
+        <p className="ya-toast-kicker">{step === "ask" ? "We think this is fixed" : "Still stuck"}</p>
+        <button type="button" className="ya-icon-btn" onClick={onDone} aria-label="Dismiss">
+          <IconClose />
+        </button>
+      </div>
+      <p className="ya-toast-title">{step === "ask" ? "Is it working now?" : "Sorry about that. What happens now?"}</p>
+      {step === "ask" && <p className="ya-toast-note ya-toast-quote">You told us: “{notice.title}”</p>}
+      {step === "ask" && notice.shipNote && <p className="ya-toast-note">{notice.shipNote}</p>}
+      {step === "stuck" && (
+        <textarea
+          className="ya-ask-note"
+          rows={3}
+          maxLength={1000}
+          autoFocus
+          placeholder="Optional, but it helps us find it"
+          aria-label="What happens now?"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      )}
+      {error && <p className="ya-ask-err" role="alert">{error}</p>}
+      {step === "ask" ? (
+        <div className="ya-ask-pair">
+          <button type="button" className="ya-btn ya-btn-soft" disabled={busy} onClick={() => answer(true)}>
+            Working now
+          </button>
+          <button type="button" className="ya-btn ya-btn-soft" disabled={busy} onClick={() => setStep("stuck")}>
+            Still stuck
+          </button>
+        </div>
+      ) : (
+        <div className="ya-toast-actions">
+          <button type="button" className="ya-btn ya-btn-sm" disabled={busy} onClick={() => answer(false)}>
+            Send
+          </button>
+          <button type="button" className="ya-btn ya-btn-sm ya-btn-ghost" disabled={busy} onClick={() => setStep("ask")}>
+            Back
+          </button>
+        </div>
       )}
     </div>
   );

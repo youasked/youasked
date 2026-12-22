@@ -16,7 +16,7 @@ type Drafted = TodayCard & { draft: Draft };
 type LiveCheck = TodayCard & { sha: string; note: string | null };
 export type TodayData = {
   agent: { name: string | null; seenAt: number | null; online: boolean };
-  replies: Drafted[]; live: LiveCheck[]; decide: Drafted[]; working: TodayCard[]; waiting: TodayCard[]; waitingCount: number; repliesThisWeek: number;
+  replies: Drafted[]; live: LiveCheck[]; decide: Drafted[]; working: TodayCard[]; waiting: TodayCard[]; waitingCount: number; repliesThisWeek: number; workingThisWeek: number;
 };
 
 const WATCH = "npx youasked watch";
@@ -24,7 +24,7 @@ const first = (c: TodayCard) => c.from?.split(/\s+/)[0] ?? "Someone";
 const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
 const HUES = ["#27607f", "#a4542f", "#3a6b57", "#5a4a9c", "#8a3358"];
 const Face = ({ c, big }: { c: TodayCard; big?: boolean }) => (
-  <span className="face" data-big={big || undefined} aria-hidden="true" style={{ background: HUES[[...(c.from ?? c.id)].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7) % HUES.length] }}>
+  <span className="face" data-big={big || undefined} aria-hidden="true" style={{ background: HUES[[...(c.from ?? c.id)].reduce((n, ch, i) => (i ? n : ch.charCodeAt(0)), 0) % HUES.length] }}>
     {c.from ? c.from[0]!.toUpperCase() : <Icon name="chat" size={big ? 18 : 15} />}
   </span>
 );
@@ -127,7 +127,7 @@ export function Today({ app }: { app: WorkspaceApp }) {
           <div className="td-calm">
             <span className="td-tick"><Icon name="check" size={26} /></span>
             <h2>You're all caught up</h2>
-            <p>{d.repliesThisWeek ? `You sent ${d.repliesThisWeek === 1 ? "1 reply" : `${d.repliesThisWeek} replies`} this week.` : "When someone writes in, it shows up here."}</p>
+            <p>{d.repliesThisWeek ? `You sent ${d.repliesThisWeek === 1 ? "1 reply" : `${d.repliesThisWeek} replies`} this week.` : "When someone writes in, it shows up here."}{d.workingThisWeek > 0 && ` ${people(d.workingThisWeek)} said your fix is working.`}</p>
           </div>
         )}
       </div>

@@ -240,6 +240,15 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 .ya-toast[data-place=top]{top:calc(16px + env(safe-area-inset-top));bottom:auto}
 .ya-toast-actions{display:flex;gap:8px;margin-top:12px}
 .ya-toast-quote{color:var(--_fg);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ya-ask{display:grid;gap:0}
+.ya-ask .ya-icon-btn{width:30px;height:30px;margin:-6px -6px 0 0;background:none}
+.ya-ask-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.ya-btn-soft{height:46px;padding:0 10px;background:var(--_surface);color:var(--_fg);font-size:15px}
+.ya-ask-note{display:block;width:100%;min-height:84px;margin-top:12px;padding:11px 13px;font-size:16px;line-height:1.45;color:var(--_fg);background:var(--_surface);border:1px solid var(--_border);border-radius:calc(var(--_radius) - 3px);resize:none;outline:none}
+.ya-ask-note:focus{border-color:var(--_accent)}
+.ya-ask-done{display:flex;align-items:center;gap:10px;font-weight:650;font-size:15px;min-height:34px;animation:ya-ask-in .3s ease-out}
+.ya-ask-err{font-size:13.5px;margin-top:10px;color:var(--_fg)}
+@keyframes ya-ask-in{from{opacity:0;transform:translateY(4px)}}
 .ya-toast .ya-icon-btn{width:30px;height:30px;margin:-6px -6px 0 0;background:none}
 
 /* ---------- the corner message: reads like a text from a person on the team */

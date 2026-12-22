@@ -145,6 +145,49 @@ const closes = await ask(ana, "Pin a trail to the top");
 await push([`feat: pin trails, closes YA-${closes.number}`]);
 ok((await app.api("GET", "/today")).body.live.length === 0 && (await app.api("GET", `/requests/${closes.id}`)).body.request.status === "shipped", "\"closes\" still ships by itself, with no question");
 
+// ---------------------------------------------------------------- did it work?
+const fixApp = await newApp("Fix app");
+const eve = fixApp.person("eve-device-0000001");
+const sam = fixApp.person("sam-device-0000001");
+const crash = await ask(eve, "The map crashes when I zoom in");
+let fj = (await claim(fixApp)).body.job;
+await fixApp.api("POST", "/agent/finish", { job: fj.id, ...DRAFT });
+await fixApp.api("POST", `/drafts/${fj.id}/send`, {});
+ok((await eve("POST", `/requests/${crash.id}/outcome`, { working: true })).status === 400, "nobody can answer before it's live");
+await fixApp.api("PATCH", `/requests/${crash.id}`, { status: "shipped", shipNote: "Zooming works again." });
+const notices = async (who) => (await who("GET", "/config")).body.unseen;
+let nt = (await notices(eve)).find((n) => n.kind === "shipped");
+ok(nt?.ask === true, "someone who reported a problem is asked if the fix worked", JSON.stringify(nt));
+ok((await sam("POST", `/requests/${crash.id}/outcome`, { working: false })).status === 400, "someone who never asked can't answer for them");
+res = await eve("POST", `/requests/${crash.id}/outcome`, { working: false, note: "It still closes on the third zoom" });
+ok(res.status === 200 && !(await notices(eve)).some((n) => n.kind === "shipped"), "Still stuck is saved and the question goes away", JSON.stringify(res.body));
+let crashNow = (await fixApp.api("GET", `/requests/${crash.id}`)).body;
+ok(crashNow.request.status === "open" && crashNow.comments.at(-1).body === "It still closes on the third zoom", "it opens the request again with their words", JSON.stringify(crashNow.request));
+fj = (await claim(fixApp)).body.job;
+ok(fj?.request.messages.at(-1)?.body === "It still closes on the third zoom", "and the agent picks it straight up again", JSON.stringify(fj));
+await fixApp.api("POST", "/agent/finish", { job: fj.id, ...DRAFT });
+await fixApp.api("POST", `/drafts/${fj.id}/send`, {});
+await fixApp.api("PATCH", `/requests/${crash.id}`, { status: "shipped" });
+nt = (await notices(eve)).find((n) => n.kind === "shipped");
+ok(nt?.ask === true, "the second fix is announced and asked about too", JSON.stringify(nt));
+await eve("POST", `/requests/${crash.id}/outcome`, { working: true });
+ok((await fixApp.api("GET", "/today")).body.workingThisWeek === 1 && (await fixApp.api("GET", `/requests/${crash.id}`)).body.request.status === "shipped", "Working now is counted and it stays shipped");
+const wish = await ask(sam, "Add a night map");
+fj = (await claim(fixApp)).body.job;
+await fixApp.api("POST", "/agent/finish", { job: fj.id, kind: "idea", cause: "", files: [], reply: "Noted, thanks." });
+await fixApp.api("PATCH", `/requests/${wish.id}`, { status: "shipped" });
+nt = (await notices(sam)).find((n) => n.kind === "shipped");
+ok(nt && !nt.ask, "an idea that ships is just announced, not questioned", JSON.stringify(nt));
+// A request several people want stays shipped for everyone else.
+const shared = await ask(eve, "Trail photos are upside down");
+await sam("POST", `/requests/${shared.id}/vote`, {});
+fj = (await claim(fixApp)).body.job;
+await fixApp.api("POST", "/agent/finish", { job: fj.id, ...DRAFT });
+await fixApp.api("PATCH", `/requests/${shared.id}`, { status: "shipped" });
+await sam("POST", `/requests/${shared.id}/outcome`, { working: false });
+const sharedNow = (await fixApp.api("GET", `/requests/${shared.id}`)).body;
+ok(sharedNow.request.status === "shipped" && sharedNow.request.needsReply === true && sharedNow.comments.at(-1).body === "It's still not working for me.", "one person still stuck doesn't take it back for the others, but does ask for a reply", JSON.stringify(sharedNow.request));
+
 // ---------------------------------------------------------------- Telegram
 const tgApp = await newApp("Telegram app");
 const conn = await tgApp.api("POST", "/integrations/telegram/connect");

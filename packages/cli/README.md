@@ -21,6 +21,7 @@ It works out what you're running, creates an app for you, saves the keys to your
 | | |
 |---|---|
 | `youasked init` | Set up this project. Asks for an app name and which entry points to add (floating launcher, ask bar, feature card, settings row, embedded page). |
+| `youasked watch` | When someone writes in, Claude Code (or Codex, with `--agent codex`) reads your code and drafts a reply for you to check. Read-only, and nothing is sent until you send it. [How it works](https://youasked.dev/docs/cli#watch) |
 | `youasked doctor` | Checks the env vars, the install and that the API accepts your keys. |
 | `youasked open` | Prints your dashboard URL. |
 

@@ -7,11 +7,38 @@ run youasked init
 | Command | What it does |
 |---|---|
 | `youasked init` | Sets up this project: creates the app (or reuses your keys), saves the keys, installs the package and wires it in. Safe to run again. |
+| `youasked watch` | When someone writes in, your coding agent finds the likely cause and drafts a reply for you to check. See [below](#watch). |
 | `youasked doctor` | Checks the keys, the install, the wiring and that the API accepts the keys. Says whether the app is live or in test mode. Exits with 1 if something is wrong. |
 | `youasked open` | Prints your dashboard address, `https://app.youasked.dev`. |
 | `youasked help` | Lists the commands and flags. |
 
 Node 18 or later. The CLI picks your package manager from `packageManager` in `package.json` or your lock file (pnpm, yarn, bun, npm).
+
+## Let your agent draft replies {#watch}
+
+```pm
+run youasked watch
+```
+
+Run it in your app's git repository and leave it open. When someone writes in, Claude Code reads the message, looks through your code, and leaves the likely cause and a reply on your **Today** screen (and in Telegram, if you connected it). You check it and send it. Nothing goes to a user by itself.
+
+It uses the Claude Code you already have, on your own plan. YouAsked never sees your code.
+
+| Flag | Meaning |
+|---|---|
+| `--agent codex` | Use Codex instead of Claude Code. |
+| `--since 3d` | Also look at messages from the last 3 days (`12h`, `2w`). The default is 24 hours, so a first run doesn't work through your whole backlog. |
+| `--once` | Handle what is waiting, then stop. |
+
+Messages come from strangers, so the agent is kept on a short lead:
+
+- It works in a temporary copy of your last commit. Uncommitted files, `.env` files and key files aren't in it, and the copy is deleted when you stop.
+- Claude Code gets three tools: read, search and list files. It can't run commands, change files, go online or use your other MCP servers.
+- Codex runs in its read-only sandbox. That stops it changing anything, but it can read other files on your computer, so Claude Code is the safer choice.
+- A draft that contains anything that looks like a key is thrown away.
+- It stops at 12 messages an hour, so a busy day can't use up your plan.
+
+It only runs while your computer is awake. Messages that arrive in between wait for you, and it picks up the last 24 hours when you start it again.
 
 ## init flags {#flags}
 

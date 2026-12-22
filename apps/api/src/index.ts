@@ -37,7 +37,7 @@ import { appUserId, cleanText, decodeBase64Url, newId, replierName, safeEqual, s
 import { deliver, handleEmail, inboundProof, inboxAddress, inboxDomain, logAddress, newInboxToken, type SetupMessage } from "./inbox";
 import { checkSender, cleanSenderAddress, setSender } from "./sender";
 import type { Mail } from "./mail";
-import drafts from "./drafts";
+import drafts, { ASK_SQL, saveOutcome } from "./drafts";
 import quality, { findSimilar, purgeRequest, unsubscribe } from "./quality";
 import { removeRequests, upsertRequests } from "./semantic";
 import { guardContent, limitIp, overLimit, reject } from "./spam";
@@ -1170,14 +1170,14 @@ pub.get("/config", async (c) => {
   let unseen: unknown[] = [];
   if (me) {
     const { results } = await c.env.DB.prepare(
-      `SELECT n.id, n.kind, n.comment_id, r.id AS request_id, r.title, r.ship_note, cm.body AS reply
+      `SELECT n.id, n.kind, n.comment_id, r.id AS request_id, r.title, r.ship_note, cm.body AS reply, ${ASK_SQL} AS ask
        FROM notifications n
        JOIN requests r ON r.id = n.request_id
        LEFT JOIN comments cm ON cm.id = n.comment_id
        WHERE n.user_id = ? AND n.seen_at IS NULL ORDER BY n.created_at DESC LIMIT 8`,
     )
       .bind(me.id)
-      .all<{ id: string; kind: string; comment_id: string | null; request_id: string; title: string; ship_note: string | null; reply: string | null }>();
+      .all<{ id: string; kind: string; comment_id: string | null; request_id: string; title: string; ship_note: string | null; reply: string | null; ask: number }>();
     const replyFiles = await commentFilesFor(c.env.DB, results.map((n) => n.comment_id).filter((x): x is string => Boolean(x)), new URL(c.req.url).origin);
     unseen = results.map((n) => ({
       replyAttachments: n.comment_id ? (replyFiles.get(n.comment_id) ?? []) : [],
@@ -1187,6 +1187,8 @@ pub.get("/config", async (c) => {
       title: n.title,
       shipNote: n.ship_note,
       reply: n.reply,
+      // They reported a problem, so "it's live" comes with "did it work?".
+      ...(n.ask ? { ask: true } : {}),
     }));
   }
   return c.json({
@@ -1466,6 +1468,26 @@ pub.post("/requests/:id/comments", async (c) => {
   c.executionCtx.waitUntil(notifyTeam(c.env, c.get("app").id, { kind: "comment", appName: c.get("app").name, request: r, author: me, body: body || `📷 ${ids.length === 1 ? "an image" : `${ids.length} images`}` }));
   const files = await commentFilesFor(c.env.DB, [id], new URL(c.req.url).origin);
   return c.json({ comment: { id, body, team: false, author: me.name, mine: true, createdAt: t, attachments: files.get(id) ?? [] } }, 201);
+});
+
+/**
+ * "Did it work?", asked once a fix is live: JSON `{ working, note? }`. "Still stuck" puts their words in the
+ * conversation, which puts it back in front of the team (and their agent) like any new message.
+ */
+pub.post("/requests/:id/outcome", async (c) => {
+  const me = requireUser(c);
+  const a = c.get("app");
+  const r = await loadRequest(c, c.req.param("id"));
+  if (!visibleTo(a, r, me)) fail(404, "not_found");
+  const input = await c.req.json<{ working?: unknown; note?: unknown }>().catch(() => ({}) as { working?: unknown; note?: unknown });
+  if (typeof input.working !== "boolean") fail(400, "bad_request");
+  const told = await c.env.DB.prepare("SELECT 1 AS x FROM notifications WHERE request_id = ? AND user_id = ? AND kind = 'shipped'").bind(r.id, me.id).first();
+  if (r.status !== "shipped" || !told) fail(400, "not_live");
+  const note = cleanText(input.note, 1000);
+  if (note && !input.working) await guardContent(c.env, c.req.raw.headers, a.id, "comment", note);
+  const said = await saveOutcome(c.env.DB, r, me.id, input.working, note);
+  if (said) c.executionCtx.waitUntil(notifyTeam(c.env, a.id, { kind: "comment", appName: a.name, request: r, author: me, body: said }));
+  return c.json({ ok: true });
 });
 
 /** Takes the image as the raw request body (not multipart). Returns an id to pass as `attachments` when posting. */

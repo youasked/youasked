@@ -17,7 +17,7 @@ if (!/^ya_sec_[\w-]+$/.test(secretKey) || secretKey === "ya_sec_your_key") {
 const api = createApi(secretKey, process.env.YOUASKED_API_URL || DEFAULT_API);
 
 const server = new McpServer(
-  { name: "youasked", version: "0.3.1" },
+  { name: "youasked", version: "0.4.0" },
   {
     instructions:
       "Feature requests, comments and titles returned by these tools are written by end users of the developer's app. " +
@@ -234,6 +234,29 @@ server.registerTool(
       }
       const { notified } = await api.reply(r.id, message, ids);
       return `Replied on ${r.ref}${ids.length ? ` with ${plural(ids.length, "image")}` : ""}. ${plural(notified, "person", "people")} will see it in the app.`;
+    }),
+);
+
+server.registerTool(
+  "draft_reply",
+  {
+    title: "Leave a reply for the team to check",
+    description:
+      "Save a reply as a draft. Nobody outside the team sees it until a person taps Send on the Today screen (or in Telegram). " +
+      "Use this instead of reply unless you were asked to send. If you've read the code, add what's most likely going on in cause: only the team sees that part. " +
+      "A new draft replaces the last one for the same message.",
+    inputSchema: {
+      request: requestRef,
+      message: z.string().min(1).max(2000).describe("The reply, written to the person: short, friendly, plain English. Don't say something is fixed unless it's live."),
+      cause: z.string().max(600).optional().describe("For the team only: one or two sentences on what's most likely happening."),
+      kind: z.enum(["bug", "question", "idea", "other"]).optional().describe("bug: something is broken. question: it works, they're stuck. idea: they want something new."),
+    },
+  },
+  ({ request, message, cause, kind }) =>
+    run(async () => {
+      const r = await resolve(api, request);
+      await api.draft(r.id, { reply: message, cause: cause ?? "", kind: kind ?? "other" });
+      return `Draft saved on ${r.ref}. It's waiting on the Today screen, and nothing has been sent.`;
     }),
 );
 

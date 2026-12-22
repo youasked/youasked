@@ -177,6 +177,10 @@ export function createDemoClient(appName = "this app", { quiet = false }: { quie
         canDelete: Boolean(r.mine) && (r.status === "open" || r.status === "pending") && !othersJoined,
       };
     },
+    async outcome() {
+      await wait();
+      return { ok: true as const };
+    },
     async remove(id) {
       await wait();
       const i = store.findIndex((r) => r.id === id);

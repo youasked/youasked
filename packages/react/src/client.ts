@@ -59,6 +59,8 @@ export type Notice = {
   reply: string | null;
   /** Images the team sent with the reply. */
   replyAttachments?: Attachment[];
+  /** They reported a problem, so ask whether the fix worked. */
+  ask?: boolean;
 };
 
 export type Config = {
@@ -146,7 +148,7 @@ function base64Url(text: string): string {
 export type ClientOptions = { appKey: string; apiUrl: string; user?: YouAskedUser | null; signature?: string | null; appVersion?: string | null };
 
 /** Bump with package.json. */
-export const SDK_VERSION = "0.12.2";
+export const SDK_VERSION = "0.13.0";
 
 export function createClient({ appKey, apiUrl, user, signature, appVersion }: ClientOptions) {
   // For the app's team only: the SDK and the site's own version. The browser and OS come from the User-Agent.
@@ -196,6 +198,7 @@ export function createClient({ appKey, apiUrl, user, signature, appVersion }: Cl
     comment: (id: string, body: string, attachments: string[] = []) =>
       call<{ comment: RequestComment }>(`/requests/${encodeURIComponent(id)}/comments`, { body, ...(attachments.length ? { attachments } : {}) }).then((d) => d.comment),
     mine: () => call<{ requests: FeatureRequest[] }>("/me/requests").then((d) => d.requests),
+    outcome: (id: string, working: boolean, note?: string) => call<{ ok: true }>(`/requests/${encodeURIComponent(id)}/outcome`, { working, ...(note ? { note } : {}) }),
     seen: (ids: string[]) => call<{ ok: true }>("/notifications/seen", { ids }),
   };
 }

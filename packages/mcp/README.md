@@ -53,6 +53,7 @@ Your secret key is `YOUASKED_SECRET_KEY` in `.env.local` (`npx youasked init` pu
 | `list_requests` | Requests by status (default: open, planned, in progress), sorted by votes or newest. YA number, votes, comment count. |
 | `get_request` | One request in full: description, status, votes, ship note and every comment. Takes `YA-12`, `12` or an id. |
 | `reply` | Posts a team reply. The person who asked sees it inside the app. |
+| `draft_reply` | Leaves a reply on the Today screen for the team to check. Nothing is sent until someone taps Send. |
 | `set_status` | `open`, `planned`, `in_progress`, `shipped`, `declined`. Shipping notifies everyone who asked; add a plain-English ship note. |
 | `next_request` | The best request to build next (votes, asks found elsewhere, recency, status open or planned, never in progress) with a one-line reason. |
 | `build_prompt` | A build brief for one request: the ask, votes, users' own words, screenshots, context, related requests, acceptance criteria and the `closes YA-n` commit line. Opens a GitHub issue too when a token is connected. |

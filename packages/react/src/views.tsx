@@ -16,6 +16,7 @@ import {
   ago,
   errorText,
   useLoad,
+  DidItWork,
   whatsNewHeading,
 } from "./shared";
 
@@ -134,7 +135,9 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
   const sending = thread.some((t) => t.kind === "typing");
 
   useEffect(() => {
-    if (notices.length) markSeen(notices.map((n) => n.id));
+    // A question stays until it's answered.
+    const told = notices.filter((n) => !n.ask);
+    if (told.length) markSeen(told.map((n) => n.id));
   }, [notices, markSeen]);
 
   useEffect(() => {
@@ -254,7 +257,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
   const yours = news?.items.find((i) => i.mine);
   // Shipped notices for things already listed in the "what's new" bubble would just say it twice.
   const listed = new Set(news?.items.map((i) => i.id));
-  const shownNotices = notices.filter((n) => !(n.kind === "shipped" && listed.has(n.requestId)));
+  const shownNotices = notices.filter((n) => !(n.kind === "shipped" && !n.ask && listed.has(n.requestId)));
 
   return (
     <>
@@ -310,6 +313,10 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
         {shownNotices.map((n) =>
           n.kind === "reply" ? (
             <ReplyBubble key={n.id} notice={n} appName={appName} onOpen={() => openRequest(n.requestId)} />
+          ) : n.ask ? (
+            <div key={n.id} className="ya-bubble ya-bubble-in">
+              <DidItWork client={client} notice={n} onDone={() => markSeen([n.id])} />
+            </div>
           ) : (
             <div key={n.id} className="ya-bubble ya-bubble-in ya-bubble-win">
               <span className="ya-live">

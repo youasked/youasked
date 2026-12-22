@@ -1,6 +1,6 @@
 {
   "name": "@youasked/react",
-  "version": "0.12.2",
+  "version": "0.13.0",
   "description": "In-app feature requests and voting for React and Next.js: users ask and vote inside your app, and everyone who asked is told when you ship.",
   "license": "MIT",
   "type": "module",
