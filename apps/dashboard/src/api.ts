@@ -233,7 +233,7 @@ export function explain(e: unknown): string {
   return e.code ? `Couldn't do that (${e.code.replaceAll("_", " ")}).` : "Couldn't do that. Try again.";
 }
 
-type Opts = { method?: string; body?: unknown; form?: FormData };
+type Opts = { method?: string; body?: unknown; form?: FormData; /** Finishes even if the page is closing. */ keepalive?: boolean };
 
 export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T> {
   const method = opts.method ?? "GET";
@@ -243,6 +243,7 @@ export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T
       ? await mockFetch(method, path, opts.form ?? opts.body)
       : await fetch(API_URL + path, {
           method,
+          keepalive: opts.keepalive,
           credentials: "include",
           headers: opts.body !== undefined ? { "content-type": "application/json" } : undefined,
           body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),

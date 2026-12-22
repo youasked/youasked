@@ -151,6 +151,10 @@ export type RequestRow = {
   private?: number;
   /** The request this private conversation is filed under. It follows that request's status. */
   linked_to?: string | null;
+  /** When the person last answered "Still stuck" about a fix. The same time as the message it left. */
+  stuck_at?: number | null;
+  /** When that fix went out. */
+  stuck_fix_at?: number | null;
   /** When the team marked the conversation done; cleared when the person writes again. */
   closed_at?: number | null;
   created_at: number;

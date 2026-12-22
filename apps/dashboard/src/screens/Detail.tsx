@@ -4,7 +4,7 @@ import { AgentLogo } from "../agent-logos";
 import { AppUserIdFact, AttachButton, ClientFacts, Pictures, ReplyImageTray, RequestPicker, ShipDialog, StatusPopover, useReplyImages } from "../components";
 import { Link, navigate } from "../router";
 import { appUrl, useSession } from "../session";
-import { Button, CopyButton, Dialog, Empty, ErrorState, Icon, Skeleton, StatusChip, shortDate, timeAgo, useFail, useLoad, useToast } from "../ui";
+import { Button, CopyButton, Dialog, Empty, ErrorState, Icon, Skeleton, StatusChip, shortDate, timeAgo, useFail, useLoad, useNarrow, useToast } from "../ui";
 
 
 type Detail = { request: Req; attachments: { id: string; url: string }[]; comments: Comment[]; voters: Voter[]; earlyAccess: Voter[]; author?: Req["author"] | null };
@@ -404,10 +404,10 @@ function MergeDialog({ app, r, onClose, onDone }: { app: WorkspaceApp; r: Req; o
   );
 }
 
-type Built = { prompt: string; issueUrl?: string; cursorUrl?: string; github?: boolean; private?: boolean };
+type Built = { prompt: string; issueUrl?: string; cursorUrl?: string; github?: boolean; private?: boolean; bug?: boolean };
 type Handed = { ok: boolean; message: string; issueUrl?: string };
 
-export function BuildDialog({ app, r, onClose }: { app: WorkspaceApp; r: Req; onClose: () => void }) {
+export function BuildDialog({ app, r, fix, onClose }: { app: WorkspaceApp; r: Req; fix?: boolean; onClose: () => void }) {
   const b = useLoad(() => appApi<Built>(app.id, `/requests/${r.id}/build`, { method: "POST" }), [r.id]);
   const [busy, setBusy] = useState<"copilot" | "claude" | null>(null);
   const [handed, setHanded] = useState<Handed | null>(null);
@@ -430,41 +430,47 @@ export function BuildDialog({ app, r, onClose }: { app: WorkspaceApp; r: Req; on
     }
   };
 
+  const bug = b.data?.bug ?? fix;
+  const phone = useNarrow();
+  const canShare = typeof navigator.share === "function";
   return (
-    <Dialog title={`Build YA-${r.number}`} onClose={onClose} wide>
+    <Dialog title={bug ? "Prompt to fix this bug" : `Build YA-${r.number}`} onClose={onClose} wide>
       {b.loading && <Skeleton rows={4} />}
       {b.error != null && <ErrorState error={b.error} retry={b.retry} />}
       {b.data && (
         <>
-          <div className="handoff">
-            <div className="handoff-head">
-              <b>Hand it to an agent</b>
-              <span className="muted small">Each one opens a pull request. Merging it with <code>closes YA-{r.number}</code> tells everyone who asked.</span>
-            </div>
-            <div className="handoff-row">
-              {b.data.cursorUrl && (
-                <a className="btn btn-default handoff-btn" href={b.data.cursorUrl} target="_blank" rel="noreferrer">
-                  <AgentLogo name="cursor" /> Open in Cursor
-                </a>
-              )}
-              <Button className="handoff-btn" busy={busy === "copilot"} disabled={!b.data.github || busy !== null} onClick={() => send("copilot")}>
+          <p className="muted">Paste this into Claude Code, Codex or any coding agent{bug ? ". It has what they wrote and the likely cause" : ""}.</p>
+          <div className="codebox build-box">
+            <pre tabIndex={0}>{b.data.prompt}</pre>
+          </div>
+          <div className="build-copy">
+            {phone && canShare && <Button kind="primary" onClick={() => navigator.share({ text: b.data!.prompt }).catch(() => {})}>Send it to my computer</Button>}
+            <CopyButton text={b.data.prompt} label="Copy prompt" big={!(phone && canShare)} className={phone && canShare ? "build-second" : ""} />
+            {!phone && b.data.cursorUrl && (
+              <a className="btn btn-default handoff-btn" href={b.data.cursorUrl} target="_blank" rel="noreferrer">
+                <AgentLogo name="cursor" /> Open in Cursor
+              </a>
+            )}
+          </div>
+          <p className="muted small">
+            {bug
+              ? "When the fix is merged, Today asks you if it's live. Nobody is told before you say so."
+              : <>Merging it with <code>closes YA-{r.number}</code> tells everyone who asked.</>}
+          </p>
+
+          {!b.data.private && <div className="build-other">
+            <b>Or assign it on GitHub</b>
+            {b.data.github && <div className="handoff-row">
+              <Button className="handoff-btn" busy={busy === "copilot"} disabled={busy !== null} onClick={() => send("copilot")}>
                 {busy !== "copilot" && <AgentLogo name="copilot" />} Assign to Copilot
               </Button>
-              <Button className="handoff-btn" busy={busy === "claude"} disabled={!b.data.github || busy !== null} onClick={() => send("claude")}>
+              <Button className="handoff-btn" busy={busy === "claude"} disabled={busy !== null} onClick={() => send("claude")}>
                 {busy !== "claude" && <AgentLogo name="claude" />} Ask @claude on GitHub
               </Button>
-            </div>
-            {b.data.github && !issueUrl && !handed && (
-              <p className="muted small">Copilot and @claude work from a GitHub issue. We open it when you tap, not before.</p>
-            )}
-            {b.data.private && (
-              <p className="muted small">This is a private conversation, so it stays out of GitHub. Copy the prompt or open it in Cursor.</p>
-            )}
-            {!b.data.github && !b.data.private && (
-              <p className="muted small">
-                Copilot and Claude work from a GitHub issue. Connect GitHub with a token in{" "}
-                <Link to={appUrl(app.id, "/integrations")} onClick={onClose}>Integrations</Link> to send requests to them.
-              </p>
+            </div>}
+            {b.data.github && !issueUrl && !handed && <p className="muted small">Copilot and @claude work from a GitHub issue. We open it when you tap, not before.</p>}
+            {!b.data.github && (
+              <p className="muted small"><Link to={appUrl(app.id, "/integrations")} onClick={onClose}>Connect GitHub</Link> to assign it to Copilot or @claude.</p>
             )}
             {handed && (
               <p className={`handoff-result ${handed.ok ? "ok" : "warn"}`} role="status">
@@ -476,13 +482,7 @@ export function BuildDialog({ app, r, onClose }: { app: WorkspaceApp; r: Req; on
                 )}
               </p>
             )}
-          </div>
-
-          <p className="muted">Or paste this into Claude Code, Codex or any coding agent. It tells the agent to write <code>closes YA-{r.number}</code> in the commit, so everyone who asked is told when it lands.</p>
-          <div className="codebox">
-            <pre>{b.data.prompt}</pre>
-            <CopyButton text={b.data.prompt} label="Copy prompt" className="codebox-copy" />
-          </div>
+          </div>}
           {issueUrl && !handed && (
             <p className="issue-line"><Icon name="check" size={16} /> This has a GitHub issue. <a href={issueUrl} target="_blank" rel="noreferrer">View issue <Icon name="ext" size={12} /></a></p>
           )}

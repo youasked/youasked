@@ -248,6 +248,8 @@ export function YouAsked({
   );
 
   const unseen = config?.unseen ?? [];
+  // Answered, while the thank-you is still on screen: nothing left to read.
+  const [answered, setAnswered] = useState<string | null>(null);
   const personaKey = typeof personaProp === "object" ? JSON.stringify(personaProp) : personaProp;
   const persona = useMemo(
     () => resolvePersona(config?.persona, personaProp),
@@ -308,7 +310,7 @@ export function YouAsked({
                 position={position}
                 label={label}
                 isOpen={route !== null}
-                badge={unseen.length > 0 || Boolean(nudgeSettings && nudge.show && !busy)}
+                badge={unseen.some((n) => n.id !== answered) || Boolean(nudgeSettings && nudge.show && !busy)}
                 onClick={() => (route ? close() : open())}
               />
             )}
@@ -345,6 +347,7 @@ export function YouAsked({
                   markSeen([notice.id]);
                   open({ requestId: notice.requestId });
                 }}
+                onAnswer={() => setAnswered(notice.id)}
                 onDismiss={() => markSeen([notice.id])}
               />
             )}
@@ -615,6 +618,7 @@ function ShippedToast({
   position,
   trigger,
   onOpen,
+  onAnswer,
   onDismiss,
 }: {
   client: Client;
@@ -622,6 +626,7 @@ function ShippedToast({
   position: string;
   trigger: string;
   onOpen: () => void;
+  onAnswer: () => void;
   onDismiss: () => void;
 }) {
   return (
@@ -646,7 +651,7 @@ function ShippedToast({
           </div>
         </>
       ) : notice.ask ? (
-        <DidItWork client={client} notice={notice} onDone={onDismiss} />
+        <DidItWork client={client} notice={notice} onAnswer={onAnswer} onDone={onDismiss} />
       ) : (
         <ShippedBody notice={notice} onOpen={onOpen} onDismiss={onDismiss} />
       )}

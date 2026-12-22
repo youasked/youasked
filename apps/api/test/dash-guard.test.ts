@@ -103,6 +103,9 @@ const tests: [string, () => Promise<void>][] = [
     assert.equal(adminOnly("/integrations", "get"), true);
     assert.equal(adminOnly("/requests/r1/reply", "POST"), false);
   }],
+  ["Today is for the whole team: reading it, sending a draft, putting one away, saying a fix is live", () => {
+    for (const [path, method] of [["/today", "GET"], ["/drafts/drf_1/send", "POST"], ["/drafts/drf_1/dismiss", "POST"], ["/live/req_1", "POST"]] as const) assert.equal(adminOnly(path, method), false, path);
+  }],
 ];
 
 let failed = 0;

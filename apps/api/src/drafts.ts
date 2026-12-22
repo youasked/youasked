@@ -43,6 +43,9 @@ export type DraftRow = {
 
 type Conv = RequestRow & LastMessageCols & { author_name: string | null };
 
+/** Their newest message is "Still stuck": a fix went out and didn't fix it for them. */
+const stillStuck = (r: Conv) => r.stuck_at != null && r.stuck_at === lastMessage(r).at;
+
 const noEmail = (s: string | null | undefined) => (s && !s.includes("@") ? s : null);
 
 const CONV_SQL = `SELECT r.*, u.name AS author_name, ${LAST_MESSAGE_SQL} FROM requests r LEFT JOIN users u ON u.id = r.author_id`;
@@ -148,7 +151,7 @@ export async function saveOutcome(db: D1Database, r: RequestRow, userId: string,
     answer,
     seen,
     db.prepare("INSERT INTO comments (id, request_id, user_id, is_team, body, created_at) VALUES (?, ?, ?, 0, ?, ?)").bind(newId("cmt"), r.id, userId, said, t),
-    db.prepare("UPDATE requests SET comment_count = comment_count + 1, updated_at = ?, closed_at = NULL WHERE id = ?").bind(t, r.id),
+    db.prepare("UPDATE requests SET comment_count = comment_count + 1, updated_at = ?1, closed_at = NULL, stuck_at = ?1, stuck_fix_at = ?3 WHERE id = ?2").bind(t, r.id, r.shipped_at),
     ...(own
       ? [
           db.prepare("UPDATE requests SET status = 'open', shipped_at = NULL, ship_note = NULL, linked_to = NULL WHERE id = ?").bind(r.id),
@@ -208,6 +211,7 @@ drafts.post("/agent/claim", async (c) => {
           title: r.title,
           body: r.body,
           private: Boolean(r.private),
+          stillStuck: stillStuck(r),
           from: noEmail(r.author_name),
           screen: ctx?.path ?? null,
           topic: ctx?.topic ?? null,
@@ -232,7 +236,7 @@ drafts.post("/agent/finish", async (c) => {
   const r = await loadConv(c.env.DB, app.id, d.request_id);
   // The person wrote again, or the team answered, while the agent was reading: the newer message gets its own draft.
   const stale = !r || lastMessage(r).at > d.seen_at;
-  if (r && !stale) c.executionCtx.waitUntil(notifyTeam(c.env, app.id, { kind: "draft", appName: app.name, request: r, draft: draftView(d), from: noEmail(r.author_name) }));
+  if (r && !stale) c.executionCtx.waitUntil(notifyTeam(c.env, app.id, { kind: "draft", appName: app.name, request: r, draft: draftView(d), from: noEmail(r.author_name), stuck: stillStuck(r) }));
   return c.json({ ok: true, stale });
 });
 
@@ -293,6 +297,8 @@ const card = (r: Conv) => {
     screen: ctx?.path ?? null,
     using: clientLine(ctx?.client),
     people: r.vote_count,
+    stuck: stillStuck(r),
+    fixAt: stillStuck(r) ? (r.stuck_fix_at ?? null) : null,
   };
 };
 
@@ -301,17 +307,19 @@ drafts.get("/today", async (c) => {
   const app = c.get("app");
   const db = c.env.DB;
   const t = Date.now();
-  const [people, rows, live, told, works, agentRow] = await Promise.all([
+  const [people, rows, live, told, works, agentRow, pending] = await Promise.all([
     waiting(db, app.id),
     db.prepare("SELECT * FROM drafts WHERE app_id = ? AND state IN ('ready','working','dismissed','failed') ORDER BY updated_at DESC LIMIT 500").bind(app.id).all<DraftRow>(),
     db
-      .prepare(`SELECT x.*, k.sha AS live_sha, k.note AS live_note, k.created_at AS live_at FROM live_checks k JOIN (${CONV_SQL} WHERE r.app_id = ?1) x ON x.id = k.request_id
+      .prepare(`SELECT x.*, k.sha AS live_sha, k.note AS live_note, k.created_at AS live_at,
+                EXISTS (SELECT 1 FROM drafts d WHERE d.kind = 'bug' AND d.request_id = k.request_id) AS live_bug FROM live_checks k JOIN (${CONV_SQL} WHERE r.app_id = ?1) x ON x.id = k.request_id
                 WHERE k.app_id = ?1 AND k.state = 'waiting' AND x.status IN ('open','planned','in_progress') ORDER BY k.created_at DESC LIMIT 50`)
       .bind(app.id)
-      .all<Conv & { live_sha: string; live_note: string | null; live_at: number }>(),
+      .all<Conv & { live_sha: string; live_note: string | null; live_at: number; live_bug: number }>(),
     db.prepare("SELECT COUNT(*) AS n FROM comments c JOIN requests r ON r.id = c.request_id WHERE r.app_id = ? AND c.is_team = 1 AND c.created_at > ?").bind(app.id, t - 7 * DAY).first<{ n: number }>(),
     db.prepare("SELECT COUNT(*) AS n FROM outcomes WHERE app_id = ? AND answer = 'working' AND created_at > ?").bind(app.id, t - 7 * DAY).first<{ n: number }>(),
     db.prepare("SELECT agent_seen_at, agent_name FROM apps WHERE id = ?").bind(app.id).first<{ agent_seen_at: number | null; agent_name: string | null }>(),
+    db.prepare("SELECT COUNT(*) AS n FROM requests WHERE app_id = ? AND status = 'pending'").bind(app.id).first<{ n: number }>(),
   ]);
   const byMessage = new Map(rows.results.map((d) => [`${d.request_id}:${d.seen_at}`, d]));
   const replies: (ReturnType<typeof card> & { draft: DraftView })[] = [];
@@ -329,12 +337,14 @@ drafts.get("/today", async (c) => {
   return c.json({
     agent: { name: seen ? (AGENTS[agentRow?.agent_name ?? ""] ?? "Your agent") : null, seenAt: seen, online: Boolean(seen && seen > t - AGENT_ONLINE_MS) },
     replies,
-    live: live.results.map((r) => ({ ...card(r), sha: r.live_sha.slice(0, 7), note: r.live_note, at: r.live_at })),
+    live: live.results.map((r) => ({ ...card(r), sha: r.live_sha.slice(0, 7), note: r.live_note, at: r.live_at, asks: Boolean(r.live_bug) })),
     decide,
     working,
     // People waiting with no draft yet: the newest few, and how many there are.
     waiting: undrafted.slice(0, 10),
     waitingCount: undrafted.length,
+    // Held back until someone approves them, so they can't hide behind "all caught up".
+    pendingCount: pending?.n ?? 0,
     repliesThisWeek: told?.n ?? 0,
     workingThisWeek: works?.n ?? 0,
   });

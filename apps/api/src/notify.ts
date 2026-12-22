@@ -32,7 +32,7 @@ export type TeamEvent =
       notified: number;
     }
   /** The developer's own agent read a message and left a reply to check (drafts.ts). */
-  | { kind: "draft"; appName: string; request: RequestRow; draft: DraftView; from: string | null };
+  | { kind: "draft"; appName: string; request: RequestRow; draft: DraftView; from: string | null; stuck?: boolean };
 
 const STATUS_WORD: Record<string, string> = {
   open: "Open",
@@ -209,19 +209,20 @@ export function requestCard(
 }
 
 /** A draft to check: what it probably is, the reply, and Send. Replying to this message sends your own words instead. */
-export function draftCard(r: RequestRow, d: DraftView, from: string | null, done?: string) {
+export function draftCard(r: RequestRow, d: DraftView, from: string | null, done?: string, stuck?: boolean) {
   const name = from ? from.split(/\s+/)[0] : "this person";
   const lines = [
     `✍️ <b>${esc(d.agent)}</b> on ${ref(r)} · ${esc(clip(r.title, 80))}`,
+    stuck ? "⚠️ Still stuck after your fix" : "",
     d.cause ? `\n<b>${d.kind === "bug" ? "Likely cause" : "What it found"}:</b> ${esc(clip(d.cause, 600))}` : "",
-    d.reply ? `\n<b>Reply for you to check:</b>\n“${esc(d.reply)}”` : "\nNothing to send.",
-    done ? `\n${done}` : d.reply ? `\n<i>${r.private ? `Only ${esc(name)} will see it.` : "Everyone who asked will see it."} To change it, reply to this message with your own words.</i>` : "",
+    d.reply ? `\n<b>Draft reply:</b>\n“${esc(d.reply)}”` : "\nNothing to send.",
+    done ? `\n${done}` : d.reply ? `\n<i>${r.private ? `Only ${esc(name)} will see it.` : "Everyone who uses your app can read it."} To change it, reply to this message with your own words.</i>` : "",
   ];
   const row: Button[] = done
     ? []
     : [
-        ...(d.reply ? [{ text: "✅ Send reply", callback_data: `ds:${r.id}:${d.id}` }] : [{ text: "📁 Close", callback_data: `s:${r.id}:closed` }]),
-        { text: "Not now", callback_data: `dx:${r.id}:${d.id}` },
+        ...(d.reply ? [{ text: r.private ? "✅ Send reply" : "✅ Post publicly", callback_data: `ds:${r.id}:${d.id}` }] : [{ text: "📁 Close", callback_data: `s:${r.id}:closed` }]),
+        { text: "Later", callback_data: `dx:${r.id}:${d.id}` },
       ];
   return { text: lines.filter(Boolean).join("\n"), reply_markup: { inline_keyboard: row.length ? [row] : [] } };
 }
@@ -249,7 +250,7 @@ async function sendTelegram(env: Env, cfg: TelegramConfig, e: TeamEvent) {
     text = `💬 <b>${esc(who(e.author))}</b> on ${ref(e.request)} · ${esc(clip(e.request.title, 80))}\n“${esc(clip(e.body, 800))}”`;
     reply_markup = { inline_keyboard: [[{ text: "💬 Reply", callback_data: `r:${e.request.id}` }]] };
   } else if (e.kind === "draft") {
-    ({ text, reply_markup } = draftCard(e.request, e.draft, e.from));
+    ({ text, reply_markup } = draftCard(e.request, e.draft, e.from, undefined, e.stuck));
   } else {
     const shipped = e.status === "shipped";
     text = [

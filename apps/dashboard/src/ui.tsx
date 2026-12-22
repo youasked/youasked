@@ -122,13 +122,13 @@ export async function copyText(text: string) {
   }
 }
 
-export function CopyButton({ text, label = "Copy", className = "" }: { text: string; label?: string; className?: string }) {
+export function CopyButton({ text, label = "Copy", className = "", big }: { text: string; label?: string; className?: string; big?: boolean }) {
   const [done, setDone] = useState(false);
   const t = useRef<number>(undefined);
   return (
     <button
       type="button"
-      className={`btn btn-quiet btn-sm ${className}`}
+      className={`btn ${big ? "btn-primary" : "btn-quiet btn-sm"} ${className}`}
       onClick={async () => {
         if (await copyText(text)) {
           setDone(true);
@@ -201,8 +201,9 @@ export function StatusChip({ status }: { status: Status }) {
 }
 
 // ---------- toasts
-type Toast = { id: number; text: string; kind: "ok" | "error" };
-const ToastCtx = createContext<(text: string, kind?: "ok" | "error") => void>(() => {});
+type ToastAction = { label: string; run: () => void; ms: number };
+type Toast = { id: number; text: string; kind: "ok" | "error"; action?: ToastAction };
+const ToastCtx = createContext<(text: string, kind?: "ok" | "error", action?: ToastAction) => void>(() => {});
 export const useToast = () => useContext(ToastCtx);
 export function useFail() {
   const toast = useToast();
@@ -210,10 +211,10 @@ export function useFail() {
 }
 export function Toasts({ children }: { children: ReactNode }) {
   const [list, setList] = useState<Toast[]>([]);
-  const push = useCallback((text: string, kind: "ok" | "error" = "ok") => {
+  const push = useCallback((text: string, kind: "ok" | "error" = "ok", action?: ToastAction) => {
     const id = Date.now() + Math.random();
-    setList((l) => [...l, { id, text, kind }]);
-    setTimeout(() => setList((l) => l.filter((t) => t.id !== id)), kind === "error" ? 7000 : 3200);
+    setList((l) => [...l, { id, text, kind, action }]);
+    setTimeout(() => setList((l) => l.filter((t) => t.id !== id)), action?.ms ?? (kind === "error" ? 7000 : 3200));
   }, []);
   return (
     <ToastCtx.Provider value={push}>
@@ -223,6 +224,11 @@ export function Toasts({ children }: { children: ReactNode }) {
           <div key={t.id} className="toast" data-kind={t.kind} role={t.kind === "error" ? "alert" : "status"}>
             <Icon name={t.kind === "error" ? "warn" : "check"} size={16} />
             {t.text}
+            {t.action && (
+              <button type="button" className="toast-act" onClick={() => { t.action!.run(); setList((l) => l.filter((x) => x.id !== t.id)); }}>
+                {t.action.label}
+              </button>
+            )}
           </div>
         ))}
       </div>

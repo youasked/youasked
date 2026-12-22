@@ -2,7 +2,7 @@
 // properties set inline by the component; everything else derives from them with color-mix().
 export const css = `
 .ya-scope{--_bg:var(--ya-bg);--_fg:var(--ya-fg);--_accent:var(--ya-accent);--_accent-fg:var(--ya-accent-fg);
---_muted:var(--ya-muted,color-mix(in srgb,var(--ya-fg) 58%,var(--ya-bg)));
+--_muted:var(--ya-muted,color-mix(in srgb,var(--ya-fg) 63%,var(--ya-bg)));
 --_surface:var(--ya-surface,color-mix(in srgb,var(--ya-fg) 5%,var(--ya-bg)));
 --_border:var(--ya-border,color-mix(in srgb,var(--ya-fg) 11%,var(--ya-bg)));
 --_tint:color-mix(in srgb,var(--_accent) 12%,transparent);
@@ -246,6 +246,8 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 .ya-btn-soft{height:46px;padding:0 10px;background:var(--_surface);color:var(--_fg);font-size:15px}
 .ya-ask-note{display:block;width:100%;min-height:84px;margin-top:12px;padding:11px 13px;font-size:16px;line-height:1.45;color:var(--_fg);background:var(--_surface);border:1px solid var(--_border);border-radius:calc(var(--_radius) - 3px);resize:none;outline:none}
 .ya-ask-note:focus{border-color:var(--_accent)}
+.ya-toast .ya-ask-send,.ya-ask-send{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:12px}.ya-ask-send .ya-btn{width:auto;height:46px;padding:0 20px;font-size:15px}
+.ya-ask .ya-toast-top{align-items:flex-start}
 .ya-ask-done{display:flex;align-items:center;gap:10px;font-weight:650;font-size:15px;min-height:34px;animation:ya-ask-in .3s ease-out}
 .ya-ask-err{font-size:13.5px;margin-top:10px;color:var(--_fg)}
 @keyframes ya-ask-in{from{opacity:0;transform:translateY(4px)}}

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, appApi, type WorkspaceApp } from "../api";
-import { Link } from "../router";
-import { Button, CopyButton, Dialog, Empty, ErrorState, Icon, PageHead, Skeleton, timeAgo, useFail, useInterval, useLoad, useToast } from "../ui";
+import { Button, CopyButton, Dialog, ErrorState, Icon, PageHead, Skeleton, timeAgo, useFail, useInterval, useLoad, useToast } from "../ui";
+import { AgentLogo } from "../agent-logos";
 import { AgentLine, type TodayData } from "./Today";
 
 type Connection = { id: string; name: string; connectedAt: number; lastUsedAt: number | null };
@@ -29,49 +29,50 @@ export function Assistants({ app }: { app?: WorkspaceApp }) {
     }
   };
 
+  const claudeCode = `claude mcp add --transport http youasked ${MCP_URL}`;
   return (
-    <div className="page narrow">
-      <PageHead title="Agents" sub={app ? `Your coding agent reads what people send ${app.name} and drafts a reply. Nothing goes out until you send it.` : undefined} />
+    <div className="page narrow agents">
+      <PageHead title="Agents" />
       {today.data && (
-        <section className="list-block td-agents">
-          <h2 className="group">Your coding agent</h2>
+        <section className="ag-card">
+          <h2>{today.data.agent.name ?? "Your coding agent"} drafts your replies</h2>
+          <p>It reads what people send {app!.name}, looks through your code and drafts an answer. Nothing goes out until you send it.</p>
           <AgentLine d={today.data} />
-          {today.data.agent.online && <p className="hint">It runs on your computer and stops when you close it. To use Codex, run <code>npx youasked watch --agent codex</code>.</p>}
+          {today.data.agent.online && <p className="ag-note">It runs in a terminal window on your computer, and stops when you close that window. It can't change your code{today.data.agent.name === "Codex" ? ", but Codex can read other files on your computer" : ""}.</p>}
         </section>
       )}
-      <h2 className="group">Assistants you chat with</h2>
-      <p className="hint td-lead">They can look up requests and reply when you ask them to. They act as you, in every app you can open.</p>
 
-      {list.error != null && <ErrorState error={list.error} retry={list.retry} />}
-      {list.loading && !rows && <Skeleton />}
-      {rows && rows.length > 0 && (
-        <section className="list-block">
-          <h2 className="group">Connected</h2>
-          <ul className="people">
+      <section className="ag-card">
+        <h2>Ask Claude about your requests</h2>
+        <p>{rows?.length ? "Open Claude" : "Connect Claude"} and ask things like “what are people stuck on this week?”. It can look up requests in all your apps, and reply or change a status when you tell it to.</p>
+        {list.error != null && <ErrorState error={list.error} retry={list.retry} />}
+        {list.loading && !rows && <Skeleton rows={1} />}
+        {rows && rows.length > 0 && (
+          <ul className="ag-list">
             {rows.map((c) => (
               <li key={c.id}>
-                <span className="avatar ghost"><Icon name="plug" size={15} /></span>
+                <span className="ag-logo">{/claude/i.test(c.name) ? <AgentLogo name="claude" /> : <Icon name="plug" size={16} />}</span>
                 <span className="grow">
                   <b>{c.name}</b>
-                  <small>Connected {timeAgo(c.connectedAt)}. {c.lastUsedAt ? `Last used ${timeAgo(c.lastUsedAt)}.` : "Not used yet."}</small>
+                  <small>{c.lastUsedAt ? `Last used ${timeAgo(c.lastUsedAt)}` : `Connected ${timeAgo(c.connectedAt)}, not used yet`}</small>
                 </span>
                 <Button size="sm" kind="quiet" onClick={() => setRemoving(c)}>Disconnect</Button>
               </li>
             ))}
           </ul>
-        </section>
-      )}
-      {rows && rows.length === 0 && (
-        <Empty icon="plug" title="No assistants connected">
-          Add YouAsked as a connector in Claude and it will show up here.
-        </Empty>
-      )}
-
-      <section className="list-block">
-        <h2 className="group">Connect Claude</h2>
-        <p className="hint">In Claude, open Settings, then Connectors, choose Add custom connector and paste this address. Claude Code users run <code>claude mcp add --transport http youasked {MCP_URL}</code>.</p>
-        <p><code>{MCP_URL}</code> <CopyButton text={MCP_URL} /></p>
-        <p className="hint">Details and the list of tools are on the <a href="https://youasked.dev/mcp">MCP page</a>. Disconnecting stops the assistant straight away, and you can connect it again later. <Link to="/team">Team members</Link> keep their own connections.</p>
+        )}
+        {rows && (
+          <details className="ag-more" open={rows.length === 0}>
+            <summary>{rows.length ? "Connect another" : "How to connect"}</summary>
+            <b>Claude</b>
+            <p>Open Settings, then Connectors. Choose Add custom connector and paste this address.</p>
+            <div className="td-cmd"><code>{MCP_URL}</code><CopyButton text={MCP_URL} /></div>
+            <b>Claude Code</b>
+            <p>Run this once in a terminal.</p>
+            <div className="td-cmd"><code>{claudeCode}</code><CopyButton text={claudeCode} /></div>
+            <p><a href="https://youasked.dev/mcp">See everything it can do</a></p>
+          </details>
+        )}
       </section>
 
       {removing && (

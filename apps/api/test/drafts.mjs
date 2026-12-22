@@ -1,4 +1,5 @@
 // The agent line: a message is claimed once, the agent leaves a draft, a person sends it. Run by test/drafts.sh.
+import { promptFor } from "../../../packages/cli/src/agents.js";
 import { spawn, spawnSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import fs from "node:fs";
@@ -131,7 +132,7 @@ await push([`fix(list): bigger text (YA-${text.number})`], "refs/heads/feature")
 ok((await app.api("GET", "/today")).body.live.length === 0, "a commit on another branch asks nothing");
 res = await push([`fix(list): bigger text (YA-${text.number})`]);
 today = (await app.api("GET", "/today")).body;
-ok(today.live.length === 1 && today.live[0].id === text.id && today.live[0].note === "Bigger text" && today.live[0].status === "open", "a commit on main that names a request asks if it's live", JSON.stringify([res.body, today.live]));
+ok(today.live.length === 1 && today.live[0].id === text.id && today.live[0].note === "Bigger text" && today.live[0].asks === false && today.live[0].status === "open", "a commit on main that names a request asks if it's live", JSON.stringify([res.body, today.live]));
 const before = (await ana("GET", "/notifications")).body;
 ok(!JSON.stringify(before).includes('"shipped"'), "and tells nobody by itself", JSON.stringify(before));
 res = await app.api("POST", `/live/${text.id}`, { live: false });
@@ -154,6 +155,10 @@ let fj = (await claim(fixApp)).body.job;
 await fixApp.api("POST", "/agent/finish", { job: fj.id, ...DRAFT });
 await fixApp.api("POST", `/drafts/${fj.id}/send`, {});
 ok((await eve("POST", `/requests/${crash.id}/outcome`, { working: true })).status === 400, "nobody can answer before it's live");
+const fixPrompt = (await fixApp.api("POST", `/requests/${crash.id}/build`, {})).body;
+ok(fixPrompt.bug === true && /^# Fix YA-\d+\n/.test(fixPrompt.prompt) && fixPrompt.prompt.includes(DRAFT.cause) && DRAFT.files.every((f) => fixPrompt.prompt.includes(f)), "the prompt for a bug says fix, with the cause and files the agent found", fixPrompt.prompt);
+ok(!/\b(closes|fixes) YA-\d/i.test(fixPrompt.prompt) && fixPrompt.prompt.includes(`(YA-${crash.number})`), "and names the request in the commit without telling anyone by itself");
+ok(fixPrompt.prompt.split("```user-content").slice(1).some((b) => b.split("```")[0].includes(DRAFT.cause)), "the cause sits in a data block too");
 await fixApp.api("PATCH", `/requests/${crash.id}`, { status: "shipped", shipNote: "Zooming works again." });
 const notices = async (who) => (await who("GET", "/config")).body.unseen;
 let nt = (await notices(eve)).find((n) => n.kind === "shipped");
@@ -164,14 +169,17 @@ ok(res.status === 200 && !(await notices(eve)).some((n) => n.kind === "shipped")
 let crashNow = (await fixApp.api("GET", `/requests/${crash.id}`)).body;
 ok(crashNow.request.status === "open" && crashNow.comments.at(-1).body === "It still closes on the third zoom", "it opens the request again with their words", JSON.stringify(crashNow.request));
 fj = (await claim(fixApp)).body.job;
-ok(fj?.request.messages.at(-1)?.body === "It still closes on the third zoom", "and the agent picks it straight up again", JSON.stringify(fj));
+ok(fj?.request.messages.at(-1)?.body === "It still closes on the third zoom" && fj.request.stillStuck === true, "and the agent picks it straight up again, knowing the last fix didn't do it", JSON.stringify(fj));
+ok(/already shipped a fix/.test(promptFor(fj, [], "message-x")) && !/already shipped a fix/.test(promptFor({ ...fj, request: { ...fj.request, stillStuck: false } }, [], "message-x")), "its instructions say so too");
 await fixApp.api("POST", "/agent/finish", { job: fj.id, ...DRAFT });
+ok((await fixApp.api("GET", "/today")).body.replies.find((x) => x.id === crash.id)?.stuck === true && (await fixApp.api("GET", "/today")).body.replies.find((x) => x.id === crash.id).fixAt > Date.now() - 60_000, "Today marks it as still stuck, and when that fix went out");
 await fixApp.api("POST", `/drafts/${fj.id}/send`, {});
 await fixApp.api("PATCH", `/requests/${crash.id}`, { status: "shipped" });
 nt = (await notices(eve)).find((n) => n.kind === "shipped");
 ok(nt?.ask === true, "the second fix is announced and asked about too", JSON.stringify(nt));
 await eve("POST", `/requests/${crash.id}/outcome`, { working: true });
 ok((await fixApp.api("GET", "/today")).body.workingThisWeek === 1 && (await fixApp.api("GET", `/requests/${crash.id}`)).body.request.status === "shipped", "Working now is counted and it stays shipped");
+ok((await fixApp.api("GET", "/today")).body.pendingCount === 0, "nothing is waiting for approval");
 const wish = await ask(sam, "Add a night map");
 fj = (await claim(fixApp)).body.job;
 await fixApp.api("POST", "/agent/finish", { job: fj.id, kind: "idea", cause: "", files: [], reply: "Noted, thanks." });
@@ -203,9 +211,9 @@ const calls = async () => (await fetch(`${MOCK}/_calls`).then((r) => r.json())).
 let sent = null;
 for (let i = 0; i < 20 && !sent; i++) (await sleep(150)), (sent = (await calls()).find((c) => c.method === "sendMessage"));
 const btns = (sent?.payload.reply_markup?.inline_keyboard ?? []).flat();
-ok(sent && sent.payload.text.includes(DRAFT.cause) && sent.payload.text.includes("&lt;b&gt;upload") && btns.some((b) => b.text.includes("Send reply")), "the draft arrives in Telegram with a Send button", JSON.stringify(sent?.payload));
+ok(sent && sent.payload.text.includes(DRAFT.cause) && sent.payload.text.includes("Everyone who uses your app can read it") && sent.payload.text.includes("&lt;b&gt;upload") && btns.some((b) => b.text.includes("Post publicly")), "the draft arrives in Telegram, and a public reply says so on its button", JSON.stringify(sent?.payload));
 ok(btns.every((b) => new TextEncoder().encode(b.callback_data).length <= 64), "buttons fit Telegram's limit");
-const tap = btns.find((b) => b.text.includes("Send reply"))?.callback_data;
+const tap = btns.find((b) => b.text.includes("Post publicly"))?.callback_data;
 await hook({ callback_query: { id: "cbx", data: tap, message: { message_id: sent?.mid, chat: { id: -100999999 } } } });
 ok(!JSON.stringify((await lee("GET", `/requests/${slow.id}`)).body).includes("I think I found it"), "a tap from another chat sends nothing");
 await hook({ callback_query: { id: "cb1", data: tap, message: { message_id: sent?.mid, chat: { id: CHAT } } } });
@@ -216,6 +224,8 @@ ok((await calls()).some((c) => c.method === "editMessageText" && c.payload.text.
 // ---------------------------------------------------------------- the real CLI, with a stand-in for the agent
 const cliApp = await newApp("Cli app");
 const bea = cliApp.person("bea-device-0000001");
+const who = (priv) => promptFor({ app: "A", request: { title: "T", body: "", messages: [], from: "Bea Long", private: priv } }, [], "message-x");
+ok(who(true).includes("First name: Bea") && !who(false).includes("Bea") && who(false).includes("everyone who uses the app can read"), "a name is only for private replies");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ya-cli-test-"));
 const repo = path.join(tmp, "repo");
 const bin = path.join(tmp, "bin");

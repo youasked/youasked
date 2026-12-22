@@ -159,6 +159,7 @@ function state(): State {
   if (!started) {
     started = true;
     signedIn = scenario !== "out";
+    if (scenario === "quiet") S.requests = S.requests.filter((x) => x.status !== "pending");
     if (scenario === "empty") {
       S.requests = [];
       S.app = { ...S.app, id: "", name: "" };
@@ -392,12 +393,12 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     const gone = ((s as any).todayGone ??= new Set<string>()) as Set<string>;
     const card = (id: string, number: number, title: string, from: string, mins: number, more: object = {}) => ({ id, ref: `YA-${number}`, number, title, status: "open", private: true, from, message: title, at: Date.now() - mins * 60000, screen: null, using: null, people: 1, ...more });
     const replies = [
-      { ...card("req_61", 61, "My saved lists are empty again after I restart my phone.", "Ana Costa", 12, { screen: "Saved lists", using: "iPhone app 2.4" }), draft: { id: "drf_1", agent: "Claude Code", kind: "bug", cause: "The app clears saved lists each time it opens, because the clean-up for the 2.0 update still runs on every start.", files: ["src/storage.ts", "src/main.tsx"], reply: "Hi Ana, I think I found it. The app is clearing your saved lists when it starts, so it's nothing you did. I'll tell you here when it's fixed.", at: Date.now() - 11 * 60000 } },
+      { ...card("req_61", 61, "My saved lists are empty again after I restart my phone.", "Ana Costa", 12, { screen: "Saved lists", using: "iPhone app 2.4", ...(scenario === "stuck" ? { stuck: true, message: "It came back this morning. The lists were empty again after I updated.", fixAt: Date.now() - 4 * 86400_000 } : {}) }), draft: { id: "drf_1", agent: "Claude Code", kind: "bug", cause: scenario === "stuck" ? "The fix stopped the clean-up on a normal start, but it still runs the first time the app opens after an update." : "The app clears saved lists each time it opens, because the clean-up for the 2.0 update still runs on every start.", files: ["src/storage.ts", "src/main.tsx"], reply: scenario === "stuck" ? "Hi Ana, I'm sorry, my last fix didn't cover this. The lists are still cleared the first time you open the app after an update. I'll tell you here when that's fixed too." : "Hi Ana, I think I found it. The app is clearing your saved lists when it starts, so it's nothing you did. I'll tell you here when it's fixed.", at: Date.now() - 11 * 60000 } },
     ];
-    const decide = [{ ...card("req_62", 62, "Can I share a list with my brother?", "Maya Lin", 180, { private: false, people: 4 }), draft: { id: "drf_2", agent: "Claude Code", kind: "idea", cause: "Lists only live on one phone today. Sharing would need accounts, so it's a bigger job. Exporting a list as text already works.", files: ["src/export.ts"], reply: "Hi Maya, not yet, but I've noted it. For now you can open the list, tap Export and send it to your brother as text.", at: Date.now() - 170 * 60000 } }];
+    const decide = [{ ...card("req_62", 62, "Can I share a list with my brother?", "Maya Lin", 180, { private: false, people: 4 }), draft: { id: "drf_2", agent: "Claude Code", kind: "idea", cause: "Lists only live on one phone today. Sharing would need accounts, so it's a bigger job. Exporting a list as text already works.", files: ["src/export.ts"], reply: "Not yet, but it's noted, thanks. For now you can open the list, tap Export and send it to someone as text.", at: Date.now() - 170 * 60000 } }];
     const live = [{ ...card("req_48", 48, "Bigger text on the task list", "Tom Reed", 60, { private: false, people: 3 }), sha: "4f1c2ab", note: "Bigger text on the task list" }];
     const keep = <T extends { id: string }>(xs: T[]) => (empty ? [] : xs.filter((x) => !gone.has(x.id)));
-    return json({ agent: scenario === "noagent" ? { name: null, seenAt: null, online: false } : { name: "Claude Code", seenAt: Date.now(), online: scenario !== "asleep" }, replies: scenario === "noagent" ? [] : keep(replies), live: scenario === "noagent" ? [] : keep(live), decide: scenario === "noagent" ? [] : keep(decide), working: [], waiting: scenario === "noagent" ? [...replies, ...decide] : [], waitingCount: scenario === "noagent" ? 2 : 0, repliesThisWeek: 9, workingThisWeek: 3 });
+    return json({ agent: scenario === "noagent" ? { name: null, seenAt: null, online: false } : { name: "Claude Code", seenAt: Date.now() - (scenario === "asleep" ? 2 * 3600_000 : 0), online: scenario !== "asleep" }, replies: scenario === "noagent" || scenario === "asleep" ? [] : keep(replies), live: scenario === "noagent" ? [] : keep(live), decide: scenario === "noagent" ? [] : keep(decide), working: [], waiting: scenario === "noagent" ? [...replies, ...decide] : scenario === "asleep" ? replies : [], waitingCount: scenario === "noagent" ? 2 : scenario === "asleep" ? 1 : 0, pendingCount: s.requests.filter((x) => x.status === "pending").length, repliesThisWeek: 9, workingThisWeek: 3 });
   }
   if ((m = r.match(/^\/drafts\/(drf_\d)\/(send|dismiss)$/)) && method === "POST") {
     ((s as any).todayGone ??= new Set<string>()).add(m[1] === "drf_1" ? "req_61" : "req_62");
@@ -482,12 +483,18 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
   if ((m = r.match(/^\/requests\/([^/]+)\/build$/)) && method === "POST") {
     const x = find(m[1]);
     if (!x) return err(404, "not_found");
-    const prompt = `Build this feature request for ${s.app.name}.\n\nYA-${x.number}: ${x.title}\n\n${x.body}\n\nVotes: ${x.votes}. Asked by ${x.author.name ?? "a user"}.\n\nWhen you commit, include "closes YA-${x.number}" in the message so everyone who asked is told.`;
+    const bug = x.id === "req_61";
+    const words = `YA-${x.number}: ${x.title}${x.body && x.body !== x.title ? `\n\n${x.body}` : ""}`;
+    const prompt = bug
+      ? `Fix this problem in ${s.app.name}. Find what causes it, confirm it in the code, then fix it with the smallest change that solves it.\n\n${words}\n\nLikely cause, from a first look (check it before you rely on it):\nThe app clears saved lists each time it opens, because the clean-up for the 2.0 update still runs on every start.\n- src/storage.ts\n- src/main.tsx\n\nEnd the commit title with (YA-${x.number}). YouAsked then asks the developer whether the fix is live, and nobody is told before they say so.`
+      : `Build this feature request for ${s.app.name}.\n\n${words}\n\nVotes: ${x.votes}. Asked by ${x.author.name ?? "a user"}.\n\nWhen you commit, include "closes YA-${x.number}" in the message so everyone who asked is told.`;
     const github = Boolean(s.integrations.github?.hasToken);
     return json({
       prompt,
       cursorUrl: `https://cursor.com/link/prompt?text=${encodeURIComponent(prompt)}`,
       github,
+      bug,
+      private: bug,
     });
   }
   if ((m = r.match(/^\/requests\/([^/]+)\/handoff$/)) && method === "POST") {

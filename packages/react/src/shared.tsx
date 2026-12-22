@@ -254,7 +254,7 @@ export function Header({
  * "Did it work?", for someone who reported a problem that's now fixed. One tap when it did. When it didn't, they can
  * say what happens now, and that goes back into their conversation with the team.
  */
-export function DidItWork({ client, notice, onDone }: { client: Client; notice: Notice; onDone: () => void }) {
+export function DidItWork({ client, notice, onAnswer, onDone }: { client: Client; notice: Notice; onAnswer?: () => void; onDone: () => void }) {
   const [step, setStep] = useState<"ask" | "stuck" | "thanks" | "again">("ask");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -275,6 +275,7 @@ export function DidItWork({ client, notice, onDone }: { client: Client; notice: 
     try {
       await client.outcome(notice.requestId, working, note.trim() || undefined);
       setStep(working ? "thanks" : "again");
+      onAnswer?.();
     } catch (e) {
       setError(errorText(e instanceof YouAskedError ? e.code : null));
       setBusy(false);
@@ -287,20 +288,20 @@ export function DidItWork({ client, notice, onDone }: { client: Client; notice: 
         <span className="ya-shipped-dot">
           <IconCheck />
         </span>
-        {step === "thanks" ? "Great, thanks for telling us." : "Thanks. We'll take another look."}
+        {step === "thanks" ? "Great, thanks for telling us." : "Thanks. We'll look again and reply here."}
       </p>
     );
   }
   return (
     <div className="ya-ask">
       <div className="ya-toast-top">
-        <p className="ya-toast-kicker">{step === "ask" ? "We think this is fixed" : "Still stuck"}</p>
+        {step === "ask" ? <p className="ya-toast-kicker">We think this is fixed</p> : <p className="ya-toast-title">Sorry. What do you see now?</p>}
         <button type="button" className="ya-icon-btn" onClick={onDone} aria-label="Dismiss">
           <IconClose />
         </button>
       </div>
-      <p className="ya-toast-title">{step === "ask" ? "Is it working now?" : "Sorry about that. What happens now?"}</p>
-      {step === "ask" && <p className="ya-toast-note ya-toast-quote">You told us: “{notice.title}”</p>}
+      {step === "ask" && <p className="ya-toast-title">Is it working now?</p>}
+      <p className="ya-toast-note ya-toast-quote">You told us: “{notice.title}”</p>
       {step === "ask" && notice.shipNote && <p className="ya-toast-note">{notice.shipNote}</p>}
       {step === "stuck" && (
         <textarea
@@ -308,8 +309,8 @@ export function DidItWork({ client, notice, onDone }: { client: Client; notice: 
           rows={3}
           maxLength={1000}
           autoFocus
-          placeholder="Optional, but it helps us find it"
-          aria-label="What happens now?"
+          placeholder="What happened? (optional)"
+          aria-label="What do you see now?"
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
@@ -325,11 +326,11 @@ export function DidItWork({ client, notice, onDone }: { client: Client; notice: 
           </button>
         </div>
       ) : (
-        <div className="ya-toast-actions">
-          <button type="button" className="ya-btn ya-btn-sm" disabled={busy} onClick={() => answer(false)}>
+        <div className="ya-toast-actions ya-ask-send">
+          <button type="button" className="ya-btn" disabled={busy} onClick={() => answer(false)}>
             Send
           </button>
-          <button type="button" className="ya-btn ya-btn-sm ya-btn-ghost" disabled={busy} onClick={() => setStep("ask")}>
+          <button type="button" className="ya-btn ya-btn-soft" disabled={busy} onClick={() => setStep("ask")}>
             Back
           </button>
         </div>

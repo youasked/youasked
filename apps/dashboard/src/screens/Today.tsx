@@ -9,17 +9,46 @@ import { BuildDialog } from "./Detail";
 
 export type TodayCard = {
   id: string; ref: string; number: number; title: string; status: Req["status"]; private: boolean; from: string | null;
-  message: string; at: number; screen: string | null; using: string | null; people: number;
+  message: string; at: number; screen: string | null; using: string | null; people: number; stuck?: boolean; fixAt?: number | null;
 };
 type Draft = { id: string; agent: string; kind: "bug" | "question" | "idea" | "other"; cause: string | null; files: string[]; reply: string | null; at: number };
 type Drafted = TodayCard & { draft: Draft };
-type LiveCheck = TodayCard & { sha: string; note: string | null };
+type LiveCheck = TodayCard & { sha: string; note: string | null; asks?: boolean };
 export type TodayData = {
   agent: { name: string | null; seenAt: number | null; online: boolean };
-  replies: Drafted[]; live: LiveCheck[]; decide: Drafted[]; working: TodayCard[]; waiting: TodayCard[]; waitingCount: number; repliesThisWeek: number; workingThisWeek: number;
+  replies: Drafted[]; live: LiveCheck[]; decide: Drafted[]; working: TodayCard[]; waiting: TodayCard[]; waitingCount: number; pendingCount: number; repliesThisWeek: number; workingThisWeek: number;
 };
 
-const WATCH = "npx youasked watch";
+const WATCH = { claude: "npx youasked watch", codex: "npx youasked watch --agent codex" };
+const KIND: Record<Draft["kind"], string> = { bug: "Bug", question: "Question", idea: "Idea", other: "Other" };
+
+/**
+ * A reply is on its way for a few seconds before it really goes, so a slip can be taken back. It goes at once if the
+ * page is left. Kept outside the screen, so moving to another page doesn't lose it.
+ */
+const HOLD_MS = 7000;
+const held = new Map<string, () => void>();
+/** Drafts that went out or were put away, so a list loaded a moment before can't show them again. */
+const finished = new Set<string>();
+/** Words someone changed, kept through an undo or a send that failed. */
+const edits = new Map<string, string>();
+const flushAll = () => [...held.values()].forEach((go) => go());
+addEventListener("pagehide", flushAll);
+document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flushAll());
+
+function hold(id: string, go: () => Promise<unknown>, after: (error?: unknown) => void) {
+  const run = () => {
+    clearTimeout(timer);
+    if (!held.delete(id)) return;
+    go().then(() => after(), after);
+  };
+  const timer = setTimeout(run, HOLD_MS);
+  held.set(id, run);
+  return () => {
+    clearTimeout(timer);
+    return held.delete(id);
+  };
+}
 const first = (c: TodayCard) => c.from?.split(/\s+/)[0] ?? "Someone";
 const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
 const HUES = ["#27607f", "#a4542f", "#3a6b57", "#5a4a9c", "#8a3358"];
@@ -36,11 +65,31 @@ export function Today({ app }: { app: WorkspaceApp }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const [telling, setTelling] = useState<LiveCheck | null>(null);
+  const toast = useToast();
+  const fail = useFail();
 
   // Drafts arrive while the page is open. Not while one is on its way out, or it would jump back in.
   useInterval(() => {
     if (document.visibilityState === "visible" && !leaving) t.reload();
   }, 12_000);
+
+  /** Puts the card away now and does the thing in a few seconds, unless it's undone. */
+  const later = (c: Drafted, [doing, done, back]: [string, string, string], path: string, body?: object, method = "POST") => {
+    const undo = hold(c.id, () => appApi(app.id, path, { method, body, keepalive: true }), (error) => {
+      if (error) fail(error);
+      else {
+        toast(done);
+        edits.delete(c.draft.id);
+        finished.add(c.draft.id);
+        t.set((d) => ({ ...d, replies: d.replies.filter((x) => x.id !== c.id), decide: d.decide.filter((x) => x.id !== c.id) }));
+      }
+      bump();
+      t.reload();
+    });
+    setLeaving(c.id);
+    setTimeout(() => { setLeaving(null); setPicked(null); }, 300);
+    toast(doing, "ok", { label: "Undo", ms: HOLD_MS, run: () => { if (undo()) { setPicked(c.id); t.reload(); toast(back); } } });
+  };
 
   /** Lets the card close before it goes, so the next one doesn't jump under your finger. */
   const settle = (id: string) => {
@@ -57,9 +106,11 @@ export function Today({ app }: { app: WorkspaceApp }) {
   const d = t.data;
   if (!d) return <div className="page today"><h1>Today</h1>{t.error != null ? <ErrorState error={t.error} retry={t.retry} /> : <Skeleton rows={3} />}</div>;
 
-  const drafted = [...d.replies, ...d.decide];
+  const here = <T extends TodayCard>(xs: T[]) => xs.filter((x) => !held.has(x.id) || leaving === x.id);
+  const drafted = here([...d.replies, ...d.decide]).filter((x) => !finished.has(x.draft.id));
+  const waiting = here(d.waiting);
   const open = drafted.find((x) => x.id === picked) ?? drafted[0] ?? null;
-  const nothing = drafted.length + d.live.length + d.waitingCount + d.working.length === 0;
+  const nothing = drafted.length + d.live.length + d.waitingCount + d.pendingCount + d.working.length === 0;
 
   const list = (items: Drafted[], title: string) =>
     items.length > 0 && (
@@ -71,8 +122,7 @@ export function Today({ app }: { app: WorkspaceApp }) {
               <li key={c.id} data-leaving={leaving === c.id || undefined}>
                 <button className="td-row" aria-current={open?.id === c.id || undefined} onClick={() => setPicked(c.id)}>
                   <Face c={c} />
-                  <span className="grow"><b>{first(c)}</b><span className="td-one">{c.message}</span></span>
-                  <time>{timeAgo(c.at)}</time>
+                  <span className="grow"><span className="td-top"><b>{first(c)}</b><Tag c={c} /><time>{timeAgo(c.at)}</time></span><span className="td-one">{c.message}</span></span>
                 </button>
               </li>
             ))}
@@ -80,7 +130,7 @@ export function Today({ app }: { app: WorkspaceApp }) {
         ) : (
           items.map((c) => (
             <div key={c.id} className="td-fold" data-leaving={leaving === c.id || undefined}>
-              <article className="td-card"><Detail app={app} c={c} onDone={() => settle(c.id)} reload={t.reload} /></article>
+              <article className="td-card"><Detail app={app} c={c} later={later} /></article>
             </div>
           ))
         )}
@@ -92,10 +142,10 @@ export function Today({ app }: { app: WorkspaceApp }) {
       <div className="td-main">
         <h1>Today</h1>
         <AgentLine d={d} />
-        {list(d.replies, d.replies.length === 1 ? "1 reply to check" : `${d.replies.length} replies to check`)}
+        {list(drafted, drafted.length === 1 ? "1 message to check" : `${drafted.length} messages to check`)}
         {d.live.length > 0 && (
           <section className="td-group">
-            <h2>Is this live?</h2>
+            <h2>{d.live.length === 1 ? "1 change to confirm" : `${d.live.length} changes to confirm`}</h2>
             <ul className="td-list">
               {d.live.map((c) => (
                 <li key={c.id} data-leaving={leaving === c.id || undefined}>
@@ -105,17 +155,16 @@ export function Today({ app }: { app: WorkspaceApp }) {
             </ul>
           </section>
         )}
-        {list(d.decide, d.decide.length === 1 ? "1 idea" : `${d.decide.length} ideas`)}
-        {d.waiting.length > 0 && (
+        {waiting.length > 0 && (
           <section className="td-group">
-            <h2>{d.agent.name ? "Waiting for you" : "People waiting for a reply"}</h2>
+            <h2>{d.waitingCount === 1 ? "1 person waiting for a reply" : `${d.waitingCount} people waiting for a reply`}</h2>
             <ul className="td-list">
-              {d.waiting.map((c) => (
+              {waiting.map((c) => (
                 <li key={c.id}>
                   <Link to={appUrl(app.id, `/r/${c.id}`)} className="td-row">
                     <Face c={c} />
-                    <span className="grow"><b>{first(c)}</b><span className="td-one">{c.message}</span></span>
-                    <time>{timeAgo(c.at)}</time>
+                    <span className="grow"><span className="td-top"><b>{first(c)}</b><time>{timeAgo(c.at)}</time></span><span className="td-one">{c.message}</span></span>
+                    <span className="td-go">Reply</span>
                   </Link>
                 </li>
               ))}
@@ -123,17 +172,21 @@ export function Today({ app }: { app: WorkspaceApp }) {
             {d.waitingCount > d.waiting.length && <Link to={appUrl(app.id)} className="td-more">See all {d.waitingCount}</Link>}
           </section>
         )}
+        {d.pendingCount > 0 && (
+          <Link to={appUrl(app.id)} className="td-pending"><span>{d.pendingCount === 1 ? "1 request" : `${d.pendingCount} requests`} to approve for your public board</span><Icon name="right" size={16} /></Link>
+        )}
         {nothing && (
           <div className="td-calm">
             <span className="td-tick"><Icon name="check" size={26} /></span>
             <h2>You're all caught up</h2>
-            <p>{d.repliesThisWeek ? `You sent ${d.repliesThisWeek === 1 ? "1 reply" : `${d.repliesThisWeek} replies`} this week.` : "When someone writes in, it shows up here."}{d.workingThisWeek > 0 && ` ${people(d.workingThisWeek)} said your fix is working.`}</p>
+            <p>{d.repliesThisWeek ? `You sent ${d.repliesThisWeek === 1 ? "1 reply" : `${d.repliesThisWeek} replies`} this week.` : "When someone writes in, it shows up here."}</p>
+            {d.workingThisWeek > 0 && <p>{people(d.workingThisWeek)} said your fix is working.</p>}
           </div>
         )}
       </div>
       {wide && open && (
         <div className="td-pane" key={open.id} data-leaving={leaving === open.id || undefined}>
-          <Detail app={app} c={open} onDone={() => settle(open.id)} reload={t.reload} />
+          <Detail app={app} c={open} later={later} />
         </div>
       )}
       {telling && <TellDialog app={app} c={telling} onClose={() => setTelling(null)} onDone={() => { setTelling(null); settle(telling.id); }} />}
@@ -141,109 +194,109 @@ export function Today({ app }: { app: WorkspaceApp }) {
   );
 }
 
+/** What kind of message it is. "Still stuck" comes first: they've already waited for one fix. */
+const Tag = ({ c }: { c: Drafted }) => (c.stuck ? <em className="td-tag" data-warn>Still stuck</em> : c.draft.kind === "other" ? null : <em className="td-tag">{KIND[c.draft.kind]}</em>);
+
 /** Whether the agent is running, and the one command that starts it. */
 export function AgentLine({ d }: { d: TodayData }) {
   const { agent, working } = d;
+  const [codex, setCodex] = useState(agent.name === "Codex");
+  const phone = useMedia("(max-width: 860px)");
   if (agent.online) {
     return (
       <p className="td-agent" data-on>
-        <i /> {working.length ? `${agent.name} is reading ${working.length === 1 ? `a message from ${first(working[0]!)}` : `${working.length} messages`}…` : `${agent.name} is watching for new messages`}
+        <i /> {working.length ? `${agent.name} is reading ${working.length === 1 ? `a message from ${first(working[0]!)}` : `${working.length} messages`}…` : `${agent.name} is watching for messages`}
       </p>
     );
   }
+  const command = codex ? WATCH.codex : WATCH.claude;
+  const where = phone ? "On your computer, run this in your app's folder:" : "Run this in your app's folder:";
   return (
     <div className="td-start">
-      <b>{agent.name ? `${agent.name} isn't running` : "Let your coding agent write the first reply"}</b>
-      <p>{agent.name ? "New messages wait here until you start it again, in your app's folder:" : "It reads the message, looks through your code and drafts an answer. You check it and hit send. Run this in your app's folder:"}</p>
-      <div className="td-cmd"><code>{WATCH}</code><CopyButton text={WATCH} /></div>
-      {!agent.name && <small>Uses the Claude Code you already have. It can read your code but can't change it.</small>}
+      <b>{agent.name ? <><i />{agent.name} stopped {agent.seenAt ? timeAgo(agent.seenAt) : ""}</> : "Let your coding agent write the first reply"}</b>
+      <p>{agent.name ? "Messages still arrive, but new ones won't get a draft. " : "It reads the message, looks through your code and drafts an answer. You check it and hit send. "}{where}</p>
+      <div className="td-cmd"><code>{command}</code><CopyButton text={command} /></div>
+      {phone && typeof navigator.share === "function" && (
+        <Button className="td-share" onClick={() => navigator.share({ text: `Run this in your app's folder:\n${command}` }).catch(() => {})}>Send it to my computer</Button>
+      )}
+      <small>
+        {codex ? "Uses the Codex you already have. It can't change anything, but it can read other files on your computer. " : "Uses the Claude Code you already have. It can read your code but can't change it. "}
+        <button type="button" className="linkish" onClick={() => setCodex(!codex)}>{codex ? "Use Claude Code instead" : "Use Codex instead"}</button>
+      </small>
     </div>
   );
 }
 
-function Detail({ app, c, onDone, reload }: { app: WorkspaceApp; c: Drafted; onDone: () => void; reload: () => unknown }) {
-  const [text, setText] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"send" | "skip" | null>(null);
+type Later = (c: Drafted, says: [doing: string, done: string, back: string], path: string, body?: object, method?: string) => void;
+
+function Detail({ app, c, later }: { app: WorkspaceApp; c: Drafted; later: Later }) {
+  const { draft } = c;
+  const [text, setText] = useState<string | null>(edits.get(draft.id) ?? null);
   const [fixing, setFixing] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
-  const toast = useToast();
-  const fail = useFail();
   const name = first(c);
-  const { draft } = c;
+  const change = (v: string | null) => {
+    setText(v);
+    if (v === null) edits.delete(draft.id);
+    else edits.set(draft.id, v);
+  };
 
   // The box grows with the words, so a long reply never scrolls inside itself.
   useEffect(() => {
     const el = box.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${el.scrollHeight + 2}px`;
+    el.style.height = `${el.scrollHeight}px`;
   }, [text]);
 
-  const act = async (what: "send" | "skip") => {
-    setBusy(what);
-    try {
-      if (what === "send") {
-        await appApi(app.id, `/drafts/${draft.id}/send`, { method: "POST", body: text === null ? {} : { body: text } });
-        toast(c.from ? `Sent to ${name}` : "Sent");
-      } else {
-        await appApi(app.id, `/drafts/${draft.id}/dismiss`, { method: "POST" });
-        toast("Left for later. You'll find it in Requests.");
-      }
-      onDone();
-    } catch (e) {
-      fail(e);
-      setBusy(null);
-      reload();
-    }
+  const changed = text !== null && text !== draft.reply;
+  const send = () => {
+    if (!changed) change(null);
+    const to = c.private ? (c.from ? ` to ${name}` : "") : null;
+    later(c, to === null ? ["Posting…", "Posted", "Not posted. Your draft is still here."] : [`Sending${to}…`, `Sent${to}`, "Not sent. Your draft is still here."], `/drafts/${draft.id}/send`, changed ? { body: text } : {});
   };
-  const close = async () => {
-    setBusy("skip");
-    try {
-      await appApi(app.id, `/requests/${c.id}`, { method: "PATCH", body: { status: "closed" } });
-      toast("Closed");
-      onDone();
-    } catch (e) {
-      fail(e);
-      setBusy(null);
-    }
-  };
-
-  const facts = [timeAgo(c.at), c.screen && `on ${c.screen}`, c.using].filter((x): x is string => Boolean(x));
+  const facts = [timeAgo(c.at), c.screen, c.using].filter((x): x is string => Boolean(x));
   return (
     <>
       <header className="td-who">
         <Face c={c} big />
         <span className="grow"><b>{name}</b><small>{facts.map((f) => <span key={f}>{f}</span>)}</small></span>
-        <Link to={appUrl(app.id, `/r/${c.id}`)} className="td-ref">{c.ref}</Link>
+        <Link to={appUrl(app.id, `/r/${c.id}`)} className="td-ref" title="See the whole conversation">{c.ref}</Link>
       </header>
+      {c.stuck && <p className="td-stuck"><Icon name="warn" size={15} /> Still stuck after your fix{c.fixAt ? ` on ${new Date(c.fixAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : ""}</p>}
       <p className="td-say" data-long={c.message.length > 160 || undefined}>{c.message}</p>
+      {!c.message.includes(c.title.replace(/…$/, "")) && <p className="td-about">They first wrote: “{c.title}”</p>}
       {draft.cause && (
         <div className="td-cause">
-          <p><b>{draft.kind === "bug" ? "Likely cause" : "What your agent found"}</b>{draft.cause}</p>
-          {draft.kind === "bug" && <Button size="sm" onClick={() => setFixing(true)}>Start the fix</Button>}
+          <div className="grow">
+            <b>{draft.kind === "bug" ? (c.stuck ? "What the fix may have missed" : "Likely cause") : `What ${draft.agent} found`}</b>
+            <p>{draft.cause}</p>
+            {draft.files.length > 0 && <ul className="td-files" aria-label="Files it looked at">{draft.files.map((f) => <li key={f}><code>{f}</code></li>)}</ul>}
+          </div>
+          {draft.kind === "bug" && <Button size="sm" onClick={() => setFixing(true)}>Get fix prompt</Button>}
         </div>
       )}
       {draft.reply ? (
         <>
-          <label className="td-label" htmlFor={`reply-${c.id}`}>{c.private ? `Reply for you to check. Only ${c.from ? name : "this person"} will see it.` : "Reply for you to check. Everyone who asked will see it."}</label>
+          <label className="td-label" htmlFor={`reply-${c.id}`}>Draft by {draft.agent}. {c.private ? `Only ${c.from ? name : "this person"} will see it.` : `Anyone using ${app.name} can read it.`}</label>
           {text === null ? (
             <p className="td-draft" id={`reply-${c.id}`}>{draft.reply}</p>
           ) : (
-            <textarea ref={box} id={`reply-${c.id}`} className="input td-edit" autoFocus maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
+            <textarea ref={box} id={`reply-${c.id}`} className="td-draft td-edit" autoFocus rows={1} maxLength={2000} value={text} onChange={(e) => change(e.target.value)} />
           )}
           <div className="td-btns">
-            <Button kind="primary" busy={busy === "send"} disabled={busy !== null || (text !== null && !text.trim())} onClick={() => act("send")}>Send reply</Button>
-            {text === null ? <Button disabled={busy !== null} onClick={() => setText(draft.reply ?? "")}>Edit</Button> : <Button disabled={busy !== null} onClick={() => setText(null)}>Undo edits</Button>}
-            {text === null && <Button kind="quiet" busy={busy === "skip"} disabled={busy !== null} onClick={() => act("skip")}>Not now</Button>}
+            <Button kind="primary" disabled={text !== null && !text.trim()} onClick={send}>{c.private ? "Send reply" : "Post publicly"}</Button>
+            {text === null ? <Button onClick={() => change(draft.reply ?? "")}>Edit</Button> : <Button onClick={() => change(null)}>{changed ? "Discard changes" : "Cancel"}</Button>}
+            {text === null && <Button kind="quiet" onClick={() => later(c, ["Moving to Requests…", "Moved to Requests", "Back on Today"], `/drafts/${draft.id}/dismiss`)}>Later</Button>}
           </div>
         </>
       ) : (
         <div className="td-btns">
-          <Button kind="primary" busy={busy === "skip"} disabled={busy !== null} onClick={close}>Close it</Button>
+          <Button kind="primary" onClick={() => later(c, ["Closing…", "Closed", "Still open"], `/requests/${c.id}`, { status: "closed" }, "PATCH")}>Close it</Button>
           <Link to={appUrl(app.id, `/r/${c.id}`)} className="btn btn-default">Reply yourself</Link>
         </div>
       )}
-      {fixing && <BuildDialog app={app} r={{ id: c.id, number: c.number, title: c.title, private: c.private, status: c.status, votes: c.people } as Req} onClose={() => setFixing(false)} />}
+      {fixing && <BuildDialog app={app} r={{ id: c.id, number: c.number, title: c.title, private: c.private, status: c.status, votes: c.people } as Req} fix onClose={() => setFixing(false)} />}
     </>
   );
 }
@@ -264,12 +317,12 @@ function LiveRow({ app, c, onYes, onNo }: { app: WorkspaceApp; c: LiveCheck; onY
   return (
     <div className="td-live">
       <span className="grow">
-        <Link to={appUrl(app.id, `/r/${c.id}`)} className="td-title">{c.title}</Link>
-        <small>{people(c.people)} asked. Commit {c.sha} mentions it.</small>
+        <Link to={appUrl(app.id, `/r/${c.id}`)} className="td-title">Is “{c.title}” live?</Link>
+        <small>{people(c.people)} asked for it. Commit <code>{c.sha}</code> mentions it.</small>
       </span>
       <span className="td-pair">
         <Button size="sm" kind="quiet" busy={busy} onClick={no}>Not yet</Button>
-        <Button size="sm" disabled={busy} onClick={onYes}>Yes, tell {c.people === 1 ? "them" : `all ${c.people}`}</Button>
+        <Button size="sm" disabled={busy} onClick={onYes}>Yes, tell {c.people === 1 ? "them" : `all ${c.people}`}…</Button>
       </span>
     </div>
   );
@@ -277,7 +330,9 @@ function LiveRow({ app, c, onYes, onNo }: { app: WorkspaceApp; c: LiveCheck; onY
 
 /** The words people get. They start from the commit, so they're always shown before anything is sent. */
 function TellDialog({ app, c, onClose, onDone }: { app: WorkspaceApp; c: LiveCheck; onClose: () => void; onDone: () => void }) {
-  const [note, setNote] = useState(c.note ?? "");
+  // A note that only repeats the title says nothing: better to ask for one.
+  const plain = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const [note, setNote] = useState(c.note && plain(c.note) !== plain(c.title) ? c.note : "");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const fail = useFail();
@@ -292,13 +347,20 @@ function TellDialog({ app, c, onClose, onDone }: { app: WorkspaceApp; c: LiveChe
       setBusy(false);
     }
   };
+  const everyone = c.people === 1 ? "them" : `all ${c.people}`;
   return (
     <Dialog title={`Tell ${people(c.people)} it's live`} onClose={onClose}>
-      <p className="muted">They'll see "{c.title}" marked as shipped, with this note. It goes out once and can't be taken back.</p>
-      <textarea className="input" rows={3} autoFocus maxLength={500} aria-label="What they'll read" placeholder="What changed, in their words. For example: it's in Settings, under Appearance." value={note} onChange={(e) => setNote(e.target.value)} />
+      <label className="td-label" htmlFor="tell-note">Add a note (optional)</label>
+      <textarea id="tell-note" className="input" rows={2} autoFocus maxLength={500} placeholder="For example: update the app, then look in Settings." value={note} onChange={(e) => setNote(e.target.value)} />
+      <p className="td-label td-seen">What they'll see in {app.name}</p>
+      <div className="td-preview">
+        {c.asks ? <><small>We think this is fixed</small><b>Is it working now?</b><p>You told us: “{c.title}”</p></> : <><small>You asked for</small><b>{c.title}</b><p className="td-islive"><Icon name="check" size={14} /> It's live</p></>}
+        {note.trim() && <p>{note.trim()}</p>}
+      </div>
+      <p className="muted small">It goes out once and can't be taken back.</p>
       <div className="dialog-actions">
         <Button kind="quiet" onClick={onClose}>Cancel</Button>
-        <Button kind="primary" busy={busy} onClick={tell}>Tell {people(c.people)}</Button>
+        <Button kind="primary" busy={busy} onClick={tell}>Tell {everyone}</Button>
       </div>
     </Dialog>
   );

@@ -32,7 +32,7 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
         appApi<{ pairs: unknown[] }>(app.id, "/duplicates").catch(() => ({ pairs: [] })),
         appApi<TodayData>(app.id, "/today").catch(() => null),
       ]);
-      return { pending: p.requests.length, dupes: d.pairs.length, today: t ? t.replies.length + t.live.length + t.decide.length : 0 };
+      return { pending: p.requests.length, dupes: d.pairs.length, today: t ? t.replies.length + t.live.length + t.decide.length + t.waitingCount + t.pendingCount : 0 };
     },
     [app?.id, version],
   );
@@ -90,7 +90,7 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
           <span className="app-dot">{(app?.name ?? "?").slice(0, 1).toUpperCase()}</span>
           <span className="switcher-text">
             <b>{app?.name ?? "No app yet"}</b>
-            <small>{ws!.workspace.name}</small>
+            {ws!.workspace.name !== app?.name && <small>{ws!.workspace.name}</small>}
           </span>
           <Icon name="down" size={15} />
         </span>
@@ -155,7 +155,7 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
             </Link>
           ))}
         </nav>
-        {more.length > 0 && <div className="side-label">{app!.name}</div>}
+        {more.length > 0 && <div className="side-label">This app</div>}
         <nav aria-label="More for this app">
           {more.map((n) => (
             <Link key={n.to} to={n.to} className="nav-item" aria-current={active(n.to) ? "page" : undefined}>
@@ -181,9 +181,6 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
         <header className="topbar">
           <Link to="/" className="brand"><Mark className="brand-mark" /></Link>
           {appSwitcher}
-          <button className="icon-btn" aria-label="Menu" onClick={() => setSheet(true)}>
-            <Icon name="menu" size={20} />
-          </button>
         </header>
         {mockEnabled() ? (
           <div className="banner demo-banner" role="note">

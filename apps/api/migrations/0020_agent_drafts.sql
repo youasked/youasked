@@ -49,3 +49,8 @@ CREATE TABLE outcomes (
   PRIMARY KEY (request_id, user_id)
 );
 CREATE INDEX outcomes_app ON outcomes (app_id, created_at);
+
+-- When the person last said a fix didn't work, so the team and the agent see that this isn't a first message.
+-- stuck_fix_at is when they'd been told that fix was live.
+ALTER TABLE requests ADD COLUMN stuck_at INTEGER;
+ALTER TABLE requests ADD COLUMN stuck_fix_at INTEGER;
