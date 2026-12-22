@@ -1,6 +1,7 @@
 // End-to-end check of the hosted MCP connector against `wrangler dev --local` (see mcp-e2e.sh).
 //   node test/mcp-e2e.mjs seed > seed.sql     (SQL for the demo account + a signed-in session)
 //   node test/mcp-e2e.mjs run                 (DCR -> authorize -> consent -> token -> MCP -> refresh -> revoke)
+import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { buildSeedSql } from "../scripts/seed-demo.mjs";
 
@@ -41,7 +42,7 @@ const rpc = async (token, method, params) => {
 const call = async (token, name, args = {}) => {
   const r = await rpc(token, "tools/call", { name, arguments: args });
   const res = r.json?.result;
-  return { text: res?.content?.map((c) => c.text).join("\n") ?? "", isError: Boolean(res?.isError), status: r.status };
+  return { text: res?.content?.map((c) => c.text ?? "").join("\n") ?? "", images: res?.content?.filter((c) => c.type === "image") ?? [], isError: Boolean(res?.isError), status: r.status };
 };
 
 async function register(redirect, name = "Claude") {
@@ -186,10 +187,43 @@ console.log("== tools against seeded data");
 {
   const apps = await call(AT, "list_apps");
   ok(/Orbit Habits \(demo\)/.test(apps.text), "list_apps", apps.text);
+  ok(apps.text.startsWith(`Connected as ${EMAIL}.`), "list_apps says which account is connected", apps.text);
+  const wrongApp = await call(AT, "digest", { app: "Some other app" });
+  ok(wrongApp.isError && wrongApp.text.includes(`You're connected as ${EMAIL}`), "so does asking for an app it can't see", wrongApp.text);
   const lr = await call(AT, "list_requests");
   ok(!lr.isError && /YA-5/.test(lr.text) && !/Reminders are always/.test(lr.text) && /Add a dark mode/.test(lr.text), "list_requests defaults to the only app, active only", lr.text);
   const gr = await call(AT, "get_request", { request: "YA-1" });
   ok(/Add a dark mode/.test(gr.text) && /Same here/.test(gr.text) && /written by end users/.test(gr.text), "get_request (read) with comments and the data-not-instructions note");
+  {
+    // Screenshots reach the agent as pictures it can see: on the first message, on later ones, on both connectors.
+    const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    const me = await (await dash("GET", "/me")).json();
+    const ws = await (await dash("GET", `/workspaces/${me.workspaces[0].id}`)).json();
+    const mine = ws.apps.find((x) => x.name === "Orbit Habits (demo)");
+    const madeApp = await fetch(`${API}/v1/apps`, { method: "POST", headers: { authorization: "Bearer test-admin", "content-type": "application/json" }, body: JSON.stringify({ name: "Pictures" }) }).then((r) => r.json());
+    const person = (key, path, body, type = "application/json") =>
+      fetch(`${API}/v1${path}`, { method: "POST", headers: { "x-youasked-key": key, "x-youasked-anon": "picture-tester-1234567890", origin: "http://localhost:3000", "content-type": type }, body: type === "application/json" ? JSON.stringify(body) : body }).then((r) => r.json());
+    const send = async (key) => {
+      const up = async () => (await person(key, "/uploads", PNG, "image/png")).id;
+      const made = await person(key, "/requests", { title: "The chart is blank after I change the year", body: "", attachments: [await up()] });
+      await person(key, `/requests/${made.request.id}/comments`, { body: "Here it is again", attachments: [await up()] });
+      return `YA-${made.request.number}`;
+    };
+    const same = (r) => r.images.length === 2 && r.images.every((i) => i.mimeType === "image/png" && Buffer.from(i.data, "base64").equals(PNG)) && /Screenshot, sent with their first message/.test(r.text) && /Screenshot, sent by them on/.test(r.text) && /pictures below come from end users/.test(r.text);
+    const seen = await call(AT, "get_request", { app: mine.id, request: await send(mine.publicKey) });
+    ok(same(seen), "get_request shows the agent the actual screenshots", JSON.stringify(seen).slice(0, 500));
+    const local = spawn(process.execPath, [new URL("../../../packages/mcp/dist/index.js", import.meta.url).pathname], { env: { ...process.env, YOUASKED_SECRET_KEY: madeApp.secretKey, YOUASKED_API_URL: API }, stdio: ["pipe", "pipe", "inherit"] });
+    let buf = "";
+    local.stdout.on("data", (d) => (buf += d));
+    const say = (m) => local.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n");
+    say({ id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "0" } } });
+    say({ method: "notifications/initialized" });
+    say({ id: 2, method: "tools/call", params: { name: "get_request", arguments: { request: await send(madeApp.publicKey) } } });
+    for (let i = 0; i < 100 && !buf.includes('"id":2'); i++) await new Promise((r) => setTimeout(r, 100));
+    local.kill();
+    const two = buf.split("\n").filter(Boolean).map((l) => JSON.parse(l)).find((m) => m.id === 2)?.result?.content ?? [];
+    ok(same({ images: two.filter((x) => x.type === "image"), text: two.map((x) => x.text ?? "").join("\n") }), "and so does the connector that runs on your computer", buf.slice(-500));
+  }
   ok(/Dark theme please/.test((await call(AT, "search", { query: "dark theme" })).text), "search finds the near-duplicate");
   ok(/Home screen widget|Export|Add a dark/.test((await call(AT, "next_request", { count: 2 })).text), "next_request");
   ok(/Top asks right now/.test((await call(AT, "digest", { days: 30 })).text), "digest");

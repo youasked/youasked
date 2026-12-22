@@ -52,7 +52,7 @@ export function createApi(secretKey: string, baseUrl = DEFAULT_API) {
     list: (status: string) => call<{ requests: RequestSummary[] }>("GET", `/requests?status=${encodeURIComponent(status)}`),
     lookup: (ref: string) =>
       call<{
-        request: RequestSummary & { body: string; mergedInto: string | null; shippedAt: number | null };
+        request: RequestSummary & { body: string; mergedInto: string | null; shippedAt: number | null; attachments?: string[] };
         comments: { id: string; body: string; team: boolean; author: string | null; createdAt: number; attachments?: string[] }[];
         voters: number;
         author?: { name: string | null; email: string | null; anonymous: boolean; appUserId: string | null } | null;
