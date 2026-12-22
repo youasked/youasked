@@ -1,11 +1,10 @@
 import { FaqList } from "./Sections";
 import type { Faq } from "./faq";
-import { MCP_CMD } from "./content";
+import { MCP_CMD, MCP_LOCAL_CMD } from "./content";
 
 const MCP_URL = "https://api.youasked.dev/mcp";
 export const CLAUDE_DIRECTORY_URL = "https://claude.ai/directory/youasked";
 export const CHATGPT_PLUGIN_URL = "https://chatgpt.com/plugins/plugin_asdk_app_6afb198a785881918c35d7fd771853d4";
-const MCP_HOSTED_CMD = `claude mcp add --transport http youasked ${MCP_URL}`;
 import { Callout, Code, PageHead, Prose } from "./Page";
 
 export const MCP_FAQ: Faq[] = [
@@ -52,7 +51,7 @@ export function McpPage() {
             <li>Sign in to YouAsked if asked, check what it can and can&rsquo;t do, and choose <b>Allow</b>.</li>
           </ol>
           <p>In Claude Code:</p>
-          <Code label="Claude Code">{MCP_HOSTED_CMD}</Code>
+          <Code label="Claude Code">{MCP_CMD}</Code>
           <p>
             Run <code>/mcp</code> inside Claude Code and pick <b>youasked</b> to sign in. The connector can use every app in the workspaces you belong to. See and disconnect your connections any time under <b>AI assistants</b> in the <a href="https://app.youasked.dev/assistants">dashboard</a>.
           </p>
@@ -66,14 +65,14 @@ export function McpPage() {
           <p>
             For Cursor, Windsurf, Codex and other clients, or if you would rather use a key than sign in, run the package on your machine. You need the secret key of your YouAsked app (<code>YOUASKED_SECRET_KEY</code>, which <code>npx youasked init</code> puts in your env file). In Claude Code:
           </p>
-          <Code label="Claude Code">{MCP_CMD}</Code>
+          <Code label="Claude Code">{MCP_LOCAL_CMD}</Code>
           <p>For Cursor, Windsurf and other clients that read an MCP config file:</p>
           <Code label=".cursor/mcp.json">{`{
   "mcpServers": {
     "youasked": {
       "command": "npx",
       "args": ["-y", "@youasked/mcp"],
-      "env": { "YOUASKED_SECRET_KEY": "ya_sec_…" }
+      "env": { "YOUASKED_SECRET_KEY": "ya_sec_your_key" }
     }
   }
 }`}</Code>
@@ -81,7 +80,7 @@ export function McpPage() {
           <Code label="config.toml">{`[mcp_servers.youasked]
 command = "npx"
 args = ["-y", "@youasked/mcp"]
-env = { YOUASKED_SECRET_KEY = "ya_sec_…" }`}</Code>
+env = { YOUASKED_SECRET_KEY = "ya_sec_your_key" }`}</Code>
           <p>
             Self-hosting? Set <code>YOUASKED_API_URL</code> to your own API.
           </p>
@@ -119,7 +118,7 @@ env = { YOUASKED_SECRET_KEY = "ya_sec_…" }`}</Code>
                   ["reply", "Posts a team reply. The person who asked sees it inside the app. In private mode it reaches only that person, or everyone linked to the same request when you ask."],
                   ["set_status", "open, planned, in_progress, shipped or declined. Shipping notifies everyone who asked."],
                   ["next_request", "The best request to build next, with a one-line reason."],
-                  ["build_prompt", "A ready-to-use build brief for one request. Opens a GitHub issue too when your app has a token connected."],
+                  ["build_prompt", "A ready-to-use build brief for one request. Reading it posts nothing."],
                   ["merge", "Folds a duplicate (YA-14) into the request to keep (YA-12). Votes combine. Private conversations are linked instead, so each person keeps their own."],
                   ["search", "Finds similar requests by wording, so the agent checks before replying or merging."],
                   ["digest", "Top asks, what's new, what shipped and vote and comment counts for the last N days."],

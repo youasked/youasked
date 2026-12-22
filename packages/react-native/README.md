@@ -196,7 +196,7 @@ When a request someone asked for or voted on ships, they get a card the next tim
 
 ## Test mode
 
-Until your workspace has a subscription, YouAsked answers requests from local development only. In any other build the API answers `402 test_mode`; the SDK then renders nothing, shows no button, and logs one console warning. Nothing crashes.
+Your first live app is free: claim the app at [app.youasked.dev](https://app.youasked.dev) and it goes live. Until it's claimed (or for apps beyond your plan), YouAsked answers requests from local development only. In any other build the API answers `402 test_mode`; the SDK then renders nothing, shows no button, and logs one console warning. Nothing crashes.
 
 ## Screenshots ("Show us")
 

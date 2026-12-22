@@ -13,6 +13,8 @@ const b64u = (b) => b.toString("base64url");
 
 if (process.argv[2] === "seed") {
   process.stdout.write(buildSeedSql({ email: EMAIL, session: sha(SESSION) }).sql);
+  // Someone who wrote in by email: no name, and the address is their id. Connected assistants must never see it.
+  process.stdout.write("\nUPDATE users SET name = NULL, email = 'pat@private.example', is_anon = 0, external_id = 'u:email:pat@private.example' WHERE id = (SELECT author_id FROM requests WHERE number = 5 LIMIT 1);\n");
   process.exit(0);
 }
 
@@ -202,6 +204,8 @@ console.log("== tools against seeded data");
   const mg = await call(AT, "merge", { from: "YA-2", into: "YA-1" });
   ok(/Merged YA-2/.test(mg.text) && /Status: merged/.test((await call(AT, "get_request", { request: "YA-2" })).text) && /Votes: 7/.test((await call(AT, "get_request", { request: "YA-1" })).text), "merge folds the duplicate away and adds votes", mg.text);
   ok((await call(AT, "get_request", { request: "YA-99" })).isError, "unknown request is a tool error");
+  const byEmail = await call(AT, "get_request", { request: "YA-5" });
+  ok(!byEmail.isError && /Asked by: a signed-in user/.test(byEmail.text) && !byEmail.text.includes("pat@private.example"), "get_request never shows an email address, as the consent screen promises", byEmail.text.slice(0, 300));
   ok((await call(AT, "list_requests", { limit: 9999 })).isError, "bad argument is a tool error");
   ok((await call(AT, "nope")).isError, "unknown tool is a tool error");
   // Another account's app must stay out of reach.

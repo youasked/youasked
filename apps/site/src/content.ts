@@ -5,7 +5,10 @@ export const API = "https://api.youasked.dev";
 export const DEMO_KEY = "ya_pub_da93si9r7h98u8v8jta1t1v6";
 
 export const INSTALL_CMD = "npx youasked init";
-export const MCP_CMD = "claude mcp add youasked -e YOUASKED_SECRET_KEY=ya_sec_… -- npx -y @youasked/mcp";
+/** The hosted server: nothing to fill in, you sign in with /mcp. */
+export const MCP_CMD = "claude mcp add --transport http youasked https://api.youasked.dev/mcp";
+/** The npm package, for people who would rather use a key. ASCII placeholder: a "…" in a header is an unreadable crash. */
+export const MCP_LOCAL_CMD = "claude mcp add youasked -e YOUASKED_SECRET_KEY=ya_sec_your_key -- npx -y @youasked/mcp";
 
 export const AGENT_PROMPT = `Add YouAsked to this app so people can ask for features, vote, and hear when what they asked for ships.
 

@@ -94,8 +94,10 @@ Dark mode follows the page's `.dark` class or `data-theme`.
 Connect Telegram, Slack, Discord or GitHub from the dashboard. A commit with `closes YA-12` on your default branch marks request YA-12 shipped and tells everyone who asked. To let your coding agent read and ship requests, add the MCP server:
 
 ```sh
-claude mcp add youasked -e YOUASKED_SECRET_KEY=ya_sec_… -- npx -y @youasked/mcp
+claude mcp add --transport http youasked https://api.youasked.dev/mcp
 ```
+
+Run `/mcp` in Claude Code to sign in. For other agents, see [youasked.dev/mcp](https://youasked.dev/mcp).
 
 ## License
 

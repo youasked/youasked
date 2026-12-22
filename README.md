@@ -43,8 +43,10 @@ npx youasked init
 Then, to let your agent read and ship requests:
 
 ```sh
-claude mcp add youasked -e YOUASKED_SECRET_KEY=ya_sec_… -- npx -y @youasked/mcp
+claude mcp add --transport http youasked https://api.youasked.dev/mcp
 ```
+
+Run `/mcp` in Claude Code to sign in. Prefer a key, or using another agent? See [packages/mcp](packages/mcp).
 
 Commit with "closes YA-12" and the request ships. `POST /v1/signup {name, email?}` is what `init` calls (5 apps per IP per day while in beta).
 

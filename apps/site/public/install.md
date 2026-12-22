@@ -198,7 +198,7 @@ React Native works the same way: fetch the identity from the app's backend with 
 
 1. Start the dev server, or the Expo app on a simulator or device.
 2. Open every entry point you added. Check the sheet opens, looks native to the app in light and dark, and isn't covered by tab bars or keyboards.
-3. Submit a test request, vote on it and reply to yourself. Then check it shows up in the dashboard, or with `npx youasked doctor`.
+3. Submit a test request. It already counts as your vote, so don't tap vote again (that takes it back). Then check it shows up in the dashboard, or with the MCP server's `list_requests`, and reply to it to see the answer arrive in the app. `npx youasked doctor` checks the wiring, not the request.
 4. Look for console warnings. "Test mode" on a non-local host is expected until the app is live.
 
 Take screenshots of each entry point if you can.
@@ -209,18 +209,20 @@ Finish with:
 - the files you changed
 - where each entry point lives (screen and position) and why
 - what they need to do to go live:
-  1. Open the claim link (or https://app.youasked.dev) and pick a plan.
+  1. Open the claim link (or https://app.youasked.dev) to claim the app. The first app in a workspace is then live for free; more apps need a paid plan.
   2. Add the env vars to the hosting provider and to every EAS build profile.
   3. Connect Telegram, Slack or Discord in the dashboard (Telegram is one tap with @youasked_bot).
   4. Add the GitHub webhook so `closes YA-12` in a commit ships request YA-12 and tells everyone who asked.
 
 ## Working on requests later
 
-Give your agent the MCP server:
+Claim the app first, then give your agent the MCP server. There is no key to copy: run this, then `/mcp` in Claude Code, and sign in.
 
 ```sh
-claude mcp add youasked -e YOUASKED_SECRET_KEY=ya_sec_… -- npx -y @youasked/mcp
+claude mcp add --transport http youasked https://api.youasked.dev/mcp
 ```
+
+Other agents, or before the app is claimed: run the npm package with the secret key from your env file. See https://youasked.dev/mcp.
 
 1. `next_request` returns the best request to build next.
 2. `build_prompt` gives you a full brief for it.

@@ -173,7 +173,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "POST" && sub.endsWith("/issues")) {
       const payload = JSON.parse(body.toString());
-      calls.push({ kind: "github", method: "createIssue", payload: { title: payload.title, labels: payload.labels, bodyLength: payload.body.length, bodyHead: payload.body.slice(0, 80) } });
+      calls.push({ kind: "github", method: "createIssue", payload: { title: payload.title, labels: payload.labels, bodyLength: payload.body.length, bodyHead: payload.body.slice(0, 80), body: payload.body } });
       issueNo += 1;
       return json(res, 201, { html_url: `https://github.com${sub.replace("/repos", "").replace("/issues", "")}/issues/${issueNo}` });
     }

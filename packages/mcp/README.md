@@ -20,7 +20,7 @@ If you have more than one app, tools take an optional `app` argument (id or name
 ## Option 2: this package, run locally with your key
 
 ```sh
-claude mcp add youasked -e YOUASKED_SECRET_KEY=ya_sec_… -- npx -y @youasked/mcp
+claude mcp add youasked -e YOUASKED_SECRET_KEY=ya_sec_your_key -- npx -y @youasked/mcp
 ```
 
 Your secret key is `YOUASKED_SECRET_KEY` in `.env.local` (`npx youasked init` puts it there). Other MCP clients (Cursor, Windsurf, Codex) take the same command and env:
@@ -31,7 +31,7 @@ Your secret key is `YOUASKED_SECRET_KEY` in `.env.local` (`npx youasked init` pu
     "youasked": {
       "command": "npx",
       "args": ["-y", "@youasked/mcp"],
-      "env": { "YOUASKED_SECRET_KEY": "ya_sec_…" }
+      "env": { "YOUASKED_SECRET_KEY": "ya_sec_your_key" }
     }
   }
 }

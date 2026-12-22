@@ -148,7 +148,8 @@ hooks.post("/github/:id", async (c) => {
     const pr = payload.pull_request;
     const text = `${pr.title}\n${pr.body ?? ""}`;
     const via = `PR #${pr.number} “${pr.title}”`;
-    if (payload.action === "closed" && pr.merged) {
+    // Merging into a feature or release branch isn't live yet: only the default branch ships, as with pushes.
+    if (payload.action === "closed" && pr.merged && pr.base?.ref === payload.repository?.default_branch) {
       await ship(shippedRefs(text), shipNoteFrom(pr.title), via);
     } else if (["opened", "reopened", "edited", "ready_for_review"].includes(payload.action) && !pr.draft) {
       await start(mentionedRefs(text), via);

@@ -51,7 +51,7 @@ export async function doctor({ flags, cwd }) {
     if (mode === "live") ok(`${target} accepts your publishable key. The app is ${bold("live")}.`);
     else if (mode === "test") {
       ok(`${target} accepts your publishable key.`);
-      warn(`The app is in ${bold("test mode")}: it works on localhost and in dev builds only. To go live, claim it and pick a plan at https://app.youasked.dev`);
+      warn(`The app is in ${bold("test mode")}: it works on localhost and in dev builds only. To go live, claim it at https://app.youasked.dev. Your first live app is free`);
     } else if (mode === "invalid") fail(`${target} rejected your publishable key. Is it from a different server?`);
     else fail(`Couldn't reach ${target}.`);
   }

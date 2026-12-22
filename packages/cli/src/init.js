@@ -251,20 +251,26 @@ export async function init({ flags, cwd }) {
     say(`\n${bold("Next")}`);
     say(
       project.kind === "expo"
-        ? `  1. Start the app (${cyan("npx expo start")}), open an entry point, add a request and vote on it. Dev builds count as test mode.`
+        ? `  1. Start the app (${cyan("npx expo start")}), open an entry point and add a request (it counts as your vote). Dev builds count as test mode.`
         : project.kind === "ios" || project.kind === "android"
-          ? `  1. Run a debug build (it's in test mode) and tap the bubble in the corner. Add a request, vote on it.`
-          : `  1. Start your dev server and look for the chat bubble in the corner. Add a request, vote on it.`,
+          ? `  1. Run a debug build (it's in test mode) and tap the bubble in the corner. Add a request (it counts as your vote).`
+          : `  1. Start your dev server and look for the chat bubble in the corner. Add a request (it counts as your vote).`,
     );
     if (claimUrl) {
       say(`  2. Try it now on localhost. To go live, claim it: ${cyan(claimUrl)}`);
-      say(`     ${dim("Until it's claimed and on a plan, the widget only answers on localhost.")}`);
+      say(`     ${dim("Until it's claimed, the widget only answers on localhost. Your first live app is free.")}`);
     } else {
       say(`  2. Your dashboard: ${cyan(dashboardUrl)}`);
     }
     say(`  3. Ship from your commits: connect GitHub in the dashboard, then write ${bold('"closes YA-12"')} in a commit or PR.`);
     say(`  4. Let your agent read and ship requests:`);
-    say(`     ${cyan("claude mcp add youasked -e YOUASKED_SECRET_KEY=ya_sec_… -- npx -y @youasked/mcp")}`);
+    // Works as pasted: the key is read from the env file, so it never shows up on screen. Windows shells can't do
+    // that, so they get the hosted server, which signs in instead.
+    say(
+      process.platform === "win32"
+        ? `     ${cyan("claude mcp add --transport http youasked https://api.youasked.dev/mcp")} ${dim("then /mcp to sign in, once the app is claimed")}`
+        : `     ${cyan(`claude mcp add youasked -e YOUASKED_SECRET_KEY="$(sed -n 's/^${project.secretVar}=//p' ${project.envFile} | tr -d '"')" -- npx -y @youasked/mcp`)}`,
+    );
     say(`  5. Something off? ${cyan("npx youasked doctor")}\n`);
   } catch (err) {
     bad(err instanceof Error ? err.message : String(err));

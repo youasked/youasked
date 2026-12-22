@@ -187,6 +187,9 @@ async function resolve(a: Api, r: unknown): Promise<{ id: string; ref: string; t
   return { id: request.id, ref: ref(request.number), title: request.title };
 }
 
+/** The consent screen promises connected assistants never see email addresses. People who wrote in by email have theirs as an id, and sometimes as a name. */
+const noEmail = (s: string | null | undefined) => (s && !s.includes("@") ? s : null);
+
 function buildScore(r: Summary, nowMs: number) {
   const ageDays = Math.max(0, (nowMs - r.createdAt) / 86_400_000);
   return r.votes + 0.5 * (r.elsewhere ?? 0) + (r.status === "planned" ? 2 : 0) + 2 * Math.max(0, 1 - ageDays / 30) + Math.min(r.comments, 5) * 0.2;
@@ -279,14 +282,14 @@ const TOOLS: Tool[] = [
         linkedTo ? `Linked to ${linkedTo.ref} "${linkedTo.title}" (${linkedTo.status}): it follows that request's status.` : "",
         linkedCount ? `${plural(linkedCount, "other private conversation is", "other private conversations are")} linked to this one. reply with all_linked to answer everyone at once.` : "",
         `Votes: ${r.votes}  ·  Asked ${day(r.createdAt)}${r.shippedAt ? `  ·  Shipped ${day(r.shippedAt)}` : ""}`,
-        author ? `Asked by: ${author.anonymous ? "someone not signed in" : (author.name ?? author.email ?? "a signed-in user")}${author.appUserId ? ` (user id in the app: ${author.appUserId})` : ""}` : "",
+        author ? `Asked by: ${author.anonymous ? "someone not signed in" : (noEmail(author.name) ?? "a signed-in user")}${noEmail(author.appUserId) ? ` (user id in the app: ${author.appUserId})` : ""}` : "",
         using ? `Using: ${using}` : "",
         r.shipNote ? `Ship note: ${r.shipNote}` : "",
         "",
         r.body || "(no description, just the title)",
         "",
         comments.length ? `Comments (${comments.length}):` : "No comments yet.",
-        ...comments.map((c) => `- ${c.team ? "[team]" : (c.author ?? "someone")} (${day(c.createdAt)}): ${c.body.replace(/\n+/g, " ")}${c.attachments?.length ? ` [${plural(c.attachments.length, "image")}: ${c.attachments.join(" ")}]` : ""}`),
+        ...comments.map((c) => `- ${c.team ? "[team]" : (noEmail(c.author) ?? "someone")} (${day(c.createdAt)}): ${c.body.replace(/\n+/g, " ")}${c.attachments?.length ? ` [${plural(c.attachments.length, "image")}: ${c.attachments.join(" ")}]` : ""}`),
       ];
       return out.filter((l, i) => l !== "" || out[i - 1] !== "").join("\n");
     },
@@ -319,12 +322,11 @@ const TOOLS: Tool[] = [
     title: "Get a build prompt for a request",
     description:
       "A ready-to-use prompt for building a request: the ask, how many people voted, what users said in their own words, screenshots, where it came from, related requests, " +
-      "acceptance criteria, and the \"closes YA-n\" commit line. If the app connected a GitHub token, it also opens (or reuses) a GitHub issue with the same text and returns its link. " +
+      "acceptance criteria, and the \"closes YA-n\" commit line. Reading it changes nothing and posts nothing. " +
       "Follow the returned prompt, then commit with \"closes YA-n\" so everyone who asked is told.",
     properties: { app: APP_ARG, request: requestRef },
     required: ["request"],
-    // It can open a GitHub issue, once: asking again reuses it.
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: READ,
     run: async (x, a) => {
       const api = await x.api(a.app);
       const r = await resolve(api, a.request);

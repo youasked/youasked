@@ -28,7 +28,7 @@ export function Heard({ app }: { app: WorkspaceApp }) {
           <span className="upgrade-icon"><Icon name="ear" size={22} /></span>
           <div>
             <h2>People are asking for things you never see</h2>
-            <p>Every week we read App Store and Google Play reviews and Reddit for you and your competitors, pick out the feature requests, and put them here for you to approve. One tap turns a post into a request.</p>
+            <p>Every day we read App Store reviews and Reddit for you and your competitors, pick out the feature requests, and put them here for you to approve. One tap turns a post into a request.</p>
             <ul className="ticks">
               <li><Icon name="check" size={15} /> Reviews for your app and your competitors</li>
               <li><Icon name="check" size={15} /> Reddit posts that match your keywords</li>
@@ -84,8 +84,8 @@ export function Heard({ app }: { app: WorkspaceApp }) {
       {items.loading && !items.data && !items.error && <Skeleton rows={4} />}
 
       {items.data && list.length === 0 && (
-        <Empty icon="ear" title={configured ? "Nothing new this week" : "Tell us what to listen for"} action={<Button kind="primary" onClick={() => setSetup(true)}>{configured ? "Edit what we listen for" : "Set up listening"}</Button>}>
-          {configured ? "We check weekly. New posts and reviews appear here when we find a feature request." : "Add keywords, competitors and subreddits, and we'll look for feature requests every week."}
+        <Empty icon="ear" title={configured ? "Nothing new right now" : "Tell us what to listen for"} action={<Button kind="primary" onClick={() => setSetup(true)}>{configured ? "Edit what we listen for" : "Set up listening"}</Button>}>
+          {configured ? "We check every day. New posts and reviews appear here when we find a feature request." : "Add keywords, competitors and subreddits, and we'll look for feature requests every day."}
         </Empty>
       )}
 
@@ -141,7 +141,7 @@ export function Heard({ app }: { app: WorkspaceApp }) {
           onSaved={(c) => {
             cfg.set(() => c);
             setSetup(false);
-            toast("Saved. We'll look for these on the next weekly scan.");
+            toast("Saved. We'll look for these on the next daily scan.");
           }}
         />
       )}
@@ -206,12 +206,11 @@ function SetupDialog({ app, initial, onClose, onSaved }: { app: WorkspaceApp; in
       <ChipInput label="Keywords" values={keywords} onChange={setKeywords} placeholder="For example: task app, to-do list" hint="Phrases people use when they talk about apps like yours. Press enter after each." />
       <div className="field">
         <label>Competitors</label>
-        <p className="hint top">We read their App Store and Google Play reviews. Add the store ids to include reviews.</p>
+        <p className="hint top">We read their App Store reviews. Add the App Store id to include them.</p>
         {comps.map((c, i) => (
           <div key={i} className="comp-row">
             <input className="input" placeholder="Name" aria-label="Competitor name" value={c.name} onChange={(e) => setComp(i, { name: e.target.value })} />
             <input className="input" placeholder="App Store id" aria-label="App Store id" value={c.appStoreId ?? ""} onChange={(e) => setComp(i, { appStoreId: e.target.value })} />
-            <input className="input" placeholder="Google Play id" aria-label="Google Play id" value={c.playId ?? ""} onChange={(e) => setComp(i, { playId: e.target.value })} />
             <button className="icon-btn" aria-label="Remove competitor" onClick={() => setComps((x) => x.filter((_, j) => j !== i))}><Icon name="x" size={16} /></button>
           </div>
         ))}

@@ -13,7 +13,7 @@ import {
   undoShip,
 } from "./actions";
 import { fail, requireApp, type AppEnv } from "./app-auth";
-import { buildFor, handoff } from "./build";
+import { buildFor, githubReady, handoff } from "./build";
 import { cleanText, newId } from "./lib";
 import { esc, openBotToken, requestCard, rememberMessage, tg, tgUpload } from "./notify";
 import { STATUSES, type AppRow, type Env, type Status, type TelegramConfig } from "./types";
@@ -160,12 +160,13 @@ async function sendBuildPrompt(env: Env, origin: string, token: string, target: 
   const app = await env.DB.prepare("SELECT * FROM apps WHERE id = ?").bind(target.appId).first<AppRow>();
   if (!app) return;
   const { prompt, issueUrl } = await buildFor(env, app, r, origin);
+  const canHand = !r.private && (await githubReady(env, app.id));
   const tail = issueUrl ? `\n\nGitHub issue: ${issueUrl}` : "";
-  const header = issueUrl
-    ? `🛠 ${ref(r)} · ${r.title}\nPaste this into Claude Code, Codex or Cursor, or hand the issue to an agent on GitHub.`
+  const header = canHand
+    ? `🛠 ${ref(r)} · ${r.title}\nPaste this into Claude Code, Codex or Cursor, or hand it to an agent on GitHub.`
     : `🛠 ${ref(r)} · ${r.title}\nPaste this into Claude Code, Codex or Cursor.`;
-  // With an issue open, the agents that work on GitHub can take it from here, from the phone.
-  const markup = issueUrl
+  // With GitHub connected, its agents can take it from here, from the phone. That tap opens the issue.
+  const markup = canHand
     ? { inline_keyboard: [[{ text: "🤖 Assign to Copilot", callback_data: `hc:${r.id}` }, { text: "✳️ Ask @claude", callback_data: `hl:${r.id}` }]] }
     : undefined;
   if (prompt.length + tail.length + header.length < 3800) {

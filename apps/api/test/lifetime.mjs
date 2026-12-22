@@ -1,9 +1,9 @@
-// Lifetime licences end to end, against its own `wrangler dev --local` (port 18744) with Stripe stood in
+// Lifetime licences end to end, against its own `wrangler dev --local` (port 18777) with Stripe stood in
 // by test/mock.mjs. Run by test/lifetime.sh: checkout, the signed webhook, limits, the cap on
 // stepping down, ending a covered subscription, and refunds.
 import { createHmac } from "node:crypto";
 
-const API = "http://localhost:18744";
+const API = "http://localhost:18777";
 const MOCK = "http://127.0.0.1:19712";
 const HOOK_SECRET = "whsec_lifetime_test";
 let failures = 0;

@@ -41,7 +41,7 @@ All of them follow your colours, font, corners and dark mode (shadcn tokens auto
 
 - Install guide: https://youasked.dev/install.md
 - Claude Code skill: https://youasked.dev/skill.md
-- MCP server: `claude mcp add youasked -e YOUASKED_SECRET_KEY=ya_sec_… -- npx -y @youasked/mcp`
+- MCP server: `claude mcp add --transport http youasked https://api.youasked.dev/mcp`, then `/mcp` in Claude Code to sign in
 
 ## Pricing
 

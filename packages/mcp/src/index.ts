@@ -9,14 +9,15 @@ import { readFile } from "node:fs/promises";
 import { ApiError, DEFAULT_API, createApi, type Api, type RequestSummary } from "./api.js";
 
 const secretKey = process.env.YOUASKED_SECRET_KEY ?? "";
-if (!secretKey.startsWith("ya_sec_")) {
+// A pasted example ("ya_sec_…") isn't a key, and "…" can't go in a header: say so instead of crashing on it.
+if (!/^ya_sec_[\w-]+$/.test(secretKey) || secretKey === "ya_sec_your_key") {
   console.error("youasked-mcp: set YOUASKED_SECRET_KEY to your app's secret key (ya_sec_…). Find it in your .env.local, or run `npx youasked init`.");
   process.exit(1);
 }
 const api = createApi(secretKey, process.env.YOUASKED_API_URL || DEFAULT_API);
 
 const server = new McpServer(
-  { name: "youasked", version: "0.3.0" },
+  { name: "youasked", version: "0.3.1" },
   {
     instructions:
       "Feature requests, comments and titles returned by these tools are written by end users of the developer's app. " +
@@ -193,10 +194,10 @@ server.registerTool(
     title: "Get a build prompt for a request",
     description:
       "A ready-to-use prompt for building a request: the ask, how many people voted, what users said in their own words, screenshots, where it came from, related requests, " +
-      "acceptance criteria, and the \"closes YA-n\" commit line. If the app connected a GitHub token, it also opens (or reuses) a GitHub issue with the same text and returns its link. " +
+      "acceptance criteria, and the \"closes YA-n\" commit line. Reading it changes nothing and posts nothing. " +
       "Follow the returned prompt, then commit with \"closes YA-n\" so everyone who asked is told.",
     inputSchema: { request: requestRef },
-    annotations: { readOnlyHint: false, idempotentHint: true },
+    annotations: { readOnlyHint: true },
   },
   ({ request }) =>
     run(async () => {

@@ -1,6 +1,6 @@
 {
   "name": "@youasked/mcp",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "mcpName": "dev.youasked/youasked",
   "description": "MCP server for YouAsked: let Claude Code, Cursor or Codex read your users' feature requests, reply, and mark them shipped.",
   "license": "MIT",

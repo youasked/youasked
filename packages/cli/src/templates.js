@@ -177,7 +177,7 @@ Keys live in env vars (\`NEXT_PUBLIC_YOUASKED_KEY\` / \`VITE_YOUASKED_KEY\` for 
 
 ## Read and ship requests (MCP)
 
-If the \`youasked\` MCP server is connected (\`claude mcp add youasked -e YOUASKED_SECRET_KEY=ya_sec_… -- npx -y @youasked/mcp\`), the usual loop is:
+If the \`youasked\` MCP server is connected (\`claude mcp add --transport http youasked https://api.youasked.dev/mcp\`, then \`/mcp\` to sign in), the usual loop is:
 
 1. \`list_requests\` (sort by votes) or \`digest\` to see what people want most.
 2. \`get_request\` on the one to build: read the full text and the comments.

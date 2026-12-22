@@ -764,12 +764,12 @@ admin.patch("/requests/:id", async (c) => {
       .run();
   }
   const shipNote = body.shipNote !== undefined ? cleanText(body.shipNote, 500) || null : undefined;
-  const { notified } = await setStatus(c.env.DB, r, status, shipNote, mailOf(c));
+  const { notified, root, linked } = await setStatus(c.env.DB, r, status, shipNote, mailOf(c));
   // Picking Closed again after the person wrote back marks it done again.
   if (body.status === "closed" && r.status === "closed" && !r.closed_at) await setDone(c.env.DB, r, true);
   const after = await loadRequest(c, r.id);
   if (body.title !== undefined || body.body !== undefined || body.private === true) c.executionCtx.waitUntil(upsertRequests(c.env, [after]));
-  return c.json({ request: { ...publicRequest(after, null, true), ...shareFields(c.env, c.get("app"), after) }, notified: notified > 0, told: notified });
+  return c.json({ request: { ...publicRequest(after, null, true), ...shareFields(c.env, c.get("app"), after) }, notified: notified > 0, told: notified, root: { number: root.number }, linked });
 });
 
 /**

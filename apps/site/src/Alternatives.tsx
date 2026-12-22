@@ -146,7 +146,6 @@ export function CannyPage() {
           <Lists
             rival="Canny"
             worse={[
-              "A free tier, so you can run a small board at no cost.",
               "A long track record and a mature hosted portal.",
               "Autopilot AI that gathers feedback from support tools you may already use.",
               "More integrations with product and support tools today, and enterprise plans with custom terms.",
@@ -251,7 +250,7 @@ export function FeaturebasePage() {
           <Lists
             rival="Featurebase"
             worse={[
-              "A free plan for one seat.",
+              "A help center in the free plan.",
               "A broader product: help center and an AI support agent alongside feedback.",
               "A startup program with deep discounts for eligible companies.",
             ]}

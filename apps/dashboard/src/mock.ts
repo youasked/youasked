@@ -121,9 +121,10 @@ function seed() {
     comments,
     items,
     dismissedPairs: new Set<string>(),
+    connections: [{ id: "con_1", name: "Claude", connectedAt: ago(12 * day), lastUsedAt: ago(3 * hour) }],
     listening: {
       keywords: ["task app", "to-do app", "acme tasks"],
-      competitors: [{ name: "Rival Tasks", appStoreId: "456", playId: "com.rival.tasks" }, { name: "Doable", appStoreId: "789" }],
+      competitors: [{ name: "Rival Tasks", appStoreId: "456" }, { name: "Doable", appStoreId: "789" }],
       subreddits: ["productivity", "SideProject"],
     },
     app: {
@@ -245,6 +246,11 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     });
   }
   if (!signedIn) return err(401, "unauthorized");
+  if (p === "/v1/dash/connections") return json({ connections: s.connections });
+  if ((m = p.match(/^\/v1\/dash\/connections\/([^/]+)$/)) && method === "DELETE") {
+    s.connections = s.connections.filter((x) => x.id !== m![1]);
+    return json({ ok: true });
+  }
 
   // ---- workspaces
   if (p === "/v1/dash/workspaces" && method === "POST") return json({ workspace: { id: "ws_new", name: b.name } });
@@ -456,7 +462,6 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     const github = Boolean(s.integrations.github?.hasToken);
     return json({
       prompt,
-      issueUrl: github ? `https://github.com/acme/app/issues/${100 + x.number}` : undefined,
       cursorUrl: `https://cursor.com/link/prompt?text=${encodeURIComponent(prompt)}`,
       github,
     });

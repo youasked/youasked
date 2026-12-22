@@ -12,13 +12,13 @@ MOCK=$!
 LOGIN_EMAIL=owner@lifetime.test
 LOGIN_PASSWORD=lifetime-test-password
 HASH=$(printf %s "$LOGIN_PASSWORD" | shasum -a 256 | cut -d' ' -f1)
-npx wrangler dev --local --config test/wrangler.test.jsonc --persist-to "$STATE" --port 18744 --inspector-port 19344 \
+npx wrangler dev --local --config test/wrangler.test.jsonc --persist-to "$STATE" --port 18777 --inspector-port 19377 \
   --var STRIPE_SECRET_KEY:sk_test_lifetime --var STRIPE_WEBHOOK_SECRET:whsec_lifetime_test \
   --var STRIPE_API:http://127.0.0.1:19712/stripe/v1 \
   --var REVIEW_LOGIN_EMAIL:$LOGIN_EMAIL --var REVIEW_LOGIN_HASH:$HASH > /tmp/ya-life-dev.log 2>&1 &
 DEV=$!
 trap 'kill $DEV $MOCK 2>/dev/null || true' EXIT
-until curl -s localhost:18744/ > /dev/null; do sleep 1; done
+until curl -s localhost:18777/ > /dev/null; do sleep 1; done
 LOGIN_EMAIL=$LOGIN_EMAIL LOGIN_PASSWORD=$LOGIN_PASSWORD node test/lifetime.mjs
 # The ?ref= cookie at sign-up is kept on the new account.
 REF=$(npx wrangler d1 execute youasked --local --config test/wrangler.test.jsonc --persist-to "$STATE" --json --command "SELECT ref FROM accounts WHERE email = '$LOGIN_EMAIL'" 2>/dev/null | grep -o '"ref": *"[^"]*"')

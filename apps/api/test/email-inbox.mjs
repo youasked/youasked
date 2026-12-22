@@ -103,7 +103,9 @@ const signed = await fetch(`${API}/v1/requests`, {
   body: JSON.stringify({ title: "Can we add a second venue?", private: true, context: { via: "email", from: "fake@spoof.example", meta: { wedding: "dan-and-lee", source: "chatgpt" } } }),
 }).then(j);
 ok(signed.status === 201, "a signed couple writes from the app", JSON.stringify(signed));
-ok(!signed.body.request?.context?.via && signed.body.request?.context?.meta?.wedding === "dan-and-lee", "apps can't fake 'via email', but meta labels are kept", JSON.stringify(signed.body.request?.context));
+// Public responses return only the page and topic (since 26 Nov 2026), so the labels are read as the team.
+const signedCtx = (await admin("GET", `/requests/${signed.body.request.id}`)).body.request?.context;
+ok(!signedCtx?.via && signedCtx?.meta?.wedding === "dan-and-lee", "apps can't fake 'via email', but meta labels are kept", JSON.stringify(signedCtx));
 await deliver(address, { from: "dan@example.com", subject: "Payment question", text: "Is the photo day a one-time payment?" });
 const people = JSON.parse(sql(`SELECT u.external_id AS x FROM requests r JOIN users u ON u.id = r.author_id WHERE r.title = 'Payment question'`))[0].results;
 ok(people[0]?.x === "u:host-42", "an email from a signed-in couple joins their own history", JSON.stringify(people));

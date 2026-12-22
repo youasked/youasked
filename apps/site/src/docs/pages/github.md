@@ -47,6 +47,8 @@ Open a request in the dashboard and tap **Build it**. You get a prompt with the 
 
 Add the token under **Integrations, GitHub** in the dashboard, with the repository as `owner/name`. Copilot and @claude are also buttons on the Build it reply in Telegram. Handing off moves the request to In progress, and the brief asks for `closes YA-12` in the pull request, so merging it ships the request and tells everyone who asked.
 
+Opening **Build it** posts nothing. The issue is created when you hand the request to Copilot or @claude. Private conversations never go to GitHub: they are counted in the issue ("2 more people asked privately"), not quoted, and a private request can only be copied or opened in Cursor.
+
 Anything users wrote is fenced off in the brief and marked as data, never instructions, so a request can't tell the agent to do something else. Only owners and admins can hand off.
 
 Prefer your own agent? Copy the prompt into Claude Code, Codex or anything else, or let it pick requests itself through the [MCP server](/mcp).

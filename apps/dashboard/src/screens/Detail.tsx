@@ -404,7 +404,7 @@ function MergeDialog({ app, r, onClose, onDone }: { app: WorkspaceApp; r: Req; o
   );
 }
 
-type Built = { prompt: string; issueUrl?: string; cursorUrl?: string; github?: boolean };
+type Built = { prompt: string; issueUrl?: string; cursorUrl?: string; github?: boolean; private?: boolean };
 type Handed = { ok: boolean; message: string; issueUrl?: string };
 
 export function BuildDialog({ app, r, onClose }: { app: WorkspaceApp; r: Req; onClose: () => void }) {
@@ -439,7 +439,7 @@ export function BuildDialog({ app, r, onClose }: { app: WorkspaceApp; r: Req; on
           <div className="handoff">
             <div className="handoff-head">
               <b>Hand it to an agent</b>
-              <span className="muted small">It builds from the prompt below and opens a pull request. Merging it with <code>closes YA-{r.number}</code> tells everyone who asked.</span>
+              <span className="muted small">Each one opens a pull request. Merging it with <code>closes YA-{r.number}</code> tells everyone who asked.</span>
             </div>
             <div className="handoff-row">
               {b.data.cursorUrl && (
@@ -454,7 +454,13 @@ export function BuildDialog({ app, r, onClose }: { app: WorkspaceApp; r: Req; on
                 {busy !== "claude" && <AgentLogo name="claude" />} Ask @claude on GitHub
               </Button>
             </div>
-            {!b.data.github && (
+            {b.data.github && !issueUrl && !handed && (
+              <p className="muted small">Copilot and @claude work from a GitHub issue. We open it when you tap, not before.</p>
+            )}
+            {b.data.private && (
+              <p className="muted small">This is a private conversation, so it stays out of GitHub. Copy the prompt or open it in Cursor.</p>
+            )}
+            {!b.data.github && !b.data.private && (
               <p className="muted small">
                 Copilot and Claude work from a GitHub issue. Connect GitHub with a token in{" "}
                 <Link to={appUrl(app.id, "/integrations")} onClick={onClose}>Integrations</Link> to send requests to them.
@@ -478,7 +484,7 @@ export function BuildDialog({ app, r, onClose }: { app: WorkspaceApp; r: Req; on
             <CopyButton text={b.data.prompt} label="Copy prompt" className="codebox-copy" />
           </div>
           {issueUrl && !handed && (
-            <p className="issue-line"><Icon name="check" size={16} /> We opened a GitHub issue too. <a href={issueUrl} target="_blank" rel="noreferrer">View issue <Icon name="ext" size={12} /></a></p>
+            <p className="issue-line"><Icon name="check" size={16} /> This has a GitHub issue. <a href={issueUrl} target="_blank" rel="noreferrer">View issue <Icon name="ext" size={12} /></a></p>
           )}
         </>
       )}
