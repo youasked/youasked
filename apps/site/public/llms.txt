@@ -2,7 +2,7 @@
 
 > Feature requests that live inside your app, reach the developer on their phone, and tell everyone who asked the moment it ships. Built for apps made with AI coding agents.
 
-YouAsked is in beta. Plans are Solo, Pro and Studio (flat price, unlimited end users and votes; monthly, yearly, or a lifetime licence paid once: $99 Solo, $199 Pro, first 150 licences, Heard elsewhere not included). There is no free tier: until a plan is active an app runs in test mode and answers only on localhost and in development builds (first 25 people), and every plan has a 14-day money-back guarantee. SDKs: `@youasked/react` (React and Next.js), `@youasked/js` (any other website: Vue, Svelte, Angular, Nuxt, Astro, plain HTML, script tag), `@youasked/react-native` (React Native and Expo), a Swift package for iOS (`https://github.com/youasked/youasked`, SwiftUI) and an Android library (`com.github.youasked:youasked` on JitPack, Jetpack Compose). Also `youasked` (setup CLI) and `@youasked/mcp` (agent tools).
+YouAsked is in beta. There is a free plan: one live app with unlimited end users and votes, no card, with a small "Feedback by YouAsked" line. Paid plans are Solo, Pro and Studio (flat price, unlimited end users and votes; monthly, yearly, or a lifetime licence paid once: $99 Solo, $199 Pro, first 150 licences, Heard elsewhere not included). A new app runs in test mode (localhost and development builds, first 25 people) until its owner claims it by signing in at https://app.youasked.dev; the first app in a workspace is then live for free. Paid plans have a 14-day money-back guarantee. SDKs: `@youasked/react` (React and Next.js), `@youasked/js` (any other website: Vue, Svelte, Angular, Nuxt, Astro, plain HTML, script tag), `@youasked/react-native` (React Native and Expo), a Swift package for iOS (`https://github.com/youasked/youasked`, SwiftUI) and an Android library (`com.github.youasked:youasked` on JitPack, Jetpack Compose). Also `youasked` (setup CLI) and `@youasked/mcp` (agent tools).
 
 ## Docs for agents
 - [Install guide](https://youasked.dev/install.md): step by step for every platform (React, Next.js, Vue, Svelte, Angular, plain HTML, React Native, Expo, Swift, Kotlin), entry points, signing users, theming.
@@ -23,7 +23,7 @@ Every docs page also has a Markdown twin: add `.md` to its URL (https://youasked
 - [Any website](https://youasked.dev/docs/web): script tag or `@youasked/js` for Vue, Nuxt, Svelte, Angular, Astro, plain HTML.
 
 ## Guides and reference
-- [Test mode](https://youasked.dev/docs/test-mode): what works before a plan, the 25-person cap, the 402 `test_mode` error.
+- [Test mode](https://youasked.dev/docs/test-mode): what works before an app is claimed, the 25-person cap, the 402 `test_mode` error.
 - [Entry points](https://youasked.dev/docs/entry-points), [identify users](https://youasked.dev/docs/identity), [theming and messages](https://youasked.dev/docs/theming)
 - [Webhooks](https://youasked.dev/docs/webhooks): signed `reply.created` and `request.shipped` events, verification in Node, Python, Go and Workers, retries.
 - [Ship from GitHub](https://youasked.dev/docs/github): "closes YA-12" in a commit or merged pull request; hand requests to Copilot or Claude.
@@ -54,7 +54,7 @@ Every docs page also has a Markdown twin: add `.md` to its URL (https://youasked
 - API: https://api.youasked.dev
 
 ## Who it is not for, and limits
-- No free plan. Test mode is free but only answers on localhost and in development builds, for the first 25 people. Going live needs a paid plan (14-day money-back guarantee).
+- The free plan covers one live app and one team member. More apps, removing the "Feedback by YouAsked" line, AI-written build prompts and the email inbox need a paid plan (14-day money-back guarantee).
 - Plain upvotes only: no revenue weighting, no prioritisation scoring.
 - Not a support desk, bug tracker or analytics tool. Private mode turns the widget into private conversations with the team, but there is no ticketing, SLA or knowledge base.
 - The message from you (your name, photo and intro) is on the web SDKs only. The occasional prompt to ask is on web, iOS and Android, not React Native. Every SDK has the same requests, voting, replies and ship notices.

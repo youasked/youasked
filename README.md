@@ -17,8 +17,9 @@ answer and ship requests through the MCP server.
 | Android (Compose, API 24+) | `com.github.youasked:youasked` on JitPack | [youasked.dev/docs/android](https://youasked.dev/docs/android) |
 | Vue, Svelte, Angular, Astro, plain HTML | `@youasked/js` | [youasked.dev/docs/web](https://youasked.dev/docs/web) |
 
-There is no free plan: an app runs free in test mode on localhost and in development builds, and a plan turns it on
-for real users (14-day money-back guarantee).
+Your first live app is free, with unlimited users. A new app starts in test mode on localhost and in development builds,
+and goes live when you claim it at [app.youasked.dev](https://app.youasked.dev). [Paid plans](https://youasked.dev/pricing)
+add more apps and remove the "Feedback by YouAsked" line.
 
 ## What's in this repo
 

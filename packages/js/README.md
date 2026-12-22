@@ -134,6 +134,6 @@ init({
 
 ## Free while you build
 
-On localhost it runs in test mode for free: up to 25 people. On your live site it needs a plan. See [youasked.dev/pricing](https://youasked.dev/pricing).
+On localhost it runs in test mode for free: up to 25 people. On your live site, claim the app at [app.youasked.dev](https://app.youasked.dev): your first live app is free. See [youasked.dev/pricing](https://youasked.dev/pricing).
 
 MIT licensed.
