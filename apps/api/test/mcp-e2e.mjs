@@ -273,10 +273,20 @@ console.log("== tools against seeded data");
   ok(/closes YA-4/.test((await call(AT, "build_prompt", { request: "YA-4" })).text), "build_prompt");
   const beforeDraft = (await call(AT, "get_request", { request: "YA-4" })).text;
   const dr = await call(AT, "draft_reply", { request: "YA-4", message: "A draft nobody should see yet.", cause: "Only for the team.", kind: "idea" });
-  ok(/Nothing has been sent/.test(dr.text ?? "") && (await call(AT, "get_request", { request: "YA-4" })).text === beforeDraft, "draft_reply saves a draft and posts nothing", JSON.stringify(dr));
+  ok(/Nothing has been sent/.test(dr.text ?? "") && !/\[team\].*A draft nobody/.test((await call(AT, "get_request", { request: "YA-4" })).text), "draft_reply saves a draft and posts nothing", JSON.stringify(dr));
+  const drafted = (await call(AT, "get_request", { request: "YA-4" })).text;
+  ok(drafted !== beforeDraft && /already looked at this and drafted a reply. Not sent\./.test(drafted) && drafted.includes("Draft: A draft nobody should see yet.") && drafted.includes("Only for the team."), "the next agent to open it finds the draft and what the last one learned", drafted);
   const rep = await call(AT, "reply", { request: "YA-4", message: "Thanks, we are looking at widgets." });
   ok(/Replied on YA-4\. [1-9]\d* /.test(rep.text.replace(/people/, "")) || /Replied on YA-4/.test(rep.text), "reply (write)", rep.text);
   ok(/Thanks, we are looking at widgets/.test((await call(AT, "get_request", { request: "YA-4" })).text) && /\[team\]/.test((await call(AT, "get_request", { request: "YA-4" })).text), "the reply is stored as a team comment");
+  ok(!/already looked at this/.test((await call(AT, "get_request", { request: "YA-4" })).text), "and once it's answered the draft is gone");
+  {
+    const many = await call(AT, "reply", { request: "YA-4", message: "First of three.", more: [{ request: "YA-1", message: "Second of three." }, { request: "YA-999", message: "Nobody gets this." }] });
+    ok(/Replied on YA-4/.test(many.text) && /Replied on YA-1\./.test(many.text) && /NOT sent on YA-999/.test(many.text), "one yes can send several replies, and says which didn't go", many.text);
+    ok(/Second of three/.test((await call(AT, "get_request", { request: "YA-1" })).text), "each lands in its own conversation");
+    const bad = await call(AT, "reply", { request: "YA-4", message: "Must not go out.", more: [{ request: "YA-1" }] });
+    ok(bad.isError && !/Must not go out/.test((await call(AT, "get_request", { request: "YA-4" })).text), "if one is malformed, none of them go", bad.text);
+  }
   const sh = await call(AT, "set_status", { request: "YA-3", status: "shipped", shipNote: "Find it in Settings, then Export." });
   ok(/YA-3 is now shipped\. [1-9]\d* (person|people) will be told/.test(sh.text), "set_status shipped notifies the askers", sh.text);
   const sh2 = await call(AT, "set_status", { request: "YA-3", status: "shipped" });

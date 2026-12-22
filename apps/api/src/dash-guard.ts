@@ -19,6 +19,8 @@ export const ADMIN_ONLY: [RegExp, string[]][] = [
   [/^\/integrations(\/|$)/, ["GET", "PUT", "POST", "PATCH", "DELETE"]],
   [/^\/(import|export|embeddings)(\/|$)/, ["GET", "POST", "PUT"]],
   [/^\/requests\/[^/]+\/?$/, ["DELETE"]],
+  // Starts agent runs on the owner's plan, and holds the token for it.
+  [/^\/wake(\/|$)/, ["GET", "PUT", "POST", "PATCH", "DELETE"]],
   // Handing off starts a paid agent run in the owner's repo.
   [/^\/requests\/[^/]+\/handoff$/, ["POST"]],
 ];

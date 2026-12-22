@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { doctor, openDashboard } from "../src/doctor.js";
 import { init } from "../src/init.js";
 import { bold, cyan, dim, say } from "../src/ui.js";
+import { wake } from "../src/wake.js";
 import { watch } from "../src/watch.js";
 
 const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
@@ -13,6 +14,7 @@ ${bold("youasked")} ${dim(`v${VERSION}`)}  feature requests your users can vote 
 ${bold("Usage")}
   npx youasked ${cyan("init")}      add YouAsked to this project
   npx youasked ${cyan("watch")}     when someone writes in, your coding agent drafts a reply for you to check
+  npx youasked ${cyan("wake")}      the same with your computer off: starts your Claude agent in the cloud (--off to stop)
   npx youasked ${cyan("doctor")}    check keys, install and API connection
   npx youasked ${cyan("open")}      print your dashboard URL
 
@@ -60,6 +62,7 @@ if (flags.version) say(VERSION);
 else if (flags.help || !command || command === "help") say(HELP);
 else if (command === "init") await init({ flags, cwd });
 else if (command === "watch") await watch({ flags, cwd });
+else if (command === "wake") await wake({ flags, cwd });
 else if (command === "doctor") await doctor({ flags, cwd });
 else if (command === "open") await openDashboard({ flags });
 else {

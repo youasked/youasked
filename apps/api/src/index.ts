@@ -41,6 +41,7 @@ import { deliver, handleEmail, inboundProof, inboxAddress, inboxDomain, logAddre
 import { checkSender, cleanSenderAddress, setSender } from "./sender";
 import type { Mail } from "./mail";
 import drafts, { ASK_SQL, saveOutcome } from "./drafts";
+import wake, { wakeAgent, wakeDue } from "./wake";
 import quality, { findSimilar, purgeRequest, unsubscribe } from "./quality";
 import { removeRequests, upsertRequests } from "./semantic";
 import { guardContent, limitIp, overLimit, reject } from "./spam";
@@ -133,7 +134,7 @@ async function announceNew(env: Env, ctx: Pick<ExecutionContext, "waitUntil">, a
       const author = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(r.author_id).first<UserRow>();
       const similar = (await findSimilar(env, a.id, r.title, "", r.id)).find((x) => x.score >= 0.5)?.r ?? null;
       const attachments = (await attachmentsFor(env.DB, [r.id], origin)).get(r.id) ?? [];
-      await notifyTeam(env, a.id, { kind: "request", appName: a.name, request: r, author, similar, attachments, origin });
+      await Promise.all([notifyTeam(env, a.id, { kind: "request", appName: a.name, request: r, author, similar, attachments, origin }), wakeAgent(env, a.id)]);
     })(),
   );
 }
@@ -1098,6 +1099,7 @@ admin.delete("/integrations/:kind", async (c) => {
 app.use("/v1/admin/*", cors({ origin: "*", allowHeaders: ["authorization", "content-type"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"] }));
 app.route("/v1/admin", agent);
 app.route("/v1/admin", drafts);
+app.route("/v1/admin", wake);
 app.route("/v1/admin", quality({ announce: announceNew }));
 app.route("/v1", unsubscribe);
 app.route("/v1/admin", build);
@@ -1476,6 +1478,7 @@ pub.post("/requests/:id/comments", async (c) => {
     c.env.DB.prepare("UPDATE notifications SET seen_at = ?1 WHERE user_id = ?2 AND request_id = ?3 AND kind = 'reply' AND seen_at IS NULL").bind(t, me.id, r.id),
   ]);
   c.executionCtx.waitUntil(notifyTeam(c.env, c.get("app").id, { kind: "comment", appName: c.get("app").name, request: r, author: me, body: body || `📷 ${ids.length === 1 ? "an image" : `${ids.length} images`}` }));
+  c.executionCtx.waitUntil(wakeAgent(c.env, c.get("app").id));
   const files = await commentFilesFor(c.env.DB, [id], new URL(c.req.url).origin);
   return c.json({ comment: { id, body, team: false, author: me.name, mine: true, createdAt: t, attachments: files.get(id) ?? [] } }, 201);
 });
@@ -1496,7 +1499,7 @@ pub.post("/requests/:id/outcome", async (c) => {
   const note = cleanText(input.note, 1000);
   if (note && !input.working) await guardContent(c.env, c.req.raw.headers, a.id, "comment", note);
   const said = await saveOutcome(c.env.DB, r, me.id, input.working, note);
-  if (said) c.executionCtx.waitUntil(notifyTeam(c.env, a.id, { kind: "comment", appName: a.name, request: r, author: me, body: said }));
+  if (said) c.executionCtx.waitUntil(Promise.all([notifyTeam(c.env, a.id, { kind: "comment", appName: a.name, request: r, author: me, body: said }), wakeAgent(c.env, a.id)]));
   return c.json({ ok: true });
 });
 
@@ -1597,7 +1600,7 @@ async function sweepUploads(env: Env): Promise<void> {
 
 async function tick(env: Env, at: Date) {
   const daily = at.getUTCHours() === 2 && at.getUTCMinutes() >= 30 && at.getUTCMinutes() < 40;
-  await Promise.all([sweepDeliveries(env, daily), sealTelegramTokens(env), ...(daily ? [runListening(env), sweepUploads(env)] : [])]);
+  await Promise.all([sweepDeliveries(env, daily), sealTelegramTokens(env), wakeDue(env), ...(daily ? [runListening(env), sweepUploads(env)] : [])]);
 }
 
 /**

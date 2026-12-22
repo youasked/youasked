@@ -182,7 +182,7 @@ server.registerTool(
   },
   ({ request }) =>
     run(async () => {
-      const { request: r, comments, author, using } = await api.lookup(request.trim());
+      const { request: r, comments, author, using, draft } = await api.lookup(request.trim());
       const out = [
         `${ref(r.number)}: ${r.title}`,
         `Status: ${r.status}${r.mergedInto ? ` (merged into another request, id ${r.mergedInto})` : ""}`,
@@ -196,6 +196,9 @@ server.registerTool(
         "",
         comments.length ? `Comments (${comments.length}):` : "No comments yet.",
         ...comments.map((c) => `- ${c.team ? "[team]" : (c.author ?? "someone")} (${day(c.createdAt)}): ${c.body.replace(/\n+/g, " ")}${c.attachments?.length ? ` [sent ${plural(c.attachments.length, "picture")}]` : ""}`),
+        ...(draft
+          ? ["", `${draft.agent} already looked at this and drafted a reply. Not sent.`, draft.cause ? `What it found (for the team only): ${draft.cause}` : "", draft.files.length ? `In: ${draft.files.join(", ")}` : "", draft.reply ? `Draft: ${draft.reply}` : ""]
+          : []),
       ];
       return {
         text: out.filter((l, i) => l !== "" || out[i - 1] !== "").join("\n"),
@@ -285,10 +288,15 @@ server.registerTool(
         .max(4)
         .optional()
         .describe("Up to 4 images to show with the reply (png, jpeg or webp, 2 MB each): a local file path, an https URL or a data:image/…;base64 URI."),
+      more: z
+        .array(z.object({ request: z.string().min(1).max(80), message: z.string().min(1).max(2000) }))
+        .max(9)
+        .optional()
+        .describe("Replies to other conversations, sent with the same yes. Use it whenever the person approved more than one, so they're asked once."),
     },
     ...ASKS,
   },
-  ({ request, message, images }) =>
+  ({ request, message, images, more }) =>
     run(async () => {
       const r = await resolve(api, request);
       const ids: string[] = [];
@@ -297,7 +305,18 @@ server.registerTool(
         ids.push(await api.upload(img.bytes, img.type));
       }
       const { notified } = await api.reply(r.id, message, ids);
-      return `Replied on ${r.ref}${ids.length ? ` with ${plural(ids.length, "image")}` : ""}. ${plural(notified, "person", "people")} will see it in the app.`;
+      const said = [`Replied on ${r.ref}${ids.length ? ` with ${plural(ids.length, "image")}` : ""}. ${plural(notified, "person", "people")} will see it in the app.`];
+      // One that fails is named, so nobody is told twice when it's tried again.
+      for (const m of more ?? []) {
+        try {
+          const to = await resolve(api, m.request);
+          await api.reply(to.id, m.message, []);
+          said.push(`Replied on ${to.ref}.`);
+        } catch (err) {
+          said.push(`NOT sent on ${m.request}: ${err instanceof Error ? err.message : "something went wrong"}. The others don't need sending again.`);
+        }
+      }
+      return said.join("\n");
     }),
 );
 

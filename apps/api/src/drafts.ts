@@ -54,7 +54,7 @@ const loadConv = (db: D1Database, appId: string, id: string) =>
   db.prepare(`${CONV_SQL} WHERE r.app_id = ? AND r.id = ?`).bind(appId, id).first<Conv>();
 
 /** Conversations where the person is waiting on the team, longest wait first. */
-async function waiting(db: D1Database, appId: string, since = 0): Promise<Conv[]> {
+export async function waiting(db: D1Database, appId: string, since = 0): Promise<Conv[]> {
   const { results } = await db
     .prepare(
       `SELECT * FROM (${CONV_SQL} WHERE r.app_id = ?1 AND r.closed_at IS NULL AND r.status NOT IN ('merged','pending'))
@@ -281,6 +281,12 @@ export const draftView = (d: DraftRow) => ({
 });
 export type DraftView = ReturnType<typeof draftView>;
 
+/** The unsent draft for one message, if an agent already wrote one. */
+export async function draftFor(db: D1Database, requestId: string, seenAt: number): Promise<DraftView | null> {
+  const d = await db.prepare("SELECT * FROM drafts WHERE request_id = ? AND seen_at = ? AND state = 'ready'").bind(requestId, seenAt).first<DraftRow>();
+  return d ? draftView(d) : null;
+}
+
 const card = (r: Conv) => {
   const ctx = parseContext(r.context);
   const last = lastMessage(r);
@@ -324,6 +330,7 @@ drafts.get("/brief", async (c) => {
       .all<{ id: string; n: number }>();
     for (const p of results) pics.set(p.id, p.n);
   }
+  const asleep = await c.env.DB.prepare("SELECT error, broken FROM wakes WHERE app_id = ? AND error IS NOT NULL").bind(app.id).first<{ error: string; broken: number }>();
   const waiting = d.replies.length + d.decide.length + d.working.length + d.waitingCount;
   const drafted = new Set([...d.replies, ...d.decide].filter((x) => x.draft.reply).map((x) => x.id));
   const quote = (s: string) => `"${s.replace(/\s+/g, " ").trim().slice(0, 160)}${s.trim().length > 160 ? "…" : ""}"`;
@@ -335,6 +342,7 @@ drafts.get("/brief", async (c) => {
     }),
     ...(waiting > shown.length ? [`- and ${waiting - shown.length} more: list_requests with status needs_reply.`] : []),
     ...d.live.slice(0, 5).map((l) => `- ${l.ref} may be live: commit ${l.sha} mentions ${quote(l.title)}. ${count(l.people, "person", "people")} asked for it and nobody has been told.`),
+    ...(asleep ? [`- Your cloud agent didn't start last time: ${asleep.error}${asleep.broken ? " Run npx youasked wake to connect it again." : ""}`] : []),
     ...(d.pendingCount ? [`- ${count(d.pendingCount, "request")} to approve before showing on the public board.`] : []),
     ...(d.workingThisWeek ? [`- This week ${count(d.workingThisWeek, "person", "people")} said a fix worked.`] : []),
   ];

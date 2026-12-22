@@ -57,6 +57,7 @@ export function createApi(secretKey: string, baseUrl = DEFAULT_API) {
         voters: number;
         author?: { name: string | null; email: string | null; anonymous: boolean; appUserId: string | null } | null;
         using?: string | null;
+        draft?: { agent: string; cause: string | null; files: string[]; reply: string | null } | null;
       }>("GET", `/lookup?ref=${encodeURIComponent(ref)}`),
     search: (q: string) => call<{ requests: (RequestSummary & { score: number })[] }>("GET", `/search?q=${encodeURIComponent(q)}`),
     digest: (days: number) =>

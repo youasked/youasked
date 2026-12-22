@@ -4,14 +4,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { AGENTS, hasAgent, headOf, knownSecrets, leaks, promptFor, repoRoot, runAgent, snapshot } from "./agents.js";
 import { DEFAULT_API } from "./api.js";
-import { connect, findPublicKey } from "./connect.js";
-import { readEnv } from "./project.js";
+import { projectKey } from "./connect.js";
 import { bad, bold, cyan, dim, green, ok, say, warn } from "./ui.js";
 
 const POLL_MS = 20_000;
 /** A stop for a burst of messages, so one busy hour can't use up the plan. */
 const MAX_PER_HOUR = 12;
-const ENV_FILES = [".env.local", ".env", ".env.development.local", ".env.development", ".dev.vars"];
 
 /** User text goes to a terminal: no control characters, one line. */
 const plain = (/** @type {unknown} */ s, max = 90) => {
@@ -29,15 +27,6 @@ const sleep = (/** @type {number} */ ms, /** @type {AbortSignal} */ signal) =>
 export function hoursOf(/** @type {unknown} */ s) {
   const m = /^(\d+)\s*([hdw])$/i.exec(String(s ?? ""));
   return m ? Number(m[1]) * { h: 1, d: 24, w: 168 }[/** @type {"h" | "d" | "w"} */ (m[2].toLowerCase())] : null;
-}
-
-function findKey(/** @type {string[]} */ dirs) {
-  if (process.env.YOUASKED_SECRET_KEY) return process.env.YOUASKED_SECRET_KEY;
-  for (const d of dirs) for (const f of ENV_FILES) {
-    const v = readEnv(path.join(d, f)).YOUASKED_SECRET_KEY;
-    if (v) return v;
-  }
-  return "";
 }
 
 export async function watch(/** @type {{ flags: Record<string, string | boolean>, cwd: string }} */ { flags, cwd }) {
@@ -62,21 +51,14 @@ export async function watch(/** @type {{ flags: Record<string, string | boolean>
   const quit = new AbortController();
   for (const s of /** @type {const} */ (["SIGINT", "SIGTERM"])) process.once(s, () => quit.abort());
 
-  // Self-hosted servers have their own dashboard.
-  const dashboard = await fetch(`${api}/v1/cli`, { signal: AbortSignal.timeout(15_000) })
-    .then(async (r) => (r.ok ? String(/** @type {any} */ (await r.json()).dashboard).replace(/\/$/, "") : ""))
-    .catch(() => "");
-  let key = findKey([cwd, root]);
-  if (!key.startsWith("ya_sec_")) {
-    if (key) return stop("YOUASKED_SECRET_KEY in this project isn't a YouAsked secret key. They start with ya_sec_. Remove that line and run this again to connect.");
-    if (process.env.CI) return stop("No YOUASKED_SECRET_KEY here. Set it as an environment variable.");
-    if (!dashboard) return stop(`Couldn't reach ${api}. Check your connection and try again.`);
-    try {
-      key = await connect({ api, dashboard, cwd, publicKey: findPublicKey([cwd, root], ENV_FILES), signal: quit.signal });
-    } catch (e) {
-      return stop(e instanceof Error ? e.message : String(e));
-    }
+  /** @type {{ key: string, dashboard: string }} */
+  let found;
+  try {
+    found = await projectKey({ api, cwd, root, signal: quit.signal });
+  } catch (e) {
+    return stop(e instanceof Error ? e.message : String(e));
   }
+  const { key, dashboard } = found;
 
   const call = async (/** @type {string} */ method, /** @type {string} */ p, /** @type {unknown} */ body = undefined) => {
     const res = await fetch(`${api}/v1/admin${p}`, {

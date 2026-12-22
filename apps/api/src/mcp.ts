@@ -107,6 +107,14 @@ const wrote = (r: Summary) => {
   return (first && first !== r.title ? `\n      wrote: ${first.slice(0, 320)}` : "") + (last && last !== first && last !== r.title ? `\n      later: ${last.slice(0, 240)}` : "");
 };
 
+/** Several people, one yes: the whole list is on screen when the person is asked. */
+const MORE: Prop = {
+  type: "array",
+  maxItems: 9,
+  items: { type: "object", properties: { request: { type: "string" }, message: { type: "string", minLength: 1, maxLength: 2000 } }, required: ["request", "message"], additionalProperties: false },
+  description: "Replies to other conversations in the same app, sent with the same yes. Use it whenever the person approved more than one, so they're asked once.",
+};
+
 const requestRef: Prop = { type: "string", description: 'Request number like "YA-12" (or just 12). A request id (req_…) also works.' };
 
 function int(v: unknown, def: number, min: number, max: number): number {
@@ -206,6 +214,7 @@ function makeApi(c: Context<{ Bindings: Env }>, app: AppRow, dispatch: Dispatch)
         linkedCount: number;
         author: { name: string | null; email: string | null; anonymous: boolean; appUserId: string | null } | null;
         using?: string | null;
+        draft?: { agent: string; cause: string | null; files: string[]; reply: string | null } | null;
       }>("GET", `/lookup?ref=${encodeURIComponent(r)}`),
     brief: () => call<{ text: string; waiting: number; stuck: number; live: number; first: string | null }>("GET", "/brief"),
     search: (q: string) => call<{ requests: (Summary & { score: number })[] }>("GET", `/search?q=${encodeURIComponent(q)}`),
@@ -367,7 +376,7 @@ const TOOLS: Tool[] = [
     annotations: READ,
     run: async (x, a) => {
       const api = await x.api(a.app);
-      const { request: r, comments, needsReply, linkedTo, linkedCount, author, using } = await api.lookup(str(a.request, "request", 1, 80).trim());
+      const { request: r, comments, needsReply, linkedTo, linkedCount, author, using, draft } = await api.lookup(str(a.request, "request", 1, 80).trim());
       const out = [
         `${ref(r.number)}: ${r.title}`,
         `Status: ${r.status}${r.mergedInto ? ` (merged into another request, id ${r.mergedInto})` : ""}`,
@@ -386,6 +395,9 @@ const TOOLS: Tool[] = [
         "",
         comments.length ? `Comments (${comments.length}):` : "No comments yet.",
         ...comments.map((c) => `- ${c.team ? "[team]" : (noEmail(c.author) ?? "someone")} (${day(c.createdAt)}): ${c.body.replace(/\n+/g, " ")}${c.attachments?.length ? ` [sent ${plural(c.attachments.length, "picture")}]` : ""}`),
+        ...(draft
+          ? ["", `${draft.agent} already looked at this and drafted a reply. Not sent.`, draft.cause ? `What it found (for the team only): ${draft.cause}` : "", draft.files.length ? `In: ${draft.files.join(", ")}` : "", draft.reply ? `Draft: ${draft.reply}` : ""]
+          : []),
       ];
       return {
         text: out.filter((l, i) => l !== "" || out[i - 1] !== "").join("\n"),
@@ -455,6 +467,7 @@ const TOOLS: Tool[] = [
         items: { type: "string" },
         description: "Up to 4 images to show with the reply (png, jpeg or webp, 2 MB each): each an https URL or a data:image/png;base64,… URI. For example, example screenshots when you ask someone to send screenshots.",
       },
+      more: MORE,
     },
     required: ["request", "message"],
     // It reaches real people and can't be unsent, so it counts as destructive: that is what makes Codex stop and ask.
@@ -462,6 +475,9 @@ const TOOLS: Tool[] = [
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     run: async (x, a) => {
       const message = str(a.message, "message", 1, 2000);
+      // Everything is checked before the first one goes out.
+      if (a.more !== undefined && (!Array.isArray(a.more) || a.more.length > 9)) throw new ToolError("more must be a list of up to 9 replies, each with request and message.");
+      const others = ((a.more ?? []) as { request?: unknown; message?: unknown }[]).map((m) => ({ request: str(m?.request, "more: request", 1, 80), message: str(m?.message, "more: message", 1, 2000) }));
       const api = await x.api(a.app);
       const r = await resolve(api, a.request);
       const specs = a.images === undefined ? [] : Array.isArray(a.images) ? a.images : null;
@@ -469,7 +485,19 @@ const TOOLS: Tool[] = [
       const ids: string[] = [];
       for (const spec of specs) ids.push(await api.upload(await imageBytes(spec)));
       const { notified, conversations } = await api.reply(r.id, message, a.all_linked === true, ids);
-      return `Replied on ${r.ref}${ids.length ? ` with ${plural(ids.length, "image")}` : ""}${conversations > 1 ? ` and ${plural(conversations - 1, "linked conversation")}` : ""}. ${plural(notified, "person", "people")} will see it in the app.`;
+      const first = `Replied on ${r.ref}${ids.length ? ` with ${plural(ids.length, "image")}` : ""}${conversations > 1 ? ` and ${plural(conversations - 1, "linked conversation")}` : ""}. ${plural(notified, "person", "people")} will see it in the app.`;
+      // One that fails is named, so nobody is told twice when it's tried again.
+      const rest: string[] = [];
+      for (const m of others) {
+        try {
+          const to = await resolve(api, m.request);
+          await api.reply(to.id, m.message);
+          rest.push(`Replied on ${to.ref}.`);
+        } catch (err) {
+          rest.push(`NOT sent on ${m.request}: ${err instanceof ToolError ? err.message : "something went wrong"}. The others don't need sending again.`);
+        }
+      }
+      return [first, ...rest].join("\n");
     },
   },
   {

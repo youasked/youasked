@@ -101,6 +101,8 @@ const tests: [string, () => Promise<void>][] = [
     assert.equal(proxiedPath("/%E0%A4%A"), null);
     assert.equal(proxiedPath("/a%00b"), null);
     assert.equal(adminOnly("/integrations", "get"), true);
+    assert.equal(adminOnly("/wake", "PUT"), true);
+    assert.equal(adminOnly("/wake", "GET"), true);
     assert.equal(adminOnly("/requests/r1/reply", "POST"), false);
   }],
   ["Today is for the whole team: reading it, sending a draft, putting one away, saying a fix is live", () => {

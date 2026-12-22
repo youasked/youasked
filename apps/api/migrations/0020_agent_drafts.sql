@@ -63,3 +63,19 @@ CREATE TABLE cli_grants (
   challenge TEXT NOT NULL,
   expires_at INTEGER NOT NULL
 );
+
+-- The owner's own cloud agent, started when someone writes in (wake.ts). One per app; the token is encrypted.
+CREATE TABLE wakes (
+  app_id TEXT PRIMARY KEY,
+  url TEXT NOT NULL,
+  token_enc TEXT NOT NULL,
+  due INTEGER NOT NULL DEFAULT 0,
+  next_at INTEGER NOT NULL DEFAULT 0,
+  day TEXT,
+  today INTEGER NOT NULL DEFAULT 0,
+  broken INTEGER NOT NULL DEFAULT 0,
+  error TEXT,
+  woke_at INTEGER,
+  session_url TEXT,
+  created_at INTEGER NOT NULL
+);

@@ -10,7 +10,7 @@ const FILE = ".env.local";
 const WAIT_MS = 10 * 60_000;
 
 /** Opens the default browser. Nothing goes through a shell, and a machine without a browser just uses the printed link. */
-function openBrowser(/** @type {string} */ url) {
+export function openBrowser(/** @type {string} */ url) {
   if (process.env.YOUASKED_NO_BROWSER) return;
   /** @type {[string, string[]]} */
   const [cmd, args] = process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["rundll32", ["url.dll,FileProtocolHandler", url]] : ["xdg-open", [url]];
@@ -86,4 +86,32 @@ export async function connect({ api, dashboard, cwd, publicKey, signal }) {
 export function findPublicKey(/** @type {string[]} */ dirs, /** @type {string[]} */ files) {
   for (const d of dirs) for (const f of files) for (const v of Object.values(readEnv(path.join(d, f)))) if (/^ya_pub_\w+$/.test(v)) return v;
   return undefined;
+}
+
+const ENV_FILES = [".env.local", ".env", ".env.development.local", ".env.development", ".dev.vars"];
+
+function findKey(/** @type {string[]} */ dirs) {
+  if (process.env.YOUASKED_SECRET_KEY) return process.env.YOUASKED_SECRET_KEY;
+  for (const d of dirs) for (const f of ENV_FILES) {
+    const v = readEnv(path.join(d, f)).YOUASKED_SECRET_KEY;
+    if (v) return v;
+  }
+  return "";
+}
+
+/**
+ * This project's secret key, asking in the browser when there isn't one yet.
+ * @param {{ api: string, cwd: string, root: string, signal: AbortSignal }} opts
+ */
+export async function projectKey({ api, cwd, root, signal }) {
+  // Self-hosted servers have their own dashboard.
+  const dashboard = await fetch(`${api}/v1/cli`, { signal: AbortSignal.timeout(15_000) })
+    .then(async (r) => (r.ok ? String(/** @type {any} */ (await r.json()).dashboard).replace(/\/$/, "") : ""))
+    .catch(() => "");
+  const key = findKey([cwd, root]);
+  if (key.startsWith("ya_sec_")) return { key, dashboard };
+  if (key) throw new Error("YOUASKED_SECRET_KEY in this project isn't a YouAsked secret key. They start with ya_sec_. Remove that line and run this again to connect.");
+  if (process.env.CI) throw new Error("No YOUASKED_SECRET_KEY here. Set it as an environment variable.");
+  if (!dashboard) throw new Error(`Couldn't reach ${api}. Check your connection and try again.`);
+  return { key: await connect({ api, dashboard, cwd, publicKey: findPublicKey([cwd, root], ENV_FILES), signal }), dashboard };
 }
