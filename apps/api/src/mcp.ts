@@ -525,7 +525,8 @@ const TOOLS: Tool[] = [
       kind: { type: "string", enum: ["bug", "question", "idea", "other"], description: "bug: something is broken. question: it works, they're stuck. idea: they want something new." },
     },
     required: ["request", "message"],
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    // Overwrites the last unsent draft for the same message.
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     run: async (x, a) => {
       const message = str(a.message, "message", 1, 2000);
       const api = await x.api(a.app);
