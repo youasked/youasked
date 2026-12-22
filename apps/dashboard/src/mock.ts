@@ -90,6 +90,10 @@ function seed() {
     req(13, "Let me change the app's accent colour", "Our team uses the green one for everything. Can we pick our own colour?", "pending", 1, 2 * hour, {
       author: { email: null, name: null, anonymous: true },
     }),
+    // The people on the Today screen.
+    req(48, "Bigger text on the task list", "I can barely read it on the train.", "open", 3, 11 * day, { author: { email: null, name: "Tom Reed", anonymous: false } }),
+    req(61, "My saved lists are empty again after I restart my phone.", "", "open", 1, 12 * 60_000, { context: { page: "Saved lists" }, author: { email: null, name: "Ana Costa", anonymous: false } }),
+    req(62, "Can I share a list with my brother?", "", "open", 4, 3 * hour, { author: { email: null, name: "Maya Lin", anonymous: false } }),
   ];
   const comments: Record<string, { id: string; body: string; is_team: number; created_at: number; name: string | null; email: string | null }[]> = {
     req_1: [
@@ -383,6 +387,26 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     return json({ ok: true, requestId: "r_1" });
   }
 
+  if (r === "/today") {
+    const empty = scenario === "quiet";
+    const gone = ((s as any).todayGone ??= new Set<string>()) as Set<string>;
+    const card = (id: string, number: number, title: string, from: string, mins: number, more: object = {}) => ({ id, ref: `YA-${number}`, number, title, status: "open", private: true, from, message: title, at: Date.now() - mins * 60000, screen: null, using: null, people: 1, ...more });
+    const replies = [
+      { ...card("req_61", 61, "My saved lists are empty again after I restart my phone.", "Ana Costa", 12, { screen: "Saved lists", using: "iPhone app 2.4" }), draft: { id: "drf_1", agent: "Claude Code", kind: "bug", cause: "The app clears saved lists each time it opens, because the clean-up for the 2.0 update still runs on every start.", files: ["src/storage.ts", "src/main.tsx"], reply: "Hi Ana, I think I found it. The app is clearing your saved lists when it starts, so it's nothing you did. I'll tell you here when it's fixed.", at: Date.now() - 11 * 60000 } },
+    ];
+    const decide = [{ ...card("req_62", 62, "Can I share a list with my brother?", "Maya Lin", 180, { private: false, people: 4 }), draft: { id: "drf_2", agent: "Claude Code", kind: "idea", cause: "Lists only live on one phone today. Sharing would need accounts, so it's a bigger job. Exporting a list as text already works.", files: ["src/export.ts"], reply: "Hi Maya, not yet, but I've noted it. For now you can open the list, tap Export and send it to your brother as text.", at: Date.now() - 170 * 60000 } }];
+    const live = [{ ...card("req_48", 48, "Bigger text on the task list", "Tom Reed", 60, { private: false, people: 3 }), sha: "4f1c2ab", note: "Bigger text on the task list" }];
+    const keep = <T extends { id: string }>(xs: T[]) => (empty ? [] : xs.filter((x) => !gone.has(x.id)));
+    return json({ agent: scenario === "noagent" ? { name: null, seenAt: null, online: false } : { name: "Claude Code", seenAt: Date.now(), online: scenario !== "asleep" }, replies: scenario === "noagent" ? [] : keep(replies), live: scenario === "noagent" ? [] : keep(live), decide: scenario === "noagent" ? [] : keep(decide), working: [], waiting: scenario === "noagent" ? [...replies, ...decide] : [], waitingCount: scenario === "noagent" ? 2 : 0, repliesThisWeek: 9 });
+  }
+  if ((m = r.match(/^\/drafts\/(drf_\d)\/(send|dismiss)$/)) && method === "POST") {
+    ((s as any).todayGone ??= new Set<string>()).add(m[1] === "drf_1" ? "req_61" : "req_62");
+    return json({ ok: true, notified: 1 });
+  }
+  if ((m = r.match(/^\/live\/([^/]+)$/)) && method === "POST") {
+    ((s as any).todayGone ??= new Set<string>()).add(m[1]);
+    return json({ ok: true, notified: 3 });
+  }
   if (r === "/requests" && method === "GET") {
     const st = q.get("status");
     let list = s.requests.filter((x) => (st && st !== "all" ? x.status === st : x.status !== "merged" && x.status !== "pending"));

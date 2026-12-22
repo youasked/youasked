@@ -1,8 +1,9 @@
 // Incoming webhooks: Telegram (buttons and replies from the team's chat) and GitHub (PRs and
 // commits that mention YA-12), plus the weekly digest.
 import { Hono } from "hono";
-import { loadRequestById, loadRequestByNumber, ref, setStatus } from "./actions";
+import { loadRequestById, loadRequestByNumber, ref, rootOf, setStatus } from "./actions";
 import { aiText } from "./ai";
+import { askIfLive } from "./drafts";
 import { hmacHex, safeEqual } from "./lib";
 import { botTokenFor, esc, loadIntegrations, notifyTeam, tg } from "./notify";
 import { handleBotUpdate, handleSharedUpdate, resolveOwn, type TgUpdate } from "./telegram-bot";
@@ -160,6 +161,12 @@ hooks.post("/github/:id", async (c) => {
       for (const commit of payload.commits ?? []) {
         const numbers = shippedRefs(commit.message);
         if (numbers.length) await ship(numbers, shipNoteFrom(commit.message), `commit ${String(commit.id).slice(0, 7)}`);
+        // "Fix pack cards (YA-43)" names a request without saying it's done. Ask, instead of leaving people waiting.
+        for (const n of mentionedRefs(commit.message).filter((x) => !numbers.includes(x))) {
+          const r = await loadRequestByNumber(env.DB, integ.app_id, n);
+          const root = r && (await rootOf(env.DB, r));
+          if (root && (await askIfLive(env.DB, root, String(commit.id), shipNoteFrom(commit.message)))) results.push(`${ref(root)} asked`);
+        }
       }
     }
   }

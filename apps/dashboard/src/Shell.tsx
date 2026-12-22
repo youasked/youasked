@@ -4,6 +4,7 @@ import { mockEnabled } from "./mock";
 import { Link, navigate, useRoute } from "./router";
 import { appUrl, findApp, useSession } from "./session";
 import { Icon, Mark, Menu, MenuItem, useLoad } from "./ui";
+import type { TodayData } from "./screens/Today";
 
 type Theme = "system" | "light" | "dark";
 
@@ -25,12 +26,13 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
   // Sidebar counts: requests waiting for approval and suggested duplicates.
   const counts = useLoad(
     async () => {
-      if (!app) return { pending: 0, dupes: 0 };
-      const [p, d] = await Promise.all([
+      if (!app) return { pending: 0, dupes: 0, today: 0 };
+      const [p, d, t] = await Promise.all([
         appApi<{ requests: Req[] }>(app.id, "/requests?status=pending").catch(() => ({ requests: [] })),
         appApi<{ pairs: unknown[] }>(app.id, "/duplicates").catch(() => ({ pairs: [] })),
+        appApi<TodayData>(app.id, "/today").catch(() => null),
       ]);
-      return { pending: p.requests.length, dupes: d.pairs.length };
+      return { pending: p.requests.length, dupes: d.pairs.length, today: t ? t.replies.length + t.live.length + t.decide.length : 0 };
     },
     [app?.id, version],
   );
@@ -58,19 +60,25 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
 
   const nav = app
     ? [
-        { to: appUrl(app.id), label: "Inbox", icon: "inbox", badge: pending ? { n: pending, hint: "waiting for approval" } : undefined, exact: true },
+        { to: appUrl(app.id, "/today"), label: "Today", icon: "sun", badge: counts.data?.today ? { n: counts.data.today, hint: "to check" } : undefined },
+        { to: appUrl(app.id), label: "Requests", icon: "inbox", badge: pending ? { n: pending, hint: "waiting for approval" } : undefined, exact: true },
+        { to: appUrl(app.id, "/agents"), label: "Agents", icon: "spark" },
+      ]
+    : [];
+  // Everything set once or looked at now and then, out of the way of the daily screens.
+  const more = app
+    ? [
         { to: appUrl(app.id, "/duplicates"), label: "Duplicates", icon: "dup", badge: dupes ? { n: dupes, hint: "suggested" } : undefined },
         { to: appUrl(app.id, "/heard"), label: "Heard elsewhere", icon: "ear" },
-        { to: appUrl(app.id, "/integrations"), label: "Integrations", icon: "plug" },
         { to: appUrl(app.id, "/board"), label: "Public board", icon: "globe" },
         { to: appUrl(app.id, "/message"), label: "Your message", icon: "chat" },
+        { to: appUrl(app.id, "/integrations"), label: "Integrations", icon: "plug" },
         { to: appUrl(app.id, "/settings"), label: "Settings", icon: "cog" },
       ]
     : [];
   const wsNav = [
     { to: "/team", label: "Team", icon: "users" },
     { to: "/billing", label: "Billing", icon: "card" },
-    { to: "/assistants", label: "AI assistants", icon: "plug" },
   ];
   const active = (to: string, exact?: boolean) => (exact ? path === to || path.startsWith(to + "/r/") : path === to || path.startsWith(to + "/"));
 
@@ -92,7 +100,7 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
         <>
           <div className="menu-note">Apps in {ws!.workspace.name}</div>
           {ws!.apps.map((a) => (
-            <MenuItem key={a.id} active={a.id === app?.id} onClick={() => { close(); navigate(appUrl(a.id)); }}>
+            <MenuItem key={a.id} active={a.id === app?.id} onClick={() => { close(); navigate(appUrl(a.id, "/today")); }}>
               {a.name}
             </MenuItem>
           ))}
@@ -147,6 +155,16 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
             </Link>
           ))}
         </nav>
+        {more.length > 0 && <div className="side-label">{app!.name}</div>}
+        <nav aria-label="More for this app">
+          {more.map((n) => (
+            <Link key={n.to} to={n.to} className="nav-item" aria-current={active(n.to) ? "page" : undefined}>
+              <Icon name={n.icon} />
+              <span>{n.label}</span>
+              {n.badge && <em className="count quiet" title={`${n.badge.n} ${n.badge.hint}`}>{n.badge.n}</em>}
+            </Link>
+          ))}
+        </nav>
         <div className="side-label">Workspace</div>
         <nav aria-label="Workspace">
           {wsNav.map((n) => (
@@ -183,19 +201,15 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
       </div>
 
       <nav className="tabbar" aria-label="Main">
-        {nav.slice(0, 3).map((n) => (
+        {nav.map((n) => (
           <Link key={n.to} to={n.to} className="tab" aria-current={active(n.to, n.exact) ? "page" : undefined}>
             <span className="tab-icon">
               <Icon name={n.icon} size={21} />
               {n.badge && <em className="dot" />}
             </span>
-            {n.label === "Heard elsewhere" ? "Heard" : n.label}
+            {n.label}
           </Link>
         ))}
-        <Link to={appUrl(app?.id ?? "", "/integrations")} className="tab" aria-current={path.endsWith("/integrations") ? "page" : undefined}>
-          <span className="tab-icon"><Icon name="plug" size={21} /></span>
-          Integrations
-        </Link>
         <button className="tab" onClick={() => setSheet(true)}>
           <span className="tab-icon"><Icon name="menu" size={21} /></span>
           More
@@ -218,7 +232,7 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
             </div>
             <div className="sheet-group">
               <div className="side-label">{app?.name ?? "App"}</div>
-              {nav.slice(3).map((n) => (
+              {more.map((n) => (
                 <Link key={n.to} to={n.to} className="nav-item" aria-current={active(n.to) ? "page" : undefined}>
                   <Icon name={n.icon} /><span>{n.label}</span>
                 </Link>

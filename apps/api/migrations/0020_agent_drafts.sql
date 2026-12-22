@@ -1,0 +1,40 @@
+-- The developer's own coding agent reads a new message, looks at the code and leaves a draft for the team to check.
+-- One row per message (request + the time of the message it answers), so no message is ever picked up twice.
+--   working    an agent has it (claimed_at is the lease)
+--   ready      waiting for the team
+--   sent       the team sent it (comment_id is the reply)
+--   dismissed  the team said not now
+--   failed     the agent gave up; picked up once more, then left alone
+CREATE TABLE drafts (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL,
+  request_id TEXT NOT NULL,
+  seen_at INTEGER NOT NULL,
+  state TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  kind TEXT,
+  cause TEXT,
+  files TEXT,
+  body TEXT,
+  attempts INTEGER NOT NULL DEFAULT 1,
+  comment_id TEXT,
+  claimed_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX drafts_message ON drafts (request_id, seen_at);
+CREATE INDEX drafts_app_state ON drafts (app_id, state, updated_at DESC);
+
+-- A commit on the main branch named a request without saying "closes", so nobody was told. Ask the team if it's live.
+CREATE TABLE live_checks (
+  request_id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL,
+  sha TEXT NOT NULL,
+  note TEXT,
+  state TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX live_checks_app ON live_checks (app_id, state);
+
+-- When `npx youasked watch` last checked in, and which agent it runs.
+ALTER TABLE apps ADD COLUMN agent_seen_at INTEGER;
+ALTER TABLE apps ADD COLUMN agent_name TEXT;

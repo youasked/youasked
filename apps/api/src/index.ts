@@ -37,6 +37,7 @@ import { appUserId, cleanText, decodeBase64Url, newId, replierName, safeEqual, s
 import { deliver, handleEmail, inboundProof, inboxAddress, inboxDomain, logAddress, newInboxToken, type SetupMessage } from "./inbox";
 import { checkSender, cleanSenderAddress, setSender } from "./sender";
 import type { Mail } from "./mail";
+import drafts from "./drafts";
 import quality, { findSimilar, purgeRequest, unsubscribe } from "./quality";
 import { removeRequests, upsertRequests } from "./semantic";
 import { guardContent, limitIp, overLimit, reject } from "./spam";
@@ -1091,6 +1092,7 @@ admin.delete("/integrations/:kind", async (c) => {
 
 app.use("/v1/admin/*", cors({ origin: "*", allowHeaders: ["authorization", "content-type"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"] }));
 app.route("/v1/admin", agent);
+app.route("/v1/admin", drafts);
 app.route("/v1/admin", quality({ announce: announceNew }));
 app.route("/v1", unsubscribe);
 app.route("/v1/admin", build);

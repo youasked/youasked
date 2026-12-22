@@ -16,6 +16,7 @@ import { Integrations } from "./screens/Integrations";
 import { Board } from "./screens/Board";
 import { Settings } from "./screens/Settings";
 import { MessageSetup } from "./screens/Message";
+import { Today } from "./screens/Today";
 import { Team } from "./screens/Team";
 import { Billing } from "./screens/Billing";
 import { Connect } from "./screens/Connect";
@@ -115,13 +116,13 @@ function Page({ path }: { path: string }) {
   const { ws } = useSession();
   const seg = path.split("/").filter(Boolean);
 
-  if (seg.length === 0) return <Redirect to={ws!.apps[0] ? appUrl(ws!.apps[0].id) : "/new"} />;
+  if (seg.length === 0) return <Redirect to={ws!.apps[0] ? appUrl(ws!.apps[0].id, "/today") : "/new"} />;
   if (seg[0] === "new") return <CreateApp />;
   if (seg[0] === "claim") return <Claim />;
   if (seg[0] === "invite") return <Invite />;
   if (seg[0] === "billing") return <Billing />;
   if (seg[0] === "team") return <Team />;
-  if (seg[0] === "assistants") return <Assistants />;
+  if (seg[0] === "assistants") return ws!.apps[0] ? <Redirect to={appUrl(ws!.apps[0].id, "/agents")} /> : <Assistants />;
   if (seg[0] === "a" && seg[1]) {
     const app = findApp(ws, seg[1]);
     if (!app) {
@@ -132,6 +133,8 @@ function Page({ path }: { path: string }) {
       );
     }
     const sub = seg[2];
+    if (sub === "today") return <Today key={app.id} app={app} />;
+    if (sub === "agents") return <Assistants key={app.id} app={app} />;
     // Private mode: one-to-one conversations instead of a request board.
     if (app.privateMode && !sub) return <Conversations app={app} />;
     if (app.privateMode && sub === "r" && seg[3]) return <Conversations app={app} selectedId={seg[3]} />;

@@ -4,6 +4,7 @@ import { ref } from "./actions";
 import { appUserId } from "./lib";
 import { decryptToken, encryptToken } from "./crypto";
 import { clientLine } from "./client-info";
+import type { DraftView } from "./drafts";
 import { parseContext, type Env, type Integration, type RequestRow, type Status, type TelegramConfig, type WebhookConfig } from "./types";
 
 type Author = { name: string | null; email: string | null; is_anon: number; external_id?: string } | null;
@@ -29,7 +30,9 @@ export type TeamEvent =
       previous: Status;
       via: string;
       notified: number;
-    };
+    }
+  /** The developer's own agent read a message and left a reply to check (drafts.ts). */
+  | { kind: "draft"; appName: string; request: RequestRow; draft: DraftView; from: string | null };
 
 const STATUS_WORD: Record<string, string> = {
   open: "Open",
@@ -205,6 +208,24 @@ export function requestCard(
   return { text: lines.join("\n"), reply_markup: { inline_keyboard: [statusRow, second, third].filter((row) => row.length) } };
 }
 
+/** A draft to check: what it probably is, the reply, and Send. Replying to this message sends your own words instead. */
+export function draftCard(r: RequestRow, d: DraftView, from: string | null, done?: string) {
+  const name = from ? from.split(/\s+/)[0] : "this person";
+  const lines = [
+    `✍️ <b>${esc(d.agent)}</b> on ${ref(r)} · ${esc(clip(r.title, 80))}`,
+    d.cause ? `\n<b>${d.kind === "bug" ? "Likely cause" : "What it found"}:</b> ${esc(clip(d.cause, 600))}` : "",
+    d.reply ? `\n<b>Reply for you to check:</b>\n“${esc(d.reply)}”` : "\nNothing to send.",
+    done ? `\n${done}` : d.reply ? `\n<i>${r.private ? `Only ${esc(name)} will see it.` : "Everyone who asked will see it."} To change it, reply to this message with your own words.</i>` : "",
+  ];
+  const row: Button[] = done
+    ? []
+    : [
+        ...(d.reply ? [{ text: "✅ Send reply", callback_data: `ds:${r.id}:${d.id}` }] : [{ text: "📁 Close", callback_data: `s:${r.id}:closed` }]),
+        { text: "Not now", callback_data: `dx:${r.id}:${d.id}` },
+      ];
+  return { text: lines.filter(Boolean).join("\n"), reply_markup: { inline_keyboard: row.length ? [row] : [] } };
+}
+
 async function rememberMessage(env: Env, chatId: string, messageId: number | undefined, requestId: string, action = "card") {
   if (!messageId) return;
   await env.DB.prepare(
@@ -227,6 +248,8 @@ async function sendTelegram(env: Env, cfg: TelegramConfig, e: TeamEvent) {
   } else if (e.kind === "comment") {
     text = `💬 <b>${esc(who(e.author))}</b> on ${ref(e.request)} · ${esc(clip(e.request.title, 80))}\n“${esc(clip(e.body, 800))}”`;
     reply_markup = { inline_keyboard: [[{ text: "💬 Reply", callback_data: `r:${e.request.id}` }]] };
+  } else if (e.kind === "draft") {
+    ({ text, reply_markup } = draftCard(e.request, e.draft, e.from));
   } else {
     const shipped = e.status === "shipped";
     text = [
@@ -281,6 +304,7 @@ function plainText(e: TeamEvent): string {
     return `New request in ${e.appName} · ${ref(e.request)}: ${e.request.title} (${who(e.author)})${where ? `\n📍 ${where}` : ""}${files}`;
   }
   if (e.kind === "comment") return `${who(e.author)} commented on ${ref(e.request)} (${e.request.title}): ${clip(e.body, 400)}`;
+  if (e.kind === "draft") return `${e.draft.agent} left a reply to check on ${ref(e.request)} (${e.request.title})${e.draft.cause ? `: ${clip(e.draft.cause, 300)}` : ""}`;
   return `${ref(e.request)} (${e.request.title}) → ${STATUS_WORD[e.status]} via ${e.via}`;
 }
 

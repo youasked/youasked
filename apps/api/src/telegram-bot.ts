@@ -14,8 +14,9 @@ import {
 } from "./actions";
 import { fail, requireApp, type AppEnv } from "./app-auth";
 import { buildFor, githubReady, handoff } from "./build";
+import { dismissDraft, draftView, sendDraft, type DraftRow } from "./drafts";
 import { cleanText, newId } from "./lib";
-import { esc, openBotToken, requestCard, rememberMessage, tg, tgUpload } from "./notify";
+import { draftCard, esc, openBotToken, requestCard, rememberMessage, tg, tgUpload } from "./notify";
 import { STATUSES, type AppRow, type Env, type Status, type TelegramConfig } from "./types";
 
 export const SHARED_BOT = "youasked_bot";
@@ -86,6 +87,25 @@ export async function handleBotUpdate(
         const { linked } = await mergeRequests(env.DB, r, into, mail);
         toast = linked ? `Linked to ${ref(into)}. They keep their own conversation.` : `Merged into ${ref(into)}.`;
       }
+    } else if (action === "ds" || action === "dx") {
+      const out = action === "ds" ? await sendDraft(env.DB, target.appId, arg, mail) : null;
+      const gone = action === "dx" ? !(await dismissDraft(env.DB, target.appId, arg)) : false;
+      const said = out
+        ? out.ok
+          ? `✓ Sent to ${out.notified} ${out.notified === 1 ? "person" : "people"} in the app.`
+          : out.error === "new_message"
+            ? "They wrote again, so this reply is out of date. A new one is on its way."
+            : "This one has already been answered."
+        : gone
+          ? "This one has already been answered."
+          : "Left for later. It's still in YouAsked.";
+      await tg(env, token, "answerCallbackQuery", { callback_query_id: cq.id, text: said });
+      const row = await env.DB.prepare("SELECT * FROM drafts WHERE id = ? AND app_id = ?").bind(arg, target.appId).first<DraftRow>();
+      if (row && cq.message) {
+        const done = draftCard(r, draftView(row), null, esc(said));
+        await tg(env, token, "editMessageText", { chat_id: target.chatId, message_id: cq.message.message_id, text: done.text, parse_mode: "HTML", disable_web_page_preview: true, reply_markup: done.reply_markup });
+      }
+      return;
     } else if (action === "b") {
       await tg(env, token, "answerCallbackQuery", { callback_query_id: cq.id, text: "Writing the prompt…" });
       await sendBuildPrompt(env, origin, token, target, r, cq.message?.message_id);

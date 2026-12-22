@@ -193,6 +193,9 @@ export class ApiError extends Error {
 export function explain(e: unknown): string {
   if (!(e instanceof ApiError)) return "Something went wrong on our side of the screen. Check your connection and try again.";
   const known: Record<string, string> = {
+    new_message: "They wrote again, so this reply is out of date. Your agent will look at the new message.",
+    already_answered: "This one has already been answered.",
+    already_done: "This one has already been dealt with.",
     unauthorized: "You are signed out. Sign in again to continue.",
     not_found: "That no longer exists. It may have been deleted or merged.",
     bad_bot_token: "That doesn't look like a Telegram bot token. Copy it again from @BotFather.",

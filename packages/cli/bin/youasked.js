@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { doctor, openDashboard } from "../src/doctor.js";
 import { init } from "../src/init.js";
 import { bold, cyan, dim, say } from "../src/ui.js";
+import { watch } from "../src/watch.js";
 
 const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
@@ -11,6 +12,7 @@ ${bold("youasked")} ${dim(`v${VERSION}`)}  feature requests your users can vote 
 
 ${bold("Usage")}
   npx youasked ${cyan("init")}      add YouAsked to this project
+  npx youasked ${cyan("watch")}     when someone writes in, your coding agent drafts a reply for you to check
   npx youasked ${cyan("doctor")}    check keys, install and API connection
   npx youasked ${cyan("open")}      print your dashboard URL
 
@@ -20,6 +22,11 @@ ${bold("Options for init")}
   --key ya_pub_…     reuse an existing app instead of creating one
   --secret ya_sec_…  its secret key
   --api <url>        use a different API server
+
+${bold("Options for watch")}
+  --agent codex      use Codex (the default is Claude Code)
+  --since 3d         also look at messages from the last 3 days (default 24h)
+  --once             handle what is waiting, then stop
 `;
 
 /** @returns {{ command: string | undefined, flags: Record<string, string | boolean> }} */
@@ -28,7 +35,7 @@ function parse(/** @type {string[]} */ argv) {
   const flags = {};
   /** @type {string[]} */
   const rest = [];
-  const valued = new Set(["key", "secret", "api"]);
+  const valued = new Set(["key", "secret", "api", "agent", "since"]);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "-y") flags.yes = true;
@@ -52,6 +59,7 @@ const cwd = process.cwd();
 if (flags.version) say(VERSION);
 else if (flags.help || !command || command === "help") say(HELP);
 else if (command === "init") await init({ flags, cwd });
+else if (command === "watch") await watch({ flags, cwd });
 else if (command === "doctor") await doctor({ flags, cwd });
 else if (command === "open") await openDashboard({ flags });
 else {
