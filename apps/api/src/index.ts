@@ -11,6 +11,7 @@ import {
   loadRequestById,
   mergeRequests,
   needsReply,
+  stuckAfterFix,
   rootOf,
   setDone,
   setStatus,
@@ -23,6 +24,7 @@ import { adminMovedPage } from "./admin-moved";
 import agent from "./agent";
 import auth, { dashboardBase } from "./auth";
 import { cli } from "./cli-connect";
+import { pictureForAgent } from "./pictures";
 import { stripeHook } from "./billing";
 import { createDash } from "./dash";
 import { createMcp } from "./mcp";
@@ -709,6 +711,7 @@ function conversationFields(r: RequestRow & LastMessageCols) {
   return {
     last: lastMessage(r),
     needsReply: needsReply(r),
+    stuck: stuckAfterFix(r),
     closedAt: r.closed_at ?? null,
     linkedTo: r.linked_to ?? null,
     linkedCount: r.linked_count ?? 0,
@@ -1112,6 +1115,11 @@ app.route("/v1/dash", createDash((req, env, ctx) => app.fetch(req, env, ctx)));
 app.get("/v1/uploads/:id", async (c) => {
   const id = c.req.param("id");
   if (!/^upl_[a-z0-9]{24}$/.test(id)) fail(404, "not_found");
+  // The smaller copy a coding agent gets. One fixed size, so a link can't be used to make endless versions.
+  if (c.req.query("for") === "agent") {
+    const small = await pictureForAgent(c.env, id);
+    if (small) return new Response(small.bytes, { headers: { "content-type": small.type, "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" } });
+  }
   const object = await c.env.UPLOADS.get(id);
   if (!object) fail(404, "not_found");
   return new Response(object.body, {

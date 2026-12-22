@@ -166,7 +166,7 @@ export async function saveOutcome(db: D1Database, r: RequestRow, userId: string,
 }
 
 const drafts = new Hono<AppEnv>();
-for (const p of ["/agent/*", "/today", "/drafts/*", "/live/*"]) drafts.use(p, requireApp);
+for (const p of ["/agent/*", "/today", "/brief", "/drafts/*", "/live/*"]) drafts.use(p, requireApp);
 
 // ---------------------------------------------------------------- the agent's side
 
@@ -303,9 +303,50 @@ const card = (r: Conv) => {
 };
 
 /** Everything that wants a decision, and nothing else. */
-drafts.get("/today", async (c) => {
+drafts.get("/today", async (c) => c.json(await today(c.env.DB, c.get("app"))));
+
+/** The same picture in words, for the person's coding agent: "anything I should know?" */
+drafts.get("/brief", async (c) => {
   const app = c.get("app");
-  const db = c.env.DB;
+  const d = await today(c.env.DB, app);
+  // Someone the last fix didn't help comes first, then whoever wrote last.
+  const people = [...d.replies, ...d.decide, ...d.working, ...d.waiting].sort((a, b) => Number(b.stuck) - Number(a.stuck) || b.at - a.at);
+  const shown = people.slice(0, 8);
+  const pics = new Map<string, number>();
+  if (shown.length) {
+    const { results } = await c.env.DB.prepare(
+      // Pictures they sent, with the first message or a later one. Not the ones the team sent back.
+      `SELECT r.id, (SELECT COUNT(*) FROM uploads WHERE request_id = r.id AND comment_id IS NULL)
+              + (SELECT COUNT(*) FROM uploads u JOIN comments m ON m.id = u.comment_id WHERE m.request_id = r.id AND m.is_team = 0) AS n
+       FROM requests r WHERE r.id IN (${shown.map(() => "?").join(",")})`,
+    )
+      .bind(...shown.map((p) => p.id))
+      .all<{ id: string; n: number }>();
+    for (const p of results) pics.set(p.id, p.n);
+  }
+  const waiting = d.replies.length + d.decide.length + d.working.length + d.waitingCount;
+  const drafted = new Set([...d.replies, ...d.decide].filter((x) => x.draft.reply).map((x) => x.id));
+  const quote = (s: string) => `"${s.replace(/\s+/g, " ").trim().slice(0, 160)}${s.trim().length > 160 ? "…" : ""}"`;
+  const lines = [
+    `${app.name}: ${waiting ? `${count(waiting, "person", "people")} waiting for an answer` : "nobody is waiting for an answer"}.`,
+    ...shown.map((p) => {
+      const facts = [p.from ?? "Someone", ago(p.at), p.screen ? `on ${p.screen}` : "", pics.get(p.id) ? count(pics.get(p.id)!, "picture") : "", drafted.has(p.id) ? "a reply is drafted" : ""].filter(Boolean).join(", ");
+      return `- ${p.ref} (${facts})${p.stuck ? ` STILL STUCK after the fix${p.fixAt ? ` on ${new Date(p.fixAt).toISOString().slice(0, 10)}` : ""}` : ""}: ${quote(p.message || p.title)}`;
+    }),
+    ...(waiting > shown.length ? [`- and ${waiting - shown.length} more: list_requests with status needs_reply.`] : []),
+    ...d.live.slice(0, 5).map((l) => `- ${l.ref} may be live: commit ${l.sha} mentions ${quote(l.title)}. ${count(l.people, "person", "people")} asked for it and nobody has been told.`),
+    ...(d.pendingCount ? [`- ${count(d.pendingCount, "request")} to approve before showing on the public board.`] : []),
+    ...(d.workingThisWeek ? [`- This week ${count(d.workingThisWeek, "person", "people")} said a fix worked.`] : []),
+  ];
+  return c.json({ text: lines.join("\n"), waiting, stuck: people.filter((p) => p.stuck).length, live: d.live.length, first: shown[0]?.ref ?? null });
+});
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const ago = (at: number) => {
+  const m = Math.max(1, Math.round((Date.now() - at) / 60_000));
+  return m < 60 ? `${m}m ago` : m < 48 * 60 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)} days ago`;
+};
+
+async function today(db: D1Database, app: { id: string }) {
   const t = Date.now();
   const [people, rows, live, told, works, agentRow, pending] = await Promise.all([
     waiting(db, app.id),
@@ -334,7 +375,7 @@ drafts.get("/today", async (c) => {
     else if (d?.state !== "dismissed") undrafted.push(card(r));
   }
   const seen = agentRow?.agent_seen_at ?? null;
-  return c.json({
+  return {
     agent: { name: seen ? (AGENTS[agentRow?.agent_name ?? ""] ?? "Your agent") : null, seenAt: seen, online: Boolean(seen && seen > t - AGENT_ONLINE_MS) },
     replies,
     live: live.results.map((r) => ({ ...card(r), sha: r.live_sha.slice(0, 7), note: r.live_note, at: r.live_at, asks: Boolean(r.live_bug) })),
@@ -347,8 +388,8 @@ drafts.get("/today", async (c) => {
     pendingCount: pending?.n ?? 0,
     repliesThisWeek: told?.n ?? 0,
     workingThisWeek: works?.n ?? 0,
-  });
-});
+  };
+}
 
 const SEND_STATUS = { not_found: 404, already_done: 409, new_message: 409, already_answered: 409, body_required: 400 } as const;
 

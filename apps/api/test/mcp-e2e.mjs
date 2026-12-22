@@ -3,6 +3,7 @@
 //   node test/mcp-e2e.mjs run                 (DCR -> authorize -> consent -> token -> MCP -> refresh -> revoke)
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
+import { crc32, deflateSync } from "node:zlib";
 import { buildSeedSql } from "../scripts/seed-demo.mjs";
 
 const API = process.env.API ?? "http://localhost:18744";
@@ -39,6 +40,20 @@ const rpc = async (token, method, params) => {
   const text = await res.text();
   return { status: res.status, headers: res.headers, json: text ? JSON.parse(text) : null };
 };
+/** A png of flat blocks, stored without compression: megabytes in, like a real phone screenshot. */
+function bigPng(w, h) {
+  const chunk = (type, data) => {
+    const b = Buffer.concat([Buffer.from(type), data]);
+    const out = Buffer.alloc(b.length + 8);
+    out.writeUInt32BE(data.length, 0), b.copy(out, 4), out.writeUInt32BE(crc32(b), b.length + 4);
+    return out;
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(w, 0), head.writeUInt32BE(h, 4), head.set([8, 2, 0, 0, 0], 8);
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) raw.fill(((x >> 6) * 37 + (y >> 5) * 91) % 256, y * (w * 3 + 1) + 1 + x * 3, y * (w * 3 + 1) + 4 + x * 3);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", deflateSync(raw, { level: 0 })), chunk("IEND", Buffer.alloc(0))]);
+}
 const call = async (token, name, args = {}) => {
   const r = await rpc(token, "tools/call", { name, arguments: args });
   const res = r.json?.result;
@@ -170,11 +185,13 @@ console.log("== MCP protocol");
   ok((await rpc(AT, "ping")).json.result !== undefined, "ping");
   const list = (await rpc(AT, "tools/list")).json.result.tools;
   const names = list.map((t) => t.name);
-  ok(names.length === 11 && ["list_apps", "list_requests", "get_request", "next_request", "build_prompt", "reply", "draft_reply", "set_status", "merge", "search", "digest"].every((n) => names.includes(n)), "tools/list has the eleven tools", names.join(","));
+  ok(names.length === 12 && ["catch_up", "list_apps", "list_requests", "get_request", "next_request", "build_prompt", "reply", "draft_reply", "set_status", "merge", "search", "digest"].every((n) => names.includes(n)), "tools/list has the eleven tools", names.join(","));
   ok(list.every((t) => t.title && ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"].every((h) => typeof t.annotations?.[h] === "boolean")), "every tool has a title and all four annotations");
   ok(list.filter((t) => t.name !== "list_apps").every((t) => "app" in t.inputSchema.properties), "every tool except list_apps takes an optional app");
   const hint = (n, k) => list.find((t) => t.name === n).annotations[k];
-  ok(hint("merge", "destructiveHint") && hint("set_status", "destructiveHint") && !hint("reply", "destructiveHint") && hint("list_requests", "readOnlyHint") && !hint("reply", "readOnlyHint"), "annotations match the plan");
+  ok(hint("merge", "destructiveHint") && hint("set_status", "destructiveHint") && hint("reply", "destructiveHint") && hint("list_requests", "readOnlyHint") && !hint("reply", "readOnlyHint"), "annotations match the plan");
+  const asks = list.filter((t) => t._meta?.["anthropic/requiresUserInteraction"] === true).map((t) => t.name).sort();
+  ok(asks.join() === "reply,set_status", "everything that reaches real people makes Claude ask first, and nothing else does", asks.join());
   ok((await rpc(AT, "nope/nothing")).json.error.code === -32601, "unknown method is a JSON-RPC error");
   ok((await fetch(`${API}/mcp`, { headers: { authorization: `Bearer ${AT}` } })).status === 405, "GET /mcp is 405 (stateless, no stream)");
   const evilOrigin = await fetch(`${API}/mcp`, { method: "POST", headers: { origin: "https://evil.example", authorization: `Bearer ${AT}`, "content-type": "application/json" }, body: "{}" });
@@ -209,9 +226,21 @@ console.log("== tools against seeded data");
       await person(key, `/requests/${made.request.id}/comments`, { body: "Here it is again", attachments: [await up()] });
       return `YA-${made.request.number}`;
     };
-    const same = (r) => r.images.length === 2 && r.images.every((i) => i.mimeType === "image/png" && Buffer.from(i.data, "base64").equals(PNG)) && /Screenshot, sent with their first message/.test(r.text) && /Screenshot, sent by them on/.test(r.text) && /pictures below come from end users/.test(r.text);
+    const same = (r) => r.images.length === 2 && r.images.every((i) => i.mimeType === "image/png" && Buffer.from(i.data, "base64").equals(PNG)) && /(Picture 1 of 2|Screenshot), sent with their first message/.test(r.text) && /(Picture 2 of 2|Screenshot), sent by them on/.test(r.text) && /pictures below come from end users/.test(r.text);
     const seen = await call(AT, "get_request", { app: mine.id, request: await send(mine.publicKey) });
     ok(same(seen), "get_request shows the agent the actual screenshots", JSON.stringify(seen).slice(0, 500));
+    // A phone screenshot is far bigger than an assistant will take from a tool: about 150,000 characters in the Claude app.
+    const big = bigPng(1170, 560);
+    const upBig = async () => (await person(mine.publicKey, "/uploads", big, "image/png")).id;
+    const heavy = await person(mine.publicKey, "/requests", { title: "Everything is tiny on my phone", body: "", attachments: [await upBig(), await upBig()] });
+    for (let i = 0; i < 2; i++) await person(mine.publicKey, `/requests/${heavy.request.id}/comments`, { body: `Another one ${i}`, attachments: [await upBig()] });
+    const n = `YA-${heavy.request.number}`;
+    const many = await call(AT, "get_request", { app: mine.id, request: n });
+    const size = (r) => r.text.length + r.images.reduce((t, i) => t + i.data.length, 0);
+    ok(big.length > 1_000_000 && many.images.length === 3 && size(many) < 150_000, "big screenshots are shrunk so the whole answer fits", `${big.length} bytes in, ${many.images.length} pictures, ${size(many)} characters out. ${many.text.slice(-300)}`);
+    ok(/1 other picture in this conversation/.test(many.text), "and it says when there are more");
+    const one = await call(AT, "get_request", { app: mine.id, request: n, picture: 1 });
+    ok(one.images.length === 1 && /Picture 1 of 4/.test(one.text) && size(one) < 150_000, "the agent can ask for one of them", one.text.slice(-200));
     const local = spawn(process.execPath, [new URL("../../../packages/mcp/dist/index.js", import.meta.url).pathname], { env: { ...process.env, YOUASKED_SECRET_KEY: madeApp.secretKey, YOUASKED_API_URL: API }, stdio: ["pipe", "pipe", "inherit"] });
     let buf = "";
     local.stdout.on("data", (d) => (buf += d));
@@ -224,13 +253,27 @@ console.log("== tools against seeded data");
     const two = buf.split("\n").filter(Boolean).map((l) => JSON.parse(l)).find((m) => m.id === 2)?.result?.content ?? [];
     ok(same({ images: two.filter((x) => x.type === "image"), text: two.map((x) => x.text ?? "").join("\n") }), "and so does the connector that runs on your computer", buf.slice(-500));
   }
+  {
+    // "Anything I should know?": every app in one answer, whoever a fix didn't help first.
+    const up = await call(AT, "catch_up");
+    ok(up.text.startsWith(`Connected as ${EMAIL}.`) && up.text.includes("Orbit Habits (demo): ") && /YA-\d+ \(.*picture.*\): "/.test(up.text) && /Next: get_request with YA-\d+/.test(up.text), "catch_up says who is waiting, that they sent a picture, and what to do next", up.text);
+    ok(!/@/.test(up.text.replace(EMAIL, "")), "without anyone's email address", up.text);
+    const only = await call(AT, "catch_up", { app: "Orbit Habits (demo)" });
+    ok(!only.isError && only.text.split("Orbit").length === 2, "catch_up can look at just one app", only.text);
+    const grouped = await call(AT, "list_requests", { status: "all", with_messages: true });
+    ok(/wrote: /.test(grouped.text) && grouped.text.length < 45_000, "list_requests can give what people wrote, to group them by", grouped.text.slice(0, 600));
+    const p1 = await call(AT, "list_requests", { status: "all", limit: 2 });
+    const p2 = await call(AT, "list_requests", { status: "all", limit: 2, page: 2 });
+    const refs = (r) => r.text.match(/^YA-\d+/gm) ?? [];
+    ok(/more \(page 2\)/.test(p1.text) && refs(p1).length === 2 && refs(p2).length > 0 && !refs(p1).some((x) => refs(p2).includes(x)), "and the next page carries on where the last stopped", p1.text);
+  }
   ok(/Dark theme please/.test((await call(AT, "search", { query: "dark theme" })).text), "search finds the near-duplicate");
   ok(/Home screen widget|Export|Add a dark/.test((await call(AT, "next_request", { count: 2 })).text), "next_request");
   ok(/Top asks right now/.test((await call(AT, "digest", { days: 30 })).text), "digest");
   ok(/closes YA-4/.test((await call(AT, "build_prompt", { request: "YA-4" })).text), "build_prompt");
   const beforeDraft = (await call(AT, "get_request", { request: "YA-4" })).text;
   const dr = await call(AT, "draft_reply", { request: "YA-4", message: "A draft nobody should see yet.", cause: "Only for the team.", kind: "idea" });
-  ok(/nothing has been sent/.test(dr.text ?? "") && (await call(AT, "get_request", { request: "YA-4" })).text === beforeDraft, "draft_reply saves a draft and posts nothing", JSON.stringify(dr));
+  ok(/Nothing has been sent/.test(dr.text ?? "") && (await call(AT, "get_request", { request: "YA-4" })).text === beforeDraft, "draft_reply saves a draft and posts nothing", JSON.stringify(dr));
   const rep = await call(AT, "reply", { request: "YA-4", message: "Thanks, we are looking at widgets." });
   ok(/Replied on YA-4\. [1-9]\d* /.test(rep.text.replace(/people/, "")) || /Replied on YA-4/.test(rep.text), "reply (write)", rep.text);
   ok(/Thanks, we are looking at widgets/.test((await call(AT, "get_request", { request: "YA-4" })).text) && /\[team\]/.test((await call(AT, "get_request", { request: "YA-4" })).text), "the reply is stored as a team comment");
@@ -305,7 +348,7 @@ console.log("== official MCP SDK client");
   const client = new Client({ name: "sdk-check", version: "0" });
   await client.connect(new StreamableHTTPClientTransport(new URL(`${API}/mcp`), { requestInit: { headers: { authorization: `Bearer ${c.tokens.access_token}` } } }));
   const tools = (await client.listTools()).tools;
-  ok(tools.length === 11 && tools.every((t) => t.title), "SDK client connects and lists tools");
+  ok(tools.length === 12 && tools.every((t) => t.title), "SDK client connects and lists tools");
   const r = await client.callTool({ name: "digest", arguments: {} });
   ok(!r.isError && /Orbit Habits/.test(r.content[0].text), "SDK client calls a tool");
   await client.close();

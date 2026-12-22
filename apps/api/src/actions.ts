@@ -34,6 +34,9 @@ export function needsReply(r: RequestRow & Partial<LastMessageCols>): boolean {
   return true;
 }
 
+/** They said a fix didn't help, and no newer fix has gone out since. */
+export const stuckAfterFix = (r: RequestRow) => Boolean(r.stuck_at && !r.closed_at && r.stuck_at > (r.shipped_at ?? 0));
+
 export async function loadRequestById(db: D1Database, appId: string, id: string): Promise<RequestRow | null> {
   return db.prepare("SELECT * FROM requests WHERE id = ? AND app_id = ?").bind(id, appId).first<RequestRow>();
 }

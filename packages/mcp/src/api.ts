@@ -66,6 +66,7 @@ export function createApi(secretKey: string, baseUrl = DEFAULT_API) {
       ),
     reply: (id: string, body: string, attachments: string[] = []) =>
       call<{ id: string; notified: number }>("POST", `/requests/${id}/comments`, { body, ...(attachments.length ? { attachments } : {}) }),
+    brief: () => call<{ text: string; waiting: number; stuck: number; live: number; first: string | null }>("GET", "/brief"),
     draft: (id: string, d: { reply: string; cause: string; kind: string }) => call<{ ok: true }>("POST", "/agent/draft", { request: id, ...d }),
     /** Stores an image (png, jpeg or webp, up to 2 MB) on the app, for the next reply. Returns its upload id. */
     upload: async (bytes: Uint8Array, type: string) => {

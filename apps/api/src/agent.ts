@@ -2,7 +2,7 @@
 // search by text, and summarise the week. Same secret-key auth as the rest of /v1/admin.
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { LAST_MESSAGE_SQL, loadRequestById, loadRequestByNumber, needsReply, ref, type LastMessageCols } from "./actions";
+import { LAST_MESSAGE_SQL, loadRequestById, loadRequestByNumber, needsReply, ref, type LastMessageCols, stuckAfterFix } from "./actions";
 import { appUserId, cleanText, similarity } from "./lib";
 import { parseContext, type AppRow, type Env, type RequestRow } from "./types";
 import { clientLine } from "./client-info";
@@ -38,6 +38,7 @@ const summary = (r: RequestRow) => ({
   createdAt: r.created_at,
   updatedAt: r.updated_at,
   private: Boolean(r.private),
+  stuck: stuckAfterFix(r),
   linkedTo: r.linked_to ?? null,
 });
 

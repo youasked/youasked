@@ -22,6 +22,7 @@
   ],
   // Screenshots attached to requests. Create the bucket once with `wrangler r2 bucket create youasked-uploads`;
   // `wrangler dev` simulates it locally without that.
+  "images": { "binding": "IMAGES" },
   "r2_buckets": [{ "binding": "UPLOADS", "bucket_name": "youasked-uploads" }],
   // Duplicate catching by meaning. Create the index once (384 dims, cosine) with:
   //   wrangler vectorize create youasked-requests --dimensions=384 --metric=cosine

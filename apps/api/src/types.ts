@@ -5,6 +5,8 @@ export type Env = {
   TELEGRAM_API?: string;
   /** Screenshots attached to requests. */
   UPLOADS: R2Bucket;
+  /** Cloudflare Images, for the smaller copies agents get (pictures.ts). Optional for self-hosting. */
+  IMAGES?: ImagesBinding;
 
   /** Public URLs. Defaults: https://youasked.dev, https://app.youasked.dev, https://api.youasked.dev */
   SITE_URL?: string;
