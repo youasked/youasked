@@ -18,6 +18,10 @@ export type RequestSummary = {
   createdAt: number;
   updatedAt?: number;
   author?: { email: string | null; name: string | null; anonymous: boolean };
+  /** They said the last fix didn't help: what was tried, and their words. */
+  stuck?: boolean;
+  tried?: string | null;
+  said?: string | null;
 };
 
 export class ApiError extends Error {

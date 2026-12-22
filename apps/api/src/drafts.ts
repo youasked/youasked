@@ -151,7 +151,7 @@ export async function saveOutcome(db: D1Database, r: RequestRow, userId: string,
     answer,
     seen,
     db.prepare("INSERT INTO comments (id, request_id, user_id, is_team, body, created_at) VALUES (?, ?, ?, 0, ?, ?)").bind(newId("cmt"), r.id, userId, said, t),
-    db.prepare("UPDATE requests SET comment_count = comment_count + 1, updated_at = ?1, closed_at = NULL, stuck_at = ?1, stuck_fix_at = ?3 WHERE id = ?2").bind(t, r.id, r.shipped_at),
+    db.prepare("UPDATE requests SET comment_count = comment_count + 1, updated_at = ?1, closed_at = NULL, stuck_at = ?1, stuck_fix_at = ?3, stuck_fix_note = ?4 WHERE id = ?2").bind(t, r.id, r.shipped_at, r.ship_note),
     ...(own
       ? [
           db.prepare("UPDATE requests SET status = 'open', shipped_at = NULL, ship_note = NULL, linked_to = NULL WHERE id = ?").bind(r.id),

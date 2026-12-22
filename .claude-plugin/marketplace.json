@@ -1,0 +1,5 @@
+{
+  "name": "youasked",
+  "owner": { "name": "YouAsked" },
+  "plugins": [{ "name": "youasked", "source": "./packages/plugin", "description": "Hear from the people who use your app, fix what's wrong and answer them, without leaving your coding agent." }]
+}

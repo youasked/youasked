@@ -40,6 +40,8 @@ const summary = (r: RequestRow) => ({
   updatedAt: r.updated_at,
   private: Boolean(r.private),
   stuck: stuckAfterFix(r),
+  // What was tried last time, which they said didn't help.
+  tried: stuckAfterFix(r) ? (r.stuck_fix_note ?? null) : null,
   linkedTo: r.linked_to ?? null,
 });
 
@@ -103,11 +105,24 @@ agent.get("/search", async (c) => {
     .bind(c.get("app").id)
     .all<RequestRow>();
   const hits = results
-    .map((r) => ({ r, score: Math.max(similarity(q, r.title), similarity(q, `${r.title} ${r.body}`) * 0.8) }))
+    .map((r) => {
+      // "/new-list" is where they were, which is often what's being asked about when their words don't name it.
+      const screen = (parseContext(r.context)?.path ?? "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      return { r, score: Math.max(similarity(q, r.title), similarity(q, `${r.title} ${r.body}`) * 0.8, screen ? similarity(q, screen) * 0.7 : 0) };
+    })
     .filter((x) => x.score >= 0.2)
-    .sort((a, b) => b.score - a.score || b.r.vote_count - a.r.vote_count)
-    .slice(0, 10);
-  return c.json({ requests: hits.map((x) => ({ ...summary(x.r), score: Math.round(x.score * 100) / 100 })) });
+    .sort((a, b) => b.score - a.score || b.r.vote_count - a.r.vote_count);
+  // Someone a fix didn't help is never cut off by closer matches.
+  const top = [...hits.slice(0, 10), ...hits.slice(10).filter((x) => stuckAfterFix(x.r)).slice(0, 5)];
+  const stuck = top.filter((x) => stuckAfterFix(x.r)).map((x) => x.r.id);
+  const words = new Map<string, string>();
+  if (stuck.length) {
+    const { results: said } = await c.env.DB.prepare(`SELECT request_id, body, MAX(created_at) AS at FROM comments WHERE is_team = 0 AND request_id IN (${stuck.map(() => "?").join(",")}) GROUP BY request_id`)
+      .bind(...stuck)
+      .all<{ request_id: string; body: string }>();
+    for (const s of said) words.set(s.request_id, s.body);
+  }
+  return c.json({ requests: top.map((x) => ({ ...summary(x.r), said: words.get(x.r.id) ?? null, score: Math.round(x.score * 100) / 100 })) });
 });
 
 agent.get("/digest", async (c) => {

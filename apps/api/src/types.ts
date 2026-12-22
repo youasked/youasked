@@ -157,6 +157,7 @@ export type RequestRow = {
   stuck_at?: number | null;
   /** When that fix went out. */
   stuck_fix_at?: number | null;
+  stuck_fix_note?: string | null;
   /** When the team marked the conversation done; cleared when the person writes again. */
   closed_at?: number | null;
   created_at: number;

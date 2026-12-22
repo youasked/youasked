@@ -9,7 +9,7 @@ People write to the user from inside their app, often with a screenshot. The use
 
 ## "Anything I should know?"
 
-`catch_up` once, then `get_request` for what looks urgent, pictures included. Look in the code for the cause before you answer. Then say in a few sentences what's wrong, who it affects and what you'd do. Group people with the same problem even when they describe it differently. Leave out what doesn't need them.
+`catch_up` once, then `get_request` for what looks urgent, pictures included. Look in the code for the cause before you answer. Then answer like a text message, under 80 words: what's wrong, who it affects and what you'd do. Group people with the same problem even when they describe it differently. Leave out what doesn't need them.
 
 ## Before you change something people use
 

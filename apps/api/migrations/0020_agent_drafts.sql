@@ -51,9 +51,10 @@ CREATE TABLE outcomes (
 CREATE INDEX outcomes_app ON outcomes (app_id, created_at);
 
 -- When the person last said a fix didn't work, so the team and the agent see that this isn't a first message.
--- stuck_fix_at is when they'd been told that fix was live.
+-- stuck_fix_at is when they'd been told that fix was live, and stuck_fix_note is what they were told: what was already tried.
 ALTER TABLE requests ADD COLUMN stuck_at INTEGER;
 ALTER TABLE requests ADD COLUMN stuck_fix_at INTEGER;
+ALTER TABLE requests ADD COLUMN stuck_fix_note TEXT;
 
 -- One-time codes that connect a project folder from the terminal (npx youasked watch). Gone after one use or two minutes.
 CREATE TABLE cli_grants (
