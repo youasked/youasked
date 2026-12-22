@@ -44,6 +44,11 @@ jobs:
               echo "skip $name@$version (already on npm)"
               continue
             fi
+            latest=$(npm view "$name" version 2>/dev/null || echo 0.0.0)
+            if node -e "const [a,b]=process.argv.slice(1).map(v=>v.split('.').map(Number));for(let i=0;i<3;i++){if(a[i]!==b[i])process.exit(a[i]>b[i]?0:1)}process.exit(1)" "$version" "$latest"; then :; else
+              echo "::warning::skip $name@$version: npm latest is $latest (merge that release into master first)"
+              continue
+            fi
             echo "publish $name@$version"
             (cd "$dir" && npm publish --access public)
           done
