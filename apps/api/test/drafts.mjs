@@ -287,6 +287,61 @@ ok(run.out.includes("looks like a key") && !run.out.includes("hunter2") && today
 ok(leftovers() === start, "the copies are deleted afterwards");
 run = await cli("--agent", "gemini");
 ok(run.code === 1 && run.out.includes("claude or codex"), "an unknown agent is refused", run.out);
+
+// ---------------------------------------------------------------- connecting a folder from the browser
+const DASH = (await fetch(`${API}/v1/cli`).then((r) => r.json())).dashboard;
+const signedIn = { cookie: `ya_session=${"e2e0".repeat(16)}`, origin: DASH, "content-type": "application/json" };
+const apps = (await fetch(`${API}/v1/dash/cli/apps`, { headers: signedIn }).then((r) => r.json())).apps;
+ok(apps?.length > 0 && !JSON.stringify(apps).includes("ya_sec_"), "the page lists your apps, without their secret keys", JSON.stringify(apps));
+ok((await fetch(`${API}/v1/dash/cli/apps`)).status === 401, "and only when you're signed in");
+/** Runs watch in a folder with no key, and hands back the link it printed. */
+const fresh = async (setup) => {
+  const dir = fs.mkdtempSync(path.join(tmp, "fresh-"));
+  const gg = (...a) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...a], { cwd: dir });
+  fs.writeFileSync(path.join(dir, "index.js"), "1;\n");
+  setup?.(dir);
+  gg("init", "-q"), gg("add", "-f", "."), gg("commit", "-qm", "first");
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, NO_COLOR: "1", YOUASKED_NO_BROWSER: "1" };
+  delete env.YOUASKED_SECRET_KEY, delete env.CI;
+  const p = spawn(process.execPath, [CLI, "watch", "--once", "--api", API], { cwd: dir, env });
+  let out = "";
+  p.stdout.on("data", (d) => (out += d)), p.stderr.on("data", (d) => (out += d));
+  const closed = new Promise((r) => p.on("close", (code) => r({ code, out })));
+  let link = null;
+  for (let i = 0; i < 60 && !link && p.exitCode === null; i++) (await sleep(100)), (link = /(https?:\S+connect-cli\S+)/.exec(out)?.[1] ?? null);
+  return { dir, link: link && new URL(link), closed, p };
+};
+const grant = (appId, challenge) => fetch(`${API}/v1/dash/cli/grant`, { method: "POST", headers: signedIn, body: JSON.stringify({ appId, challenge }) }).then(j);
+let f = await fresh();
+const [port, state, challenge] = ["port", "state", "challenge"].map((k) => f.link.searchParams.get(k));
+ok(f.link.origin === new URL(DASH).origin && !/verifier|secret/.test(f.link.href), "with no key, watch prints a link to the dashboard");
+const doneUrl = (q) => `http://127.0.0.1:${port}/done?${new URLSearchParams(q)}`;
+ok((await fetch(doneUrl({ state: "wrong-state-wrong-state", code: "x" }))).status === 404, "a page that doesn't know the state gets nowhere");
+let gr = await grant(apps[0].id, challenge);
+const stolen = await fetch(`${API}/v1/cli/token`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: gr.body.code, verifier: "guess" }) }).then(j);
+ok(stolen.status === 400 && !JSON.stringify(stolen.body).includes("ya_sec_"), "a stolen code is useless without the command's own secret", JSON.stringify(stolen));
+gr = await grant(apps[0].id, challenge);
+const back = await fetch(doneUrl({ state, code: gr.body.code }), { redirect: "manual" });
+const end = await f.closed;
+ok(back.status === 302 && back.headers.get("location") === `${DASH}/a/${apps[0].id}/today`, "after Connect the browser lands on Today", back.headers.get("location"));
+const saved = fs.readFileSync(path.join(f.dir, ".env.local"), "utf8");
+ok(end.code === 0 && /^YOUASKED_SECRET_KEY=ya_sec_\w+\n$/.test(saved) && !end.out.includes(saved.trim().split("=")[1]) && end.out.includes(`Connected to ${apps[0].name}`), "the key is saved, never printed, and watch carries on", end.out);
+ok(spawnSync("git", ["check-ignore", ".env.local"], { cwd: f.dir }).status === 0 && (fs.statSync(path.join(f.dir, ".env.local")).mode & 0o077) === 0, "git ignores the file and only you can read it");
+ok((await fetch(`${API}/v1/cli/token`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: gr.body.code, verifier: "again" }) })).status === 400, "a code works once");
+ok((await grant(cliApp.id, challenge)).status === 404 && (await grant(apps[0].id, "short")).status === 400, "you can't connect an app that isn't yours");
+ok((await fetch(`${API}/v1/dash/cli/grant`, { method: "POST", headers: { ...signedIn, origin: "https://evil.example" }, body: JSON.stringify({ appId: apps[0].id, challenge }) })).status === 403, "or have another site do it for you");
+f = await fresh();
+await fetch(`http://127.0.0.1:${f.link.searchParams.get("port")}/done?${new URLSearchParams({ state: f.link.searchParams.get("state"), error: "denied" })}`);
+let gone = await f.closed;
+ok(gone.code === 1 && gone.out.includes("Not connected") && !fs.existsSync(path.join(f.dir, ".env.local")), "Cancel stops the command and saves nothing", gone.out);
+f = await fresh((dir) => fs.writeFileSync(path.join(dir, ".env.local"), "A=1\n"));
+gone = await f.closed;
+ok(gone.code === 1 && !f.link && gone.out.includes("committed to git"), "it won't put a key in a file that's in git", gone.out);
+f = await fresh((dir) => fs.writeFileSync(path.join(dir, ".env"), `NEXT_PUBLIC_YOUASKED_KEY=${cliApp.publicKey}\n`));
+ok(`ya_pub_${f.link?.searchParams.get("app")}` === cliApp.publicKey, "the widget's key in the project tells the page which app it is", String(f.link));
+f.p.kill("SIGINT");
+gone = await f.closed;
+ok(gone.code === 1 && gone.out.includes("Stopped"), "Ctrl+C while waiting stops cleanly", gone.out);
 fs.rmSync(tmp, { recursive: true, force: true });
 
 // Deleting a request takes its drafts with it.

@@ -22,6 +22,7 @@ import { clientInfo } from "./client-info";
 import { adminMovedPage } from "./admin-moved";
 import agent from "./agent";
 import auth, { dashboardBase } from "./auth";
+import { cli } from "./cli-connect";
 import { stripeHook } from "./billing";
 import { createDash } from "./dash";
 import { createMcp } from "./mcp";
@@ -384,6 +385,7 @@ app.route("/v1/auth", auth);
 app.route("/", oauth);
 app.route("/", createMcp((req, env, ctx) => app.fetch(req, env, ctx)));
 app.route("/v1", signup);
+app.route("/v1", cli);
 
 // ---------------------------------------------------------------- bootstrap
 

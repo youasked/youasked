@@ -1,7 +1,7 @@
 // Today: only what wants a decision. Your coding agent reads each new message and leaves a reply here;
 // nothing reaches a user until someone taps Send. List and detail side by side on a desktop, cards on a phone.
 import { useEffect, useRef, useState } from "react";
-import { appApi, type Req, type WorkspaceApp } from "../api";
+import { appApi, explain, type Req, type WorkspaceApp } from "../api";
 import { Link } from "../router";
 import { appUrl, useSession } from "../session";
 import { Button, CopyButton, Dialog, ErrorState, Icon, Skeleton, timeAgo, useFail, useInterval, useLoad, useMedia, useToast } from "../ui";
@@ -76,9 +76,9 @@ export function Today({ app }: { app: WorkspaceApp }) {
   /** Puts the card away now and does the thing in a few seconds, unless it's undone. */
   const later = (c: Drafted, [doing, done, back]: [string, string, string], path: string, body?: object, method = "POST") => {
     const undo = hold(c.id, () => appApi(app.id, path, { method, body, keepalive: true }), (error) => {
-      if (error) fail(error);
+      if (error) toast(explain(error), "error", undefined, c.id);
       else {
-        toast(done);
+        toast(done, "ok", undefined, c.id);
         edits.delete(c.draft.id);
         finished.add(c.draft.id);
         t.set((d) => ({ ...d, replies: d.replies.filter((x) => x.id !== c.id), decide: d.decide.filter((x) => x.id !== c.id) }));
@@ -88,7 +88,7 @@ export function Today({ app }: { app: WorkspaceApp }) {
     });
     setLeaving(c.id);
     setTimeout(() => { setLeaving(null); setPicked(null); }, 300);
-    toast(doing, "ok", { label: "Undo", ms: HOLD_MS, run: () => { if (undo()) { setPicked(c.id); t.reload(); toast(back); } } });
+    toast(doing, "ok", { label: "Undo", ms: HOLD_MS, run: () => { if (undo()) { setPicked(c.id); t.reload(); toast(back, "ok", undefined, c.id); } } }, c.id);
   };
 
   /** Lets the card close before it goes, so the next one doesn't jump under your finger. */
@@ -214,7 +214,7 @@ export function AgentLine({ d }: { d: TodayData }) {
   return (
     <div className="td-start">
       <b>{agent.name ? <><i />{agent.name} stopped {agent.seenAt ? timeAgo(agent.seenAt) : ""}</> : "Let your coding agent write the first reply"}</b>
-      <p>{agent.name ? "Messages still arrive, but new ones won't get a draft. " : "It reads the message, looks through your code and drafts an answer. You check it and hit send. "}{where}</p>
+      <p>{agent.name ? "Messages still arrive, but new ones won't get a draft. " : "It reads the message, looks through your code and drafts an answer. You check it and hit send. The first time, this opens your browser to connect. "}{where}</p>
       <div className="td-cmd"><code>{command}</code><CopyButton text={command} /></div>
       {phone && typeof navigator.share === "function" && (
         <Button className="td-share" onClick={() => navigator.share({ text: `Run this in your app's folder:\n${command}` }).catch(() => {})}>Send it to my computer</Button>

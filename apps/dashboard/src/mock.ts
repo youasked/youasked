@@ -251,6 +251,8 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     });
   }
   if (!signedIn) return err(401, "unauthorized");
+  if (p === "/v1/dash/cli/apps") return json({ apps: [{ id: s.app.id, name: s.app.name, publicKey: s.app.publicKey }, { id: "app_field", name: "Field Notes", publicKey: "ya_pub_field" }] });
+  if (p === "/v1/dash/cli/grant") return json({ code: "demo" });
   if (p === "/v1/dash/connections") return json({ connections: s.connections });
   if ((m = p.match(/^\/v1\/dash\/connections\/([^/]+)$/)) && method === "DELETE") {
     s.connections = s.connections.filter((x) => x.id !== m![1]);
@@ -401,6 +403,7 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     return json({ agent: scenario === "noagent" ? { name: null, seenAt: null, online: false } : { name: "Claude Code", seenAt: Date.now() - (scenario === "asleep" ? 2 * 3600_000 : 0), online: scenario !== "asleep" }, replies: scenario === "noagent" || scenario === "asleep" ? [] : keep(replies), live: scenario === "noagent" ? [] : keep(live), decide: scenario === "noagent" ? [] : keep(decide), working: [], waiting: scenario === "noagent" ? [...replies, ...decide] : scenario === "asleep" ? replies : [], waitingCount: scenario === "noagent" ? 2 : scenario === "asleep" ? 1 : 0, pendingCount: s.requests.filter((x) => x.status === "pending").length, repliesThisWeek: 9, workingThisWeek: 3 });
   }
   if ((m = r.match(/^\/drafts\/(drf_\d)\/(send|dismiss)$/)) && method === "POST") {
+    if (scenario === "sendfails") return json({ error: "internal" }, 500);
     ((s as any).todayGone ??= new Set<string>()).add(m[1] === "drf_1" ? "req_61" : "req_62");
     return json({ ok: true, notified: 1 });
   }

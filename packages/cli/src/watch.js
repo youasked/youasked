@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { AGENTS, hasAgent, headOf, knownSecrets, leaks, promptFor, repoRoot, runAgent, snapshot } from "./agents.js";
 import { DEFAULT_API } from "./api.js";
+import { connect, findPublicKey } from "./connect.js";
 import { readEnv } from "./project.js";
 import { bad, bold, cyan, dim, green, ok, say, warn } from "./ui.js";
 
@@ -48,8 +49,6 @@ export async function watch(/** @type {{ flags: Record<string, string | boolean>
   say();
   const root = repoRoot(cwd);
   if (!root || !headOf(root)) return stop("Run this inside your app's git repository, with at least one commit. Your agent reads a copy of the last commit.");
-  const key = findKey([cwd, root]);
-  if (!key.startsWith("ya_sec_")) return stop(`No YOUASKED_SECRET_KEY in this project. Copy it from ${cyan("https://app.youasked.dev")} (Install), or run ${cyan("npx youasked init")}.`);
 
   const asked = flags.agent === undefined ? null : String(flags.agent);
   if (asked && !Object.hasOwn(AGENTS, asked)) return stop("--agent can be claude or codex.");
@@ -60,6 +59,25 @@ export async function watch(/** @type {{ flags: Record<string, string | boolean>
   const since = flags.since === undefined ? 24 : hoursOf(flags.since);
   if (!since) return stop("--since takes hours, days or weeks, like 12h, 3d or 2w.");
 
+  const quit = new AbortController();
+  for (const s of /** @type {const} */ (["SIGINT", "SIGTERM"])) process.once(s, () => quit.abort());
+
+  // Self-hosted servers have their own dashboard.
+  const dashboard = await fetch(`${api}/v1/cli`, { signal: AbortSignal.timeout(15_000) })
+    .then(async (r) => (r.ok ? String(/** @type {any} */ (await r.json()).dashboard).replace(/\/$/, "") : ""))
+    .catch(() => "");
+  let key = findKey([cwd, root]);
+  if (!key.startsWith("ya_sec_")) {
+    if (key) return stop("YOUASKED_SECRET_KEY in this project isn't a YouAsked secret key. They start with ya_sec_. Remove that line and run this again to connect.");
+    if (process.env.CI) return stop("No YOUASKED_SECRET_KEY here. Set it as an environment variable.");
+    if (!dashboard) return stop(`Couldn't reach ${api}. Check your connection and try again.`);
+    try {
+      key = await connect({ api, dashboard, cwd, publicKey: findPublicKey([cwd, root], ENV_FILES), signal: quit.signal });
+    } catch (e) {
+      return stop(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   const call = async (/** @type {string} */ method, /** @type {string} */ p, /** @type {unknown} */ body = undefined) => {
     const res = await fetch(`${api}/v1/admin${p}`, {
       method,
@@ -67,7 +85,7 @@ export async function watch(/** @type {{ flags: Record<string, string | boolean>
       ...(body ? { body: JSON.stringify(body) } : {}),
       signal: AbortSignal.timeout(30_000),
     });
-    if (res.status === 401) throw Object.assign(new Error("YouAsked doesn't know this secret key. It may have been replaced."), { fatal: true });
+    if (res.status === 401) throw Object.assign(new Error("YouAsked doesn't know this secret key. It may have been replaced. Remove YOUASKED_SECRET_KEY from this project and run this again to reconnect."), { fatal: true });
     if (!res.ok) throw new Error(`YouAsked answered ${res.status}`);
     return /** @type {any} */ (await res.json());
   };
@@ -78,9 +96,7 @@ export async function watch(/** @type {{ flags: Record<string, string | boolean>
   } catch (e) {
     return stop(e instanceof Error && "fatal" in e ? e.message : `Couldn't reach ${api}. Check your connection and try again.`);
   }
-  const today = `https://app.youasked.dev/a/${app.id}/today`;
-  const quit = new AbortController();
-  for (const s of /** @type {const} */ (["SIGINT", "SIGTERM"])) process.once(s, () => quit.abort());
+  const today = `${dashboard || "https://app.youasked.dev"}/a/${app.id}/today`;
 
   say(`  ${bold(`Watching ${plain(app.name, 40)}.`)} When someone writes in, ${AGENTS[id].name} finds the likely cause and drafts a reply.`);
   say(`  ${dim("It reads a copy of your last commit and can't change anything. You send every reply.")}`);

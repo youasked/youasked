@@ -13,6 +13,7 @@ import {
 import { billing, foundingLeft, lifetimeLeft } from "./billing";
 import { cleanText, newId, replierName } from "./lib";
 import { adminOnly, forwardPath, proxiedPath } from "./dash-guard";
+import { cliDash } from "./cli-connect";
 import { connections } from "./mcp-oauth";
 import { alert } from "./alert";
 import { FREE, appLive, freeAppId, isLive, limitsOf, planOf, subscriptionLive, type WorkspaceRow } from "./plans";
@@ -325,6 +326,7 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
 
   // ------------------------------------------------------------ AI assistant connections (MCP)
   dash.route("/", connections);
+  dash.route("/", cliDash);
 
   // ------------------------------------------------------------ session proxy
 

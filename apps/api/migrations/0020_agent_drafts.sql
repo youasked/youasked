@@ -54,3 +54,12 @@ CREATE INDEX outcomes_app ON outcomes (app_id, created_at);
 -- stuck_fix_at is when they'd been told that fix was live.
 ALTER TABLE requests ADD COLUMN stuck_at INTEGER;
 ALTER TABLE requests ADD COLUMN stuck_fix_at INTEGER;
+
+-- One-time codes that connect a project folder from the terminal (npx youasked watch). Gone after one use or two minutes.
+CREATE TABLE cli_grants (
+  code_hash TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL,
+  account_id TEXT NOT NULL,
+  challenge TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+);

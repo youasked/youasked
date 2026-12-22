@@ -19,6 +19,7 @@ import { MessageSetup } from "./screens/Message";
 import { Today } from "./screens/Today";
 import { Team } from "./screens/Team";
 import { Billing } from "./screens/Billing";
+import { ConnectCli } from "./screens/ConnectCli";
 import { Connect } from "./screens/Connect";
 import { Assistants } from "./screens/Assistants";
 
@@ -97,6 +98,7 @@ function Root() {
     return <Splash />;
   }
   // Consent for an AI assistant (hosted MCP connector). Standalone: no sidebar, needs only the sign-in.
+  if (path === "/connect-cli") return <ConnectCli me={me} query={query} />;
   if (path === "/connect") return <Connect me={me} reqId={query.get("req") ?? ""} />;
   if (!ws) {
     if (wsError) return <div className="center-page"><ErrorState error={wsError} retry={reloadWs} /></div>;

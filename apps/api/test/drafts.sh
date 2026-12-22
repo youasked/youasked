@@ -11,6 +11,8 @@ CFG=test/wrangler.test.jsonc
 cleanup() { [ -n "$PID" ] && kill "$PID" 2>/dev/null; [ -n "$MPID" ] && kill "$MPID" 2>/dev/null; wait 2>/dev/null; rm -rf "$STATE"; }
 trap cleanup EXIT
 npx wrangler d1 migrations apply youasked --local --config $CFG --persist-to "$STATE" > /dev/null
+node test/mcp-e2e.mjs seed > "$STATE/seed.sql"
+npx wrangler d1 execute youasked --local --config $CFG --persist-to "$STATE" --file "$STATE/seed.sql" > /dev/null
 MOCK_PORT=$MOCK node test/mock.mjs > "$STATE/mock.log" 2>&1 &
 MPID=$!
 npx wrangler dev --local --config $CFG --persist-to "$STATE" --port $PORT --inspector-port 19356 --var "TELEGRAM_API:http://localhost:$MOCK" > "$STATE/dev.log" 2>&1 &

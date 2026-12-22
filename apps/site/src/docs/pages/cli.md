@@ -22,6 +22,8 @@ run youasked watch
 
 Run it in your app's git repository and leave it open. When someone writes in, Claude Code reads the message, looks through your code, and leaves the likely cause and a reply on your **Today** screen (and in Telegram, if you connected it). You check it and send it. Nothing goes to a user by itself.
 
+The first time, it opens your browser: pick the app, tap **Connect**, and it saves the app's secret key in `.env.local`, which it makes sure git ignores. If the project already has `YOUASKED_SECRET_KEY`, it uses that. On a server without a browser, set that variable yourself.
+
 It uses the Claude Code you already have, on your own plan. YouAsked never sees your code.
 
 | Flag | Meaning |

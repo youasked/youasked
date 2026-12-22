@@ -202,8 +202,9 @@ export function StatusChip({ status }: { status: Status }) {
 
 // ---------- toasts
 type ToastAction = { label: string; run: () => void; ms: number };
-type Toast = { id: number; text: string; kind: "ok" | "error"; action?: ToastAction };
-const ToastCtx = createContext<(text: string, kind?: "ok" | "error", action?: ToastAction) => void>(() => {});
+type Toast = { id: number; text: string; kind: "ok" | "error"; action?: ToastAction; about?: string };
+/** `about`: a newer toast about the same thing takes the older one's place. */
+const ToastCtx = createContext<(text: string, kind?: "ok" | "error", action?: ToastAction, about?: string) => void>(() => {});
 export const useToast = () => useContext(ToastCtx);
 export function useFail() {
   const toast = useToast();
@@ -211,9 +212,9 @@ export function useFail() {
 }
 export function Toasts({ children }: { children: ReactNode }) {
   const [list, setList] = useState<Toast[]>([]);
-  const push = useCallback((text: string, kind: "ok" | "error" = "ok", action?: ToastAction) => {
+  const push = useCallback((text: string, kind: "ok" | "error" = "ok", action?: ToastAction, about?: string) => {
     const id = Date.now() + Math.random();
-    setList((l) => [...l, { id, text, kind, action }]);
+    setList((l) => (about && l.some((t) => t.about === about) ? l.map((t) => (t.about === about ? { id, text, kind, action, about } : t)) : [...l, { id, text, kind, action, about }]));
     setTimeout(() => setList((l) => l.filter((t) => t.id !== id)), action?.ms ?? (kind === "error" ? 7000 : 3200));
   }, []);
   return (
