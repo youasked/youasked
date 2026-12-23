@@ -1,6 +1,6 @@
 {
   "name": "@youasked/react",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "In-app feature requests and voting for React and Next.js: users ask and vote inside your app, and everyone who asked is told when you ship.",
   "license": "MIT",
   "type": "module",
@@ -26,6 +26,7 @@
   "scripts": {
     "build": "node build.mjs && tsc -p tsconfig.json --emitDeclarationOnly",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node test/words.mjs",
     "playground": "esbuild playground/main.tsx --bundle --splitting --format=esm --jsx=automatic --entry-names=bundle --outdir=playground/out",
     "prepublishOnly": "npm run build"
   },

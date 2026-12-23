@@ -57,6 +57,7 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 .ya-h{font-size:17px;font-weight:700;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
 .ya-sub{font-size:12.5px;color:var(--_muted);margin-top:1px}
 .ya-icon-btn{width:34px;height:34px;border-radius:999px;display:grid;place-items:center;color:var(--_muted);flex:none;background:var(--_surface)}
+.ya-icon-btn{position:relative}.ya-icon-btn::after{content:"";position:absolute;top:50%;left:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
 .ya-icon-btn:hover{color:var(--_fg)}
 .ya-head-back .ya-icon-btn:first-child{background:none}
 .ya-link{display:inline-flex;align-items:center;gap:2px;font-size:14px;font-weight:600;color:var(--_accent);padding:6px 8px;border-radius:10px;flex:none}
@@ -209,7 +210,7 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 .ya-comment:last-child{border-bottom:0}
 .ya-comment-who{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;margin-bottom:3px}
 .ya-comment-who time{font-weight:400;color:var(--_muted)}
-.ya-team{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--_accent);color:var(--_accent-fg)}
+.ya-team{font-size:12px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--_accent);color:var(--_accent-fg)}
 .ya-empty{text-align:center;padding:44px 16px;color:var(--_muted)}
 .ya-empty b{display:block;color:var(--_fg);font-size:16px;margin-bottom:4px}
 .ya-skel{height:58px;border-radius:var(--_radius);background:var(--_surface);animation:ya-pulse 1.3s ease-in-out infinite}
@@ -238,6 +239,7 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 .ya-live svg{width:15px;height:15px}
 .ya-toast-note{font-size:13.5px;color:var(--_muted);margin-top:6px;overflow-wrap:anywhere}
 .ya-toast[data-place=top]{top:calc(16px + env(safe-area-inset-top));bottom:auto}
+.ya-toast-pics{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;font-weight:600;color:var(--_muted)}.ya-toast-pics svg{width:16px;height:16px}
 .ya-toast-actions{display:flex;gap:8px;margin-top:12px}
 .ya-toast-quote{color:var(--_fg);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .ya-ask{display:grid;gap:0}

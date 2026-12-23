@@ -2,6 +2,8 @@ export { YouAsked, DEFAULT_API_URL } from "./YouAsked";
 export type { NudgeSettings } from "./nudge";
 export type { Persona } from "./message";
 export type { YouAskedProps } from "./YouAsked";
+export { WORDS } from "./words";
+export type { Strings } from "./words";
 export { useYouAsked, openYouAsked } from "./context";
 export type { OpenOptions } from "./context";
 export { AskBar, AskAbout, AskForIt, FeatureCard, RequestButton, FeatureBoard } from "./entries";

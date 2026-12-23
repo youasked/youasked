@@ -4,7 +4,9 @@
 // all share one sheet, one client and one set of notices.
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal, render } from "react-dom";
-import { AskAbout, AskBar, FeatureBoard, FeatureCard, RequestButton, YouAsked, openYouAsked, type YouAskedProps } from "@youasked/react";
+import { AskAbout, AskBar, FeatureBoard, FeatureCard, RequestButton, WORDS, YouAsked, openYouAsked, type YouAskedProps } from "@youasked/react";
+
+export { WORDS };
 
 export type Options = Omit<YouAskedProps, "children">;
 type User = NonNullable<Options["user"]>;

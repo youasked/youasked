@@ -52,6 +52,13 @@ export type Options = {
   appIcon?: string | false;
   greeting?: string;
   title?: string;
+  /**
+   * Your own words for anything the widget says, to translate it or change the tone. Keep the {placeholders}.
+   * What you leave out stays English. `WORDS` lists them all.
+   */
+  strings?: Strings;
+  /** Language for dates and plurals, e.g. "es" or "pt-BR". The words themselves come from `strings`. */
+  locale?: string;
   /** Distance in px from the bottom edge, e.g. to clear a tab bar. */
   offset?: number;
   /** The corner cards for replies, shipped requests and what's new. */
@@ -60,6 +67,10 @@ export type Options = {
   nudge?: boolean | Partial<NudgeSettings>;
   apiUrl?: string;
 };
+
+/** Every word the widget shows, in English, by key. */
+export declare const WORDS: Record<string, string>;
+export type Strings = { [key: string]: string | undefined };
 
 export type OpenOptions = {
   view?: "home" | "new" | "board" | "shipped" | "mine";

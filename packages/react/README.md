@@ -89,6 +89,16 @@ It reads shadcn tokens (`--primary`, `--background`, `--radius` and so on) on it
 
 Dark mode follows the page's `.dark` class or `data-theme`.
 
+## Other languages
+
+Pass your words as `strings` and the language as `locale`. What you leave out stays English, and `WORDS` is the full list to translate:
+
+```tsx
+import { WORDS, YouAsked } from "@youasked/react";
+
+<YouAsked appKey="ya_pub_…" locale="es" strings={{ reply: "Responder", workingNow: "¿Ya funciona?" }} />
+```
+
 ## Shipping
 
 Connect Telegram, Slack, Discord or GitHub from the dashboard. A commit with `closes YA-12` on your default branch marks request YA-12 shipped and tells everyone who asked. To let your coding agent read and ship requests, add the MCP server:

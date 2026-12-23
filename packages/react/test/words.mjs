@@ -1,0 +1,285 @@
+// Opens every screen of the widget in a real browser and checks that all its words can be replaced, that they follow a
+// language change without a reload, and that a conversation with pictures opens at its newest message.
+// Run: node test/words.mjs [folder for screenshots]. Needs Chrome (set CHROME to use another path). The two halves run at
+// the same time: "words" opens every screen, "chat" does languages and pictures.
+import { build } from "esbuild";
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const shots = process.argv[2];
+const half = process.env.HALF;
+if (!half) {
+  const run = (h) => new Promise((r) => spawn(process.execPath, process.argv.slice(1), { stdio: "inherit", env: { ...process.env, HALF: h } }).on("exit", r));
+  process.exit((await Promise.all([run("words"), run("chat")])).some(Boolean) ? 1 : 0);
+}
+const dir = mkdtempSync(join(tmpdir(), "ya-words-"));
+await build({ entryPoints: [new URL("./page.tsx", import.meta.url).pathname], bundle: true, splitting: true, format: "esm", jsx: "automatic", outdir: join(dir, "js"), logLevel: "error" });
+const { readFileSync } = await import("node:fs");
+const svg = (h) => `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="${h}"><rect width="300" height="${h}" fill="#9bb7e8"/></svg>`;
+const server = createServer((q, r) => {
+  const u = new URL(q.url, "http://x");
+  // Pictures arrive late, like on a phone.
+  if (u.pathname === "/pic") return setTimeout(() => r.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "no-store" }).end(svg(u.searchParams.get("h"))), 500);
+  if (u.pathname.startsWith("/js/")) return r.writeHead(200, { "content-type": "text/javascript" }).end(readFileSync(join(dir, u.pathname)));
+  r.writeHead(200, { "content-type": "text/html" }).end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="margin:0;font-family:system-ui"><div id="app"></div><script type="module" src="/js/page.js"></script>');
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const chrome = spawn(process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${join(dir, "chrome")}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let failed = 0;
+const ok = (yes, what, more = "") => {
+  if (!yes) failed++;
+  console.log(`${yes ? "PASS" : "FAIL"} ${what}${yes || !more ? "" : `: ${more}`}`);
+};
+try {
+  const port = await new Promise((r) => chrome.stderr.on("data", (d) => { const m = /127\.0\.0\.1:(\d+)/.exec(d); if (m) r(m[1]); }));
+  let page;
+  while (!page) { page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === "page"); if (!page) await sleep(100); }
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((r) => (ws.onopen = r));
+  let n = 0;
+  const waiting = new Map();
+  const errors = [];
+  ws.onmessage = (m) => {
+    const d = JSON.parse(m.data);
+    if (d.id) { waiting.get(d.id)(d); waiting.delete(d.id); }
+    if (d.method === "Runtime.exceptionThrown") errors.push(d.params.exceptionDetails.exception?.description?.slice(0, 300));
+    if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") errors.push(d.params.args.map((a) => a.value ?? a.description).join(" ").slice(0, 300));
+  };
+  const send = (method, params = {}) => new Promise((r) => { waiting.set(++n, r); ws.send(JSON.stringify({ id: n, method, params })); });
+  const ev = async (code) => {
+    const d = await send("Runtime.evaluate", { expression: `(async()=>{${code}})()`, awaitPromise: true, returnByValue: true });
+    if (d.result?.exceptionDetails) throw new Error(d.result.exceptionDetails.exception?.description);
+    return d.result?.result?.value;
+  };
+  const size = (w, h) => send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 2, mobile: w < 600 });
+  const shot = async (name) => shots && writeFileSync(join(shots, `${name}.png`), Buffer.from((await send("Page.captureScreenshot", { format: "png" })).result.data, "base64"));
+  await send("Runtime.enable");
+  await send("Page.enable");
+  await size(375, 740);
+  await send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/` });
+  for (let i = 0; i < 100 && !(await ev("return !!window.T")); i++) await sleep(50);
+
+  // Everything readable or announced, minus the markers. Latin letters that remain are words nobody could translate.
+  const seen = new Set();
+  const read = `const out=[];const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+    while(w.nextNode()){const p=w.currentNode.parentElement;if(!p.closest("script,style"))out.push(p.textContent)}
+    for(const e of document.querySelectorAll("*"))for(const a of ["aria-label","placeholder","title","alt"])if(e.getAttribute(a))out.push(e.getAttribute(a));
+    return [...new Set(out)]`;
+  const strip = (t) => { for (let was; was !== t; ) { was = t; t = t.replace(/⟦(\w+)[^⟦⟧]*⟧/g, (_, k) => (seen.add(k), "")); } return t; };
+  const check = async (what) => {
+    await sleep(150);
+    const left = (await ev(read)).map(strip).filter((t) => /[A-Za-z]{2,}/.test(t.replace(/YA-\d+/g, "")));
+    ok(!left.length, `${what}: every word can be replaced`, JSON.stringify(left).slice(0, 400));
+  };
+  const start = (set, props = "") => ev(`T.start(${set}, {strings:T.marked, locale:"ja", offset:0, ${props}}); await new Promise(r=>setTimeout(r,140))`);
+  const press = (key, i = 0) => ev(`const b=[...document.querySelectorAll("button,a")].filter(b=>(b.textContent+"|"+(b.getAttribute("aria-label")??"")).includes("⟦${key} ")); b[${i}]?.click(); return b.length`);
+  const type = (sel, text) => ev(`const e=document.querySelector("${sel}"); const set=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set; set.call(e,"${text}"); e.dispatchEvent(new Event("input",{bubbles:true}))`);
+  const open = (o) => ev(`T.open(${o}); await new Promise(r=>setTimeout(r,350))`);
+
+  if (half === "words") {
+  // ---------------------------------------------------------------- an app with a public board
+  await start(`{list:[T.req("1"),T.req("2",{status:"shipped",shippedAt:Date.now()-3*864e5,mine:true}),T.req("3",{votes:1,voted:true,status:"in_progress"})], config:{unseen:[T.notice("n1")]}}`);
+  await check("the pieces in the page and the it's-live card");
+  await press("dismiss");
+  await open("{}");
+  await check("the start screen");
+  await type(".ya-composer-input", "你好你好");
+  await sleep(500);
+  await check("the start screen while typing");
+  await press("send");
+  await check("while it sends");
+  await sleep(900);
+  await check("after sending");
+  await press("seeOthers");
+  await check("the board");
+  await press("tabShipped");
+  await check("the shipped tab");
+  await press("yours");
+  await check("your requests, empty");
+  await open(`{topic:"图表"}`);
+  await check("asked about one topic");
+  await ev("T.state.fail='looks_like_spam'");
+  await type(".ya-composer-input", "你好你好");
+  await press("send");
+  await sleep(900);
+  await check("a message that was refused");
+  for (const [code, key] of [["slow_down", "errorSlowDown"], ["bad_signature", "errorIdentity"], ["title_too_short", "errorTooShort"], ["network", "errorNetwork"], ["whatever", "errorOther"]]) {
+    await ev(`T.state.fail='${code}'`);
+    await press("send");
+    await sleep(900);
+    await check(`error ${key}`);
+  }
+  await start(`{list:[]}`);
+  await open("{}");
+  await check("the start screen of an empty board");
+  await open(`{view:"board"}`);
+  await check("an empty board");
+  await press("tabShipped");
+  await check("an empty shipped tab");
+  await start(`{detail:{request:T.req("1",{status:"planned",voted:true,mine:true,source:"reddit",sourceUrl:"https://x.test"}),comments:T.talk.slice(0,2).map(c=>({...c,mine:false,team:false})),canDelete:true,attachments:T.pics.slice(0,1)}}`);
+  await open(`{requestId:"1"}`);
+  await check("one request");
+  await press("tryEarly");
+  await press("deleteRequest");
+  await check("one request, asking before it's deleted");
+  await start(`{detail:{request:T.req("1",{status:"shipped",shippedAt:Date.now(),shipNote:null,creditName:"安娜",source:"appstore"}),comments:[]}}`);
+  await open(`{requestId:"1"}`);
+  await check("a shipped request");
+  for (const s of ["declined", "closed", "pending"]) {
+    await start(`{detail:{request:T.req("1",{status:"${s}"}),comments:[]}}`);
+    await open(`{requestId:"1"}`);
+    await check(`a request that is ${s}`);
+  }
+  await start(`{config:{whatsNew:{total:7,items:[{id:"1",title:"标题",shipNote:null,shippedAt:Date.now(),mine:true}]}}}`);
+  await check("the what's-new card");
+  await press("seeWhatsNew");
+  await check("what's new in the chat");
+  await start(`{config:{unseen:[T.notice("n1",{shipNote:null}),T.notice("n2",{kind:"reply",requestId:"2",reply:"回复",replyAttachments:T.pics})]}}`);
+  await open("{}");
+  await check("notices in the chat");
+  await start(`{}`, `nudge:{everyDays:1,activeSeconds:1,skipVisits:0}`);
+  await ev("await new Promise(r=>setTimeout(r,2600))");
+  await check("the corner message");
+  await start(`{}`, `nudge:{everyDays:1,activeSeconds:1,skipVisits:0}, persona:{name:"安娜 李",role:"创始人"}`);
+  await ev("await new Promise(r=>setTimeout(r,2600))");
+  await check("the corner message from a person");
+
+  // ---------------------------------------------------------------- private conversations
+  await start(`{config:{private:true}}`);
+  await check("the pieces in a private app");
+  await open("{}");
+  await check("the private start screen");
+  await type(".ya-composer-input", "你好你好");
+  await press("send");
+  await sleep(1000);
+  await check("after a private message");
+  await open(`{view:"mine"}`);
+  await check("your conversations, empty");
+  await start(`{config:{private:true}, mine:[1,2,3,4,5].map(i=>T.req(String(i),{private:true,unread:i===1,last:{body:"回复",team:i%2===1,at:Date.now()-i*36e5}}))}`, `persona:{name:"安娜"}`);
+  await open("{}");
+  await check("your conversations");
+  await press("seeAll");
+  await check("all your conversations");
+  await start(`{config:{private:true}, detail:{request:T.req("1",{private:true,comments:0}),comments:[],canDelete:true}}`);
+  await open(`{requestId:"1"}`);
+  await check("a new conversation");
+  await press("deleteMessage");
+  await check("a new conversation, asking before it's deleted");
+  await start(`{config:{private:true}, detail:{request:T.req("1",{private:true,createdAt:Date.now()}),comments:T.talk.map(c=>({...c,attachments:T.pics.slice(0,1)})),attachments:T.pics.slice(0,1)}}`);
+  await open(`{requestId:"1"}`);
+  await check("a conversation with pictures");
+  await start(`{config:{private:true,unseen:[T.notice("n",{kind:"reply",reply:"回复回复",replyAttachments:T.pics})]}}`);
+  await check("the reply card with words and pictures");
+  ok(await ev(`return document.querySelector(".ya-toast-pics")?.textContent.includes("pictures_other 3")`), "the card says how many pictures came with it");
+  await start(`{config:{private:true,unseen:[T.notice("n",{kind:"reply",reply:"",replyAttachments:T.pics.slice(0,1)})]}}`);
+  await check("the reply card with only a picture");
+  await start(`{config:{private:true,unseen:[T.notice("n",{ask:true})]}}`);
+  await check("is it working now?");
+  await press("stuck");
+  await check("still stuck");
+  await press("send");
+  await check("thanks for a no");
+  await start(`{config:{private:true,unseen:[T.notice("n",{ask:true})]}}`);
+  await press("working");
+  await check("thanks for a yes");
+
+  // ---------------------------------------------------------------- Show us
+  await start(`{}`);
+  await open("{}");
+  await press("showUs");
+  await sleep(700);
+  await check("show us: find the screen");
+  await press("capture");
+  await sleep(500);
+  await check("show us: circle it");
+  const drag = async (x, y) => { for (const [type, dx] of [["mousePressed", 0], ["mouseMoved", 60], ["mouseReleased", 60]]) await send("Input.dispatchMouseEvent", { type, x: x + dx, y: y + dx, button: "left", buttons: 1, clickCount: 1 }); };
+  await drag(40, 80);
+  await check("show us: one box");
+  for (let i = 0; i < 5; i++) await drag(40 + i * 30, 180 + i * 40);
+  await check("show us: enough boxes");
+  await press("done");
+  await sleep(2500);
+  await check("a screenshot ready to send");
+
+  // Words with no screen above: they need a failure or a second screenshot. Read them in the code when they change.
+  const all = await ev("return Object.keys(T.WORDS)");
+  const HARD = ["capturing", "captureFailed", "showUsFailed", "errorImageSize", "errorImageType", "imageN", "removeImage", "toSend", "screenshotN", "removeScreenshotN", "deleting", "removed", "loading", "whatsNewCount_one", "greetingPrivatePerson", "privateNoteYours"];
+  // Japanese has one plural form, so the "one" forms are checked in Spanish below.
+  const unseen = all.filter((k) => !seen.has(k) && !HARD.includes(k) && !k.endsWith("_one"));
+  ok(!unseen.length, `${seen.size} of ${all.length} words were on screen`, `never seen: ${unseen.join(", ")}`);
+
+  } else {
+  // ---------------------------------------------------------------- languages
+  await start(`{config:{private:true}}`, `strings:{private:"Privado",workingNow:"¿Ya funciona?",justNow:"ahora"}, locale:"es"`);
+  await ev(`T.state.detail={request:T.req("1",{private:true}),comments:T.talk}`);
+  await open(`{requestId:"1"}`);
+  const words = () => ev(`return document.querySelector(".ya-panel").textContent`);
+  let t = await words();
+  ok(t.includes("Privado") && /hace 2\s?h/.test(t), "Spanish words and times", t.slice(0, 200));
+  ok(t.includes("Team"), "what isn't translated stays English");
+  await ev(`T.set({strings:{private:"Privato"},locale:"it"}); await new Promise(r=>setTimeout(r,100))`);
+  t = await words();
+  ok(t.includes("Privato") && /2\s?h fa/.test(t) && !t.includes("Privado"), "the open chat follows a language change", t.slice(0, 200));
+  await ev(`T.set({strings:undefined,locale:undefined}); await new Promise(r=>setTimeout(r,100))`);
+  ok(/Private.*2h ago/.test(await words()), "back to English");
+  await ev(`T.set({locale:"not a locale"}); await new Promise(r=>setTimeout(r,100))`);
+  ok(/Private/.test(await words()), "a locale that doesn't exist doesn't break anything");
+
+  await start(`{list:[T.req("1",{votes:1}),T.req("2")]}`, `strings:{votes_one:"{n} voto",votes_other:"{n} votos"}, locale:"es"`);
+  await open("{}");
+  t = await ev(`return [...document.querySelectorAll(".ya-vote")].map(b=>b.getAttribute("aria-label")).join()`);
+  ok(/1 voto(,|$)/.test(t) && t.includes("3 votos"), "one vote, three votes", t);
+
+  // ---------------------------------------------------------------- pictures
+  const convo = `{config:{private:true}, detail:{request:T.req("1",{private:true}),attachments:T.pics,comments:[...T.talk,{id:"last",body:"图片在下面",team:true,author:null,mine:false,createdAt:Date.now(),attachments:T.pics}]}}`;
+  const gap = () => ev(`const b=document.querySelector(".ya-private"); return Math.round(b.scrollHeight-b.scrollTop-b.clientHeight)`);
+  for (const [w, h] of [[375, 740], [375, 560], [1280, 800]]) {
+    await size(w, h);
+    await start(convo);
+    await open(`{requestId:"1"}`);
+    await sleep(1600);
+    ok((await gap()) <= 2, `opens at the newest message at ${w}x${h}, once pictures have loaded`, `${await gap()} px left`);
+  }
+  ok(await ev(`const b=[...document.querySelectorAll(".ya-bubble")].at(-1); return !!(b.querySelector(".ya-rich").compareDocumentPosition(b.querySelector(".ya-pics")) & 4)`), "words come before pictures");
+  await size(375, 740);
+  await start(convo);
+  await open(`{requestId:"1"}`);
+  await ev(`const b=document.querySelector(".ya-private"); b.dispatchEvent(new WheelEvent("wheel",{deltaY:-200})); b.scrollTop=0; await new Promise(r=>setTimeout(r,1600))`);
+  ok((await gap()) > 100, "scrolling up is left alone while pictures load");
+  await size(375, 400);
+  await start(convo);
+  await open(`{requestId:"1"}`);
+  await sleep(1500);
+  await size(375, 740);
+  await size(375, 400);
+  await sleep(300);
+  ok((await gap()) <= 2, "stays at the newest message when the keyboard opens", `${await gap()} px left`);
+  await size(375, 740);
+  const tap = await ev(`const r=[...document.querySelectorAll(".ya-icon-btn")].map(b=>getComputedStyle(b,"::after")).map(s=>[s.width,s.height].join("x")); return [...new Set(r)].join()`);
+  ok(tap === "44pxx44px", "close and back can be tapped in a 44 px area", tap);
+  ok((await ev(`return getComputedStyle(document.querySelector(".ya-team")).fontSize`)) === "12px", "the Team label is 12 px");
+
+  // In plain English, for looking at.
+  if (shots) {
+    const look = { appearance: { mode: "light", accent: "#172b44", radius: 24, buttonRadius: "pill" } };
+    for (const [name, set, o] of [["convo", convo, `{requestId:"1"}`], ["card", `{config:{private:true,unseen:[T.notice("n",{title:"Our photos won't upload",kind:"reply",reply:"Hi! It works again now. I put the two buttons to press in the pictures below.",replyAttachments:T.pics})]}}`], ["ask", `{config:{private:true,unseen:[T.notice("n",{title:"Our photos won't upload",shipNote:"Photos upload again.",ask:true})]}}`], ["home", `{list:[T.req("1"),T.req("2",{status:"shipped",shippedAt:Date.now()-3*864e5,mine:true})],config:{unseen:[T.notice("n1")]}}`, "{}"]]) {
+      await ev(`T.start(${set}, ${JSON.stringify(look)}); await new Promise(r=>setTimeout(r,400))`);
+      if (o) await open(o);
+      await sleep(1500);
+      await shot(name);
+    }
+  }
+  }
+  ok(!errors.length, "no errors in the page", errors.join(" | ").slice(0, 500));
+} finally {
+  chrome.kill();
+  server.close();
+  await sleep(300);
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+}
+console.log(`${half}: ${failed ? `${failed} failed` : "all good"}`);
+process.exit(failed ? 1 : 0);

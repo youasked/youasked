@@ -1,6 +1,6 @@
 {
   "name": "@youasked/js",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "In-app feature requests and voting for any website: plain HTML, Vue, Svelte, Angular, Nuxt, Astro, Webflow, WordPress. Users ask and vote, and everyone who asked is told when you ship.",
   "license": "MIT",
   "type": "module",

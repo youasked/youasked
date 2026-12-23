@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { YouAskedError, type Client, type FeatureRequest, type Notice, type Status } from "./client";
+import { useSay } from "./context";
 import { IconBack, IconChat, IconCheck, IconClose, IconUp } from "./icons";
 
 /** http(s) links in a message; trailing punctuation stays text, so "see https://x.com." links only the URL. */
@@ -45,12 +46,13 @@ export function useVote(client: Client, initial: FeatureRequest) {
 
 export function VoteButton({ client, request, compact }: { client: Client; request: FeatureRequest; compact?: boolean }) {
   const { voted, votes, toggle } = useVote(client, request);
+  const say = useSay();
   return (
     <button
       type="button"
       className={compact ? "ya-vote ya-vote-sm" : "ya-vote"}
       aria-pressed={voted}
-      aria-label={`${voted ? "Remove vote" : "Upvote"}: ${request.title}. ${votes} ${votes === 1 ? "vote" : "votes"}`}
+      aria-label={say(voted ? "unvoteLabel" : "voteLabel", { title: request.title, votes: say.count("votes", votes) })}
       onClick={(e) => {
         e.stopPropagation();
         toggle();
@@ -72,30 +74,33 @@ export function BigVote({
   onChange?: (voted: boolean) => void;
 }) {
   const { voted, votes, toggle } = useVote(client, request);
+  const say = useSay();
   useEffect(() => onChange?.(voted), [voted, onChange]);
   return (
     <button type="button" className="ya-bigvote" aria-pressed={voted} onClick={toggle}>
       <IconUp />
-      {voted ? "Voted" : "Upvote"} · {votes}
+      {say(voted ? "voted" : "upvote")} · {votes}
     </button>
   );
 }
 
-export const STATUS_LABEL: Record<Status, string> = {
-  open: "Open",
-  planned: "Planned",
-  in_progress: "In progress",
-  shipped: "Shipped",
-  declined: "Not planned",
-  closed: "Closed",
-  pending: "Awaiting approval",
-};
+const STATUS_LABEL = {
+  planned: "statusPlanned",
+  in_progress: "statusInProgress",
+  shipped: "statusShipped",
+  declined: "statusDeclined",
+  closed: "statusClosed",
+  pending: "statusPending",
+} as const;
 
+/** What happened to a request. Nothing has yet while it's open, so there's no pill. */
 export function StatusPill({ status }: { status: Status }) {
+  const say = useSay();
+  if (status === "open") return null;
   return (
     <span className="ya-pill" data-s={status}>
       {status === "shipped" && <IconCheck />}
-      {STATUS_LABEL[status]}
+      {say(STATUS_LABEL[status])}
     </span>
   );
 }
@@ -111,6 +116,7 @@ export function RequestRow({
   onOpen: () => void;
   compact?: boolean;
 }) {
+  const say = useSay();
   return (
     <li className={compact ? "ya-row ya-row-sm" : "ya-row"}>
       <VoteButton client={client} request={request} compact={compact} />
@@ -125,7 +131,7 @@ export function RequestRow({
                 {request.comments}
               </span>
             )}
-            {request.mine && <span>You asked</span>}
+            {request.mine && <span>{say("youAsked")}</span>}
           </span>
         )}
       </button>
@@ -134,8 +140,9 @@ export function RequestRow({
 }
 
 export function Skeleton({ rows = 3 }: { rows?: number }) {
+  const say = useSay();
   return (
-    <div className="ya-list" aria-label="Loading" role="status">
+    <div className="ya-list" aria-label={say("loading")} role="status">
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="ya-skel" />
       ))}
@@ -159,41 +166,6 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   return { data, error, setData };
-}
-
-export function errorText(code: string | null, detail?: string): string {
-  if (detail) return detail;
-  switch (code) {
-    case "signature_required":
-    case "bad_signature":
-      return "We couldn't confirm who you are. Refresh the page and try again.";
-    case "slow_down":
-      return "That's a lot of requests in an hour. Try again a bit later.";
-    case "looks_like_spam":
-      return "That looks like spam, so we didn't post it. Reword it and try again.";
-    case "title_too_short":
-      return "Add a few more words so others know what you mean.";
-    case "network":
-      return "Couldn't reach the server. Check your connection and try again.";
-    default:
-      return "Something went wrong. Try again.";
-  }
-}
-
-export function whatsNewHeading(total: number): string {
-  return `${total} ${total === 1 ? "thing" : "things"} shipped since your last visit`;
-}
-
-export function ago(t: number): string {
-  const s = Math.max(0, Math.round((Date.now() - t) / 1000));
-  if (s < 60) return "just now";
-  const m = Math.round(s / 60);
-  if (m < 60) return `${m}m ago`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `${h}h ago`;
-  const d = Math.round(h / 24);
-  if (d < 30) return `${d}d ago`;
-  return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 /** The app's own icon, or nothing. A guessed letter tile looks generic, so it's never drawn. */
@@ -228,10 +200,11 @@ export function Header({
   onClose?: () => void;
   right?: ReactNode;
 }) {
+  const say = useSay();
   return (
     <div className={onBack ? "ya-head ya-head-back" : "ya-head"}>
       {onBack && (
-        <button type="button" className="ya-icon-btn" onClick={onBack} aria-label="Back">
+        <button type="button" className="ya-icon-btn" onClick={onBack} aria-label={say("back")}>
           <IconBack />
         </button>
       )}
@@ -242,7 +215,7 @@ export function Header({
       </div>
       {right}
       {onClose && (
-        <button type="button" className="ya-icon-btn" onClick={onClose} aria-label="Close">
+        <button type="button" className="ya-icon-btn" onClick={onClose} aria-label={say("close")}>
           <IconClose />
         </button>
       )}
@@ -255,6 +228,7 @@ export function Header({
  * say what happens now, and that goes back into their conversation with the team.
  */
 export function DidItWork({ client, notice, onAnswer, onDone }: { client: Client; notice: Notice; onAnswer?: () => void; onDone: () => void }) {
+  const say = useSay();
   const [step, setStep] = useState<"ask" | "stuck" | "thanks" | "again">("ask");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -277,7 +251,7 @@ export function DidItWork({ client, notice, onAnswer, onDone }: { client: Client
       setStep(working ? "thanks" : "again");
       onAnswer?.();
     } catch (e) {
-      setError(errorText(e instanceof YouAskedError ? e.code : null));
+      setError(say.error(e instanceof YouAskedError ? e.code : null));
       setBusy(false);
     }
   };
@@ -288,20 +262,20 @@ export function DidItWork({ client, notice, onAnswer, onDone }: { client: Client
         <span className="ya-shipped-dot">
           <IconCheck />
         </span>
-        {step === "thanks" ? "Great, thanks for telling us." : "Thanks. We'll look again and reply here."}
+        {say(step === "thanks" ? "workingThanks" : "stuckThanks")}
       </p>
     );
   }
   return (
     <div className="ya-ask">
       <div className="ya-toast-top">
-        {step === "ask" ? <p className="ya-toast-kicker">We think this is fixed</p> : <p className="ya-toast-title">Sorry. What do you see now?</p>}
-        <button type="button" className="ya-icon-btn" onClick={onDone} aria-label="Dismiss">
+        {step === "ask" ? <p className="ya-toast-kicker">{say("fixedKicker")}</p> : <p className="ya-toast-title">{say("stuckTitle")}</p>}
+        <button type="button" className="ya-icon-btn" onClick={onDone} aria-label={say("dismiss")}>
           <IconClose />
         </button>
       </div>
-      {step === "ask" && <p className="ya-toast-title">Is it working now?</p>}
-      <p className="ya-toast-note ya-toast-quote">You told us: “{notice.title}”</p>
+      {step === "ask" && <p className="ya-toast-title">{say("workingNow")}</p>}
+      <p className="ya-toast-note ya-toast-quote">{say("youToldUs", { title: notice.title })}</p>
       {step === "ask" && notice.shipNote && <p className="ya-toast-note">{notice.shipNote}</p>}
       {step === "stuck" && (
         <textarea
@@ -309,8 +283,8 @@ export function DidItWork({ client, notice, onAnswer, onDone }: { client: Client
           rows={3}
           maxLength={1000}
           autoFocus
-          placeholder="What happened? (optional)"
-          aria-label="What do you see now?"
+          placeholder={say("stuckPlaceholder")}
+          aria-label={say("stuckTitle")}
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
@@ -319,19 +293,19 @@ export function DidItWork({ client, notice, onAnswer, onDone }: { client: Client
       {step === "ask" ? (
         <div className="ya-ask-pair">
           <button type="button" className="ya-btn ya-btn-soft" disabled={busy} onClick={() => answer(true)}>
-            Working now
+            {say("working")}
           </button>
           <button type="button" className="ya-btn ya-btn-soft" disabled={busy} onClick={() => setStep("stuck")}>
-            Still stuck
+            {say("stuck")}
           </button>
         </div>
       ) : (
         <div className="ya-toast-actions ya-ask-send">
           <button type="button" className="ya-btn" disabled={busy} onClick={() => answer(false)}>
-            Send
+            {say("send")}
           </button>
           <button type="button" className="ya-btn ya-btn-soft" disabled={busy} onClick={() => setStep("ask")}>
-            Back
+            {say("back")}
           </button>
         </div>
       )}

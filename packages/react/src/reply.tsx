@@ -1,7 +1,7 @@
 // The reply box in a conversation: text, plus up to 4 images (pick, paste or drop them on the box).
 import { useEffect, useRef, useState } from "react";
 import { IconClose, IconImage, IconSend } from "./icons";
-import { errorText } from "./shared";
+import { useSay } from "./context";
 import { YouAskedError } from "./client";
 
 export const MAX_REPLY_IMAGES = 4;
@@ -23,6 +23,7 @@ export function ReplyBar({
   upload: (image: Blob) => Promise<string>;
   onSend: (text: string, attachments: string[]) => Promise<void>;
 }) {
+  const say = useSay();
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<Picked[]>([]);
   const [sending, setSending] = useState(false);
@@ -38,8 +39,8 @@ export function ReplyBar({
     const images = files.filter((f) => f.type.startsWith("image/"));
     if (!images.length) return;
     const ok = images.filter((f) => TYPES.includes(f.type));
-    if (ok.length < images.length) setError("Use a PNG, JPEG or WebP image.");
-    else if (ok.some((f) => f.size > MAX_BYTES)) setError("Images can be up to 2 MB each.");
+    if (ok.length < images.length) setError(say("errorImageType"));
+    else if (ok.some((f) => f.size > MAX_BYTES)) setError(say("errorImageSize"));
     else setError(null);
     const fit = ok.filter((f) => f.size <= MAX_BYTES);
     setPicked((cur) => [...cur, ...fit.slice(0, Math.max(0, MAX_REPLY_IMAGES - cur.length)).map((blob) => ({ id: nextId++, blob, url: URL.createObjectURL(blob) }))]);
@@ -62,8 +63,8 @@ export function ReplyBar({
       setPicked([]);
       setText("");
     } catch (err) {
-      const code = err instanceof YouAskedError ? err.code : "network";
-      setError(code === "too_large" ? "Images can be up to 2 MB each." : code === "bad_image" ? "Use a PNG, JPEG or WebP image." : errorText(code, err instanceof YouAskedError ? err.detail : undefined));
+      if (err instanceof YouAskedError) setError(say.error(err.code, err.detail));
+      else setError(say.error("network"));
     } finally {
       setSending(false);
     }
@@ -88,11 +89,11 @@ export function ReplyBar({
       }}
     >
       {picked.length > 0 && (
-        <ul className="ya-shots ya-reply-shots" aria-label="Images to send">
+        <ul className="ya-shots ya-reply-shots" aria-label={say("toSend")}>
           {picked.map((p, i) => (
             <li key={p.id} className="ya-shot ya-reply-shot">
-              <img src={p.url} alt={`Image ${i + 1}`} />
-              <button type="button" className="ya-shot-x" aria-label={`Remove image ${i + 1}`} onClick={() => remove(p.id)} disabled={sending}>
+              <img src={p.url} alt={say("imageN", { n: i + 1 })} />
+              <button type="button" className="ya-shot-x" aria-label={say("removeImage", { n: i + 1 })} onClick={() => remove(p.id)} disabled={sending}>
                 <IconClose />
               </button>
             </li>
@@ -136,13 +137,13 @@ export function ReplyBar({
         <button
           type="button"
           className="ya-attach"
-          aria-label="Attach an image"
+          aria-label={say("attach")}
           disabled={sending || picked.length >= MAX_REPLY_IMAGES}
           onClick={() => input.current?.click()}
         >
           <IconImage />
         </button>
-        <button type="submit" className="ya-send" disabled={(!text.trim() && !picked.length) || sending} aria-label={`Send ${label.toLowerCase()}`}>
+        <button type="submit" className="ya-send" disabled={(!text.trim() && !picked.length) || sending} aria-label={say("send")}>
           <IconSend />
         </button>
       </form>

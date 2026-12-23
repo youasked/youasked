@@ -2,6 +2,7 @@
 // Loaded on demand (it carries the screenshot library), so the main bundle stays small.
 import { domToCanvas } from "modern-screenshot";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSay } from "./context";
 
 type Box = { x: number; y: number; w: number; h: number };
 
@@ -75,6 +76,7 @@ export default function Capture({ onDone, onCancel }: { onDone: (image: Blob) =>
 }
 
 function Find({ onCapture, onCancel }: { onCapture: () => void; onCancel: () => void }) {
+  const say = useSay();
   const captureRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     captureRef.current?.focus({ preventScroll: true });
@@ -89,17 +91,15 @@ function Find({ onCapture, onCancel }: { onCapture: () => void; onCancel: () => 
   }, [onCancel]);
   const bar = useMovable();
   return (
-    <div className="ya-capture-find" role="dialog" aria-label="Show us what you mean" ref={bar.ref} style={bar.style} {...bar.handlers}>
-      <span className="ya-grip" aria-hidden="true" title="Drag to move" />
-      <p>
-        <b>Go to what you want to show us,</b> then capture it.
-      </p>
+    <div className="ya-capture-find" role="dialog" aria-label={say("showUsLabel")} ref={bar.ref} style={bar.style} {...bar.handlers}>
+      <span className="ya-grip" aria-hidden="true" title={say("showUsDrag")} />
+      <p>{say("showUsFind")}</p>
       <div className="ya-capture-find-actions">
         <button type="button" className="ya-btn ya-btn-sm ya-btn-ghost" onClick={onCancel}>
-          Cancel
+          {say("cancel")}
         </button>
         <button type="button" className="ya-btn ya-btn-sm" onClick={onCapture} ref={captureRef}>
-          Capture
+          {say("capture")}
         </button>
       </div>
     </div>
@@ -107,6 +107,7 @@ function Find({ onCapture, onCancel }: { onCapture: () => void; onCancel: () => 
 }
 
 function Mark({ onDone, onCancel, onBack }: { onDone: (image: Blob) => void; onCancel: () => void; onBack: () => void }) {
+  const say = useSay();
   const [boxes, setBoxes] = useState<Box[]>([]);
   const [drawing, setDrawing] = useState<Box | null>(null);
   const [busy, setBusy] = useState(false);
@@ -164,7 +165,7 @@ function Mark({ onDone, onCancel, onBack }: { onDone: (image: Blob) => void; onC
     <div
       className="ya-capture"
       role="dialog"
-      aria-label="Show us what you mean"
+      aria-label={say("showUsLabel")}
       data-busy={busy || undefined}
       data-drawing={drawing ? "" : undefined}
       data-bar-high={bar.high || undefined}
@@ -196,31 +197,25 @@ function Mark({ onDone, onCancel, onBack }: { onDone: (image: Blob) => void; onC
         ))}
       </div>
       <p className="ya-capture-hint" role="status">
-        {failed
-          ? "Couldn't capture this page. Try again, or cancel."
-          : boxes.length === 0
-            ? "Drag to circle what you mean, or press Done for the whole screen"
-            : boxes.length >= MAX_BOXES
-              ? "That's enough boxes. Press Done."
-              : "Add another, or press Done"}
+        {say(failed ? "showUsFailed" : boxes.length === 0 ? "showUsHint" : boxes.length >= MAX_BOXES ? "showUsFull" : "showUsMore")}
       </p>
       <div className="ya-capture-bar" ref={bar.ref} style={bar.style} {...bar.handlers}>
-        <span className="ya-grip" aria-hidden="true" title="Drag to move" />
+        <span className="ya-grip" aria-hidden="true" title={say("showUsDrag")} />
         <button type="button" className="ya-btn ya-btn-sm ya-btn-ghost" onClick={onCancel} disabled={busy}>
-          Cancel
+          {say("cancel")}
         </button>
         {boxes.length === 0 && !busy && (
           <button type="button" className="ya-btn ya-btn-sm ya-btn-ghost" onClick={onBack}>
-            Back
+            {say("back")}
           </button>
         )}
         {boxes.length > 0 && !busy && (
           <button type="button" className="ya-btn ya-btn-sm ya-btn-ghost" onClick={() => setBoxes((b) => b.slice(0, -1))}>
-            Undo
+            {say("undo")}
           </button>
         )}
         <button type="button" className="ya-btn ya-btn-sm" onClick={finish} disabled={busy} ref={doneRef}>
-          {busy ? "Capturing…" : "Done"}
+          {say(busy ? "capturing" : "done")}
         </button>
       </div>
     </div>

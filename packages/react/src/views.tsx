@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { YouAskedError, badgeUrl, type FeatureRequest, type Notice, type RequestComment } from "./client";
-import { useInternal, type Route } from "./context";
+import { useInternal, useSay, type Route } from "./context";
 import { IconCheck, IconChevron, IconClose, IconFrame, IconLock, IconPlus, IconSend, IconSpark } from "./icons";
 import { MessageFrom } from "./message";
 import { ReplyBar } from "./reply";
@@ -13,11 +13,8 @@ import {
   RequestRow,
   Skeleton,
   StatusPill,
-  ago,
-  errorText,
   useLoad,
   DidItWork,
-  whatsNewHeading,
 } from "./shared";
 
 type NavProps = { route: Route; setRoute: (r: Route) => void; onClose?: () => void };
@@ -59,15 +56,14 @@ function splitMessage(text: string): { title: string; body: string } {
 }
 
 function ReplyBubble({ notice, appName, onOpen }: { notice: Notice; appName: string; onOpen: () => void }) {
+  const say = useSay();
   return (
     <div className="ya-bubble ya-bubble-in">
-      <span className="ya-bubble-kicker">
-        {appName} replied about {notice.title}
-      </span>
-      <Pictures files={notice.replyAttachments} who={`Image from ${appName}`} />
+      <span className="ya-bubble-kicker">{say("repliedAbout", { app: appName, title: notice.title })}</span>
       {notice.reply && <Linked text={notice.reply} />}
+      <Pictures files={notice.replyAttachments} who={say("imageFrom", { app: appName })} />
       <button type="button" className="ya-bubble-link" onClick={onOpen}>
-        Reply
+        {say("reply")}
       </button>
     </div>
   );
@@ -105,7 +101,7 @@ function Confetti() {
 }
 
 function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, { view: "home" }> }) {
-  const { client, config, appName, appIcon, greeting, persona, message, markSeen, whatsNew, dismissWhatsNew, pointAtIt } = useInternal();
+  const { client, config, appName, appIcon, greeting, persona, message, markSeen, whatsNew, dismissWhatsNew, pointAtIt, say } = useInternal();
   // Until the config says which mode the app is in, load nothing, so a private app never flashes a board.
   // If the widget's own config load failed (offline when the page opened), ask again from here.
   const probe = useLoad(() => (config ? Promise.resolve(null) : client.config()), [client, Boolean(config)]);
@@ -214,7 +210,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
         setShots((s) => [...s, { blob, url }]);
       }
     } catch {
-      setShotError("Couldn't capture this page. You can still describe it in words.");
+      setShotError(say("captureFailed"));
     }
     inputRef.current?.focus({ preventScroll: true });
   };
@@ -242,7 +238,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
     } catch (err) {
       setThread((th) => [
         ...th.filter((t) => t.kind !== "typing" && !(t.kind === "out" && t.text === message)),
-        { kind: "error", text: errorText(err instanceof YouAskedError ? err.code : "network", err instanceof YouAskedError ? err.detail : undefined) },
+        { kind: "error", text: say.error(err instanceof YouAskedError ? err.code : "network", err instanceof YouAskedError ? err.detail : undefined) },
       ]);
       setText(message);
       setShots(attached);
@@ -253,7 +249,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
   const chatting = thread.length > 0;
   const openRequest = (id: string) => setRoute({ view: "detail", id, from: "home" });
   const asking = route.topic && route.placeholder ? route.topic : null;
-  const placeholder = route.placeholder ?? (isPrivate ? "Message the team…" : "Ask for a feature…");
+  const placeholder = route.placeholder ?? say(isPrivate ? "placeholderPrivate" : "placeholder");
   const yours = news?.items.find((i) => i.mine);
   // Shipped notices for things already listed in the "what's new" bubble would just say it twice.
   const listed = new Set(news?.items.map((i) => i.id));
@@ -264,7 +260,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
       <Header
         leading={<AppAvatar icon={appIcon} />}
         title={appName}
-        subtitle={isPrivate ? "Messages to the team" : "Ideas, votes and what's new"}
+        subtitle={say(isPrivate ? "subtitlePrivate" : "subtitle")}
         onClose={onClose}
       />
       <div className="ya-body ya-chat" ref={bodyRef}>
@@ -274,18 +270,16 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
         {!(route.via === "message" && !asking && !persona?.intro && !greeting) && (
           <div className="ya-bubble ya-bubble-in">
             {asking
-              ? `Let's talk about ${asking}. What's missing, or what bugs you?`
+              ? say("greetingTopic", { topic: asking })
               : (greeting ??
                 persona?.intro ??
-                (isPrivate
-                  ? `Hi! Questions, ideas, something not working? Tell ${persona ? "me" : "us"} here. Only the ${appName} team sees what you send.`
-                  : `Hey! What would make ${appName} better for you?`))}
+                say(isPrivate ? (persona ? "greetingPrivatePerson" : "greetingPrivate") : "greeting", { app: appName }))}
           </div>
         )}
         {news && (
           <div className={yours ? "ya-bubble ya-bubble-in ya-bubble-win ya-bubble-news" : "ya-bubble ya-bubble-in ya-bubble-news"}>
             {yours && <Confetti />}
-            <span className="ya-bubble-kicker">{whatsNewHeading(news.total)}</span>
+            <span className="ya-bubble-kicker">{say.count("whatsNewCount", news.total)}</span>
             <ul className="ya-news">
               {news.items.map((i) => (
                 <li key={i.id}>
@@ -295,17 +289,17 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
                     </span>
                     <span className="ya-news-text">
                       <span className="ya-news-title">{i.title}</span>
-                      {i.mine && <span className="ya-news-you">You asked for this</span>}
+                      {i.mine && <span className="ya-news-you">{say("newsYou")}</span>}
                     </span>
                     <IconChevron />
                   </button>
                 </li>
               ))}
             </ul>
-            {yours && <span>That one was yours. Thanks for asking.</span>}
+            {yours && <span>{say("newsThanks")}</span>}
             {news.total > news.items.length && (
               <button type="button" className="ya-bubble-link" onClick={() => setRoute({ view: "board", tab: "shipped" })}>
-                See all {news.total}
+                {say("seeAllCount", { n: news.total })}
               </button>
             )}
           </div>
@@ -321,47 +315,47 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
             <div key={n.id} className="ya-bubble ya-bubble-in ya-bubble-win">
               <span className="ya-live">
                 <IconCheck />
-                It's live
+                {say("live")}
               </span>
               <span>
-                You asked for <b>{n.title}</b>. {n.shipNote ? <Linked text={n.shipNote} /> : "Thanks for asking."}
+                {say.rich("liveNotice", { title: <b>{n.title}</b> })} {n.shipNote ? <Linked text={n.shipNote} /> : say("thanksForAsking")}
               </span>
               <button type="button" className="ya-bubble-link" onClick={() => openRequest(n.requestId)}>
-                See it
+                {say("seeIt")}
               </button>
             </div>
           ),
         )}
 
-        {!chatting && !ready && (probe.error ? <p className="ya-note">{errorText(probe.error)}</p> : <Skeleton rows={2} />)}
+        {!chatting && !ready && (probe.error ? <p className="ya-note">{say.error(probe.error)}</p> : <Skeleton rows={2} />)}
 
         {!chatting && ready && isPrivate && (
           <>
             {convos.data && convos.data.length > 0 && (
               <Section
-                title="Your conversations"
-                action={convos.data.length > 4 ? "See all" : undefined}
+                title={say("conversations")}
+                action={convos.data.length > 4 ? say("seeAll") : undefined}
                 onAction={() => setRoute({ view: "mine" })}
               >
                 <ConversationList requests={convos.data.slice(0, 4)} appName={appName} onOpen={(id) => openRequest(id)} />
               </Section>
             )}
-            {convos.error && <p className="ya-note">{errorText(convos.error)}</p>}
+            {convos.error && <p className="ya-note">{say.error(convos.error)}</p>}
             <LockNote appName={appName}>
-              {convos.data && convos.data.length > 0 ? undefined : `Private. Only the ${appName} team sees your messages.`}
+              {convos.data && convos.data.length > 0 ? undefined : say("privateNote", { app: appName })}
             </LockNote>
           </>
         )}
 
         {!chatting && ready && !isPrivate && (
           <>
-            <Section title="Popular right now" action="See all" onAction={() => setRoute({ view: "board" })}>
+            <Section title={say("popular")} action={say("seeAll")} onAction={() => setRoute({ view: "board" })}>
               {top.error ? (
-                <p className="ya-note">{errorText(top.error)}</p>
+                <p className="ya-note">{say.error(top.error)}</p>
               ) : !top.data ? (
                 <Skeleton rows={2} />
               ) : top.data.length === 0 ? (
-                <p className="ya-note">No requests yet. Yours could be the first.</p>
+                <p className="ya-note">{say("emptyPopular")}</p>
               ) : (
                 <ul className="ya-list">
                   {top.data.slice(0, 3).map((r) => (
@@ -371,7 +365,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
               )}
             </Section>
             {shipped.data && shipped.data.length > 0 && (
-              <Section title="Recently shipped" action="All" onAction={() => setRoute({ view: "board", tab: "shipped" })}>
+              <Section title={say("recentlyShipped")} action={say("all")} onAction={() => setRoute({ view: "board", tab: "shipped" })}>
                 <ul className="ya-shipped">
                   {shipped.data.slice(0, 3).map((r) => (
                     <li key={r.id}>
@@ -380,7 +374,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
                           <IconCheck />
                         </span>
                         <span className="ya-shipped-title">{r.title}</span>
-                        <span className="ya-shipped-when">{r.shippedAt ? ago(r.shippedAt) : ""}</span>
+                        <span className="ya-shipped-when">{r.shippedAt ? say.ago(r.shippedAt) : ""}</span>
                       </button>
                     </li>
                   ))}
@@ -393,13 +387,13 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
         {thread.map((t, i) =>
           t.kind === "out" ? (
             <div key={i} className="ya-bubble ya-bubble-out">
-              {t.images?.map((src) => (
-                <img key={src} className="ya-bubble-img" src={src} alt="Your screenshot" />
-              ))}
               {t.text}
+              {t.images?.map((src) => (
+                <img key={src} className="ya-bubble-img" src={src} alt={say("yourScreenshot")} />
+              ))}
             </div>
           ) : t.kind === "typing" ? (
-            <div key={i} className="ya-bubble ya-bubble-in ya-typing" aria-label="Posting">
+            <div key={i} className="ya-bubble ya-bubble-in ya-typing" aria-label={say("posting")}>
               <span />
               <span />
               <span />
@@ -409,14 +403,12 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
           ) : t.kind === "posted" ? (
             <div key={i} className="ya-bubble ya-bubble-in">
               {isPrivate ? (
-                <span>Sent. Only the {appName} team can see it, and they'll reply right here.</span>
+                <span>{say("postedPrivate", { app: appName })}</span>
               ) : (
-                <span>
-                  Got it. <b>{t.request.title}</b> is on the board, and we'll tell you right here when it ships.
-                </span>
+                <span>{say.rich("posted", { title: <b>{t.request.title}</b> })}</span>
               )}
               <button type="button" className="ya-bubble-link" onClick={() => openRequest(t.request.id)}>
-                {isPrivate ? "Open conversation" : "View request"}
+                {say(isPrivate ? "openConversation" : "viewRequest")}
               </button>
             </div>
           ) : (
@@ -427,7 +419,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
         )}
         {chatting && !sending && !isPrivate && (
           <button type="button" className="ya-chip" onClick={() => setRoute({ view: "board" })}>
-            See what others asked for
+            {say("seeOthers")}
           </button>
         )}
       </div>
@@ -435,7 +427,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
       <div className="ya-composer-wrap">
         {similar.length > 0 && (
           <div className="ya-tray" aria-live="polite">
-            <p className="ya-tray-h">Sounds like one of these. Vote instead?</p>
+            <p className="ya-tray-h">{say("similar")}</p>
             <ul className="ya-list">
               {similar.map((r) => (
                 <RequestRow key={r.id} client={client} request={r} compact onOpen={() => openRequest(r.id)} />
@@ -444,15 +436,15 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
           </div>
         )}
         {shots.length > 0 && (
-          <ul className="ya-shots" aria-label="Screenshots">
+          <ul className="ya-shots" aria-label={say("screenshots")}>
             {shots.map((s, i) => (
               <li key={s.url} className="ya-shot">
                 <img src={s.url} alt="" />
-                <span>Screenshot{shots.length > 1 ? ` ${i + 1}` : ""}</span>
+                <span>{shots.length > 1 ? say("screenshotN", { n: i + 1 }) : say("screenshot")}</span>
                 <button
                   type="button"
                   className="ya-shot-x"
-                  aria-label={`Remove screenshot${shots.length > 1 ? ` ${i + 1}` : ""}`}
+                  aria-label={shots.length > 1 ? say("removeScreenshotN", { n: i + 1 }) : say("removeScreenshot")}
                   onClick={() => setShots((all) => all.filter((x) => x !== s))}
                 >
                   <IconClose />
@@ -475,7 +467,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder={placeholder}
-            aria-label={asking ? placeholder : isPrivate ? "Message the team" : "Ask for a feature"}
+            aria-label={asking ? placeholder : say(isPrivate ? "askLabelPrivate" : "askLabel")}
             maxLength={2000}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
@@ -484,7 +476,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
               }
             }}
           />
-          <button type="submit" className="ya-send" disabled={text.trim().length < 3 || sending} aria-label="Send">
+          <button type="submit" className="ya-send" disabled={text.trim().length < 3 || sending} aria-label={say("send")}>
             <IconSend />
           </button>
         </form>
@@ -498,11 +490,11 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
             disabled={sending || shots.length >= MAX_SHOTS}
           >
             <IconFrame />
-            Show us
+            {say("showUs")}
           </button>
           {config?.canCredit && !isPrivate && text.trim().length > 0 && (
             <button type="button" className="ya-switch-row" role="switch" aria-checked={credit} onClick={() => setCredit((c) => !c)}>
-              Credit me when it ships
+              {say("creditMe")}
               <span className="ya-switch" aria-hidden="true" />
             </button>
           )}
@@ -515,7 +507,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
         {config?.watermark && (
           <p className="ya-mark">
             <a href={badgeUrl(config.app?.name)} target="_blank" rel="noopener">
-              Feedback by YouAsked
+              {say("madeWith")}
             </a>
           </p>
         )}
@@ -554,9 +546,9 @@ function Section({
 // ---------------------------------------------------------------- full board
 
 const TABS = [
-  { key: "top", label: "Top", sort: "top", status: "active" },
-  { key: "new", label: "New", sort: "new", status: "active" },
-  { key: "shipped", label: "Shipped", sort: "new", status: "shipped" },
+  { key: "top", label: "tabTop", sort: "top", status: "active" },
+  { key: "new", label: "tabNew", sort: "new", status: "active" },
+  { key: "shipped", label: "tabShipped", sort: "new", status: "shipped" },
 ] as const;
 
 function Board({
@@ -568,7 +560,7 @@ function Board({
   setRoute: (r: Route) => void;
   onClose?: () => void;
 }) {
-  const { client, title } = useInternal();
+  const { client, title, say } = useInternal();
   const [tab, setTab] = useState<(typeof TABS)[number]>(TABS.find((t) => t.key === initialTab) ?? TABS[0]);
   const { data, error } = useLoad(() => client.list(tab.sort, tab.status), [client, tab.key]);
 
@@ -580,26 +572,26 @@ function Board({
         onClose={onClose}
         right={
           <button type="button" className="ya-link" onClick={() => setRoute({ view: "mine" })}>
-            Yours
+            {say("yours")}
           </button>
         }
       />
-      <div className="ya-tabs" role="tablist" aria-label="Sort requests">
+      <div className="ya-tabs" role="tablist" aria-label={say("sortBy")}>
         {TABS.map((t) => (
           <button key={t.key} type="button" role="tab" className="ya-tab" aria-selected={tab.key === t.key} onClick={() => setTab(t)}>
-            {t.label}
+            {say(t.label)}
           </button>
         ))}
       </div>
       <div className="ya-body">
         {error ? (
-          <p className="ya-empty">{errorText(error)}</p>
+          <p className="ya-empty">{say.error(error)}</p>
         ) : !data ? (
           <Skeleton />
         ) : data.length === 0 ? (
           <div className="ya-empty">
-            <b>{tab.key === "shipped" ? "Nothing shipped yet" : "No requests yet"}</b>
-            {tab.key === "shipped" ? "Requests show up here once they're live." : "Tell us what you'd like next. Others can vote on it."}
+            <b>{say(tab.key === "shipped" ? "emptyShipped" : "emptyBoard")}</b>
+            {say(tab.key === "shipped" ? "emptyShippedText" : "emptyBoardText")}
           </div>
         ) : (
           <ul className="ya-list">
@@ -612,7 +604,7 @@ function Board({
       <div className="ya-foot">
         <button type="button" className="ya-btn" onClick={() => setRoute({ view: "home", focus: true })}>
           <IconPlus />
-          Request a feature
+          {say("request")}
         </button>
       </div>
     </>
@@ -622,7 +614,7 @@ function Board({
 // ---------------------------------------------------------------- one request
 
 function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "board" | "mine"; setRoute: (r: Route) => void; onClose?: () => void }) {
-  const { client, config, markSeen, appName, appIcon } = useInternal();
+  const { client, config, markSeen, appName, appIcon, say } = useInternal();
   const { data, error, setData } = useLoad(() => client.get(id), [client, id]);
 
   // Opening a request someone was told about counts as seeing it.
@@ -656,7 +648,7 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
       await client.remove(data.request.id);
       setRoute({ view: config?.private ? "home" : "mine" });
     } catch (err) {
-      setDeleteError(errorText(err instanceof YouAskedError ? err.code : "network", err instanceof YouAskedError ? err.detail : undefined));
+      setDeleteError(say.error(err instanceof YouAskedError ? err.code : "network", err instanceof YouAskedError ? err.detail : undefined));
       setDeleting(false);
     }
   };
@@ -681,12 +673,7 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
   // A private conversation reads like a chat: your words on the right, the team's on the left.
   const isPrivate = Boolean(request?.private || config?.private);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const lastId = comments[comments.length - 1]?.id ?? "";
-  useEffect(() => {
-    if (!isPrivate || !request) return;
-    const el = bodyRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [isPrivate, request?.id, lastId]);
+  useStayAtEnd(bodyRef, isPrivate && request ? `${request.id}:${comments[comments.length - 1]?.id ?? ""}` : null);
 
   const uploadImage = (image: Blob) => client.upload(image).then((u) => u.id);
   const send = async (text: string, attachments: string[]) => {
@@ -705,21 +692,21 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
             {request.status !== "open" && <StatusPill status={request.status} />}
             <span className="ya-pill ya-pill-lock">
               <IconLock size={12} />
-              Private
+              {say("private")}
             </span>
           </div>
           <div className="ya-thread">
             <div className="ya-msg ya-msg-out">
               <div className="ya-bubble ya-bubble-out">
+                {opening}
                 {data?.attachments?.map((a) => (
                   <a key={a.id} href={a.url} target="_blank" rel="noopener noreferrer" className="ya-bubble-imglink">
-                    <img className="ya-bubble-img" src={a.url} alt="Your screenshot" loading="lazy" />
+                    <img className="ya-bubble-img" src={a.url} alt={say("yourScreenshot")} loading="lazy" />
                   </a>
                 ))}
-                {opening}
               </div>
               <span className="ya-msg-meta">
-                <time dateTime={new Date(request.createdAt).toISOString()}>{ago(request.createdAt)}</time>
+                <time dateTime={new Date(request.createdAt).toISOString()}>{say.ago(request.createdAt)}</time>
               </span>
             </div>
             {comments.map((c) => (
@@ -730,29 +717,29 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
             <div className="ya-callout" data-tone="success">
               <IconCheck />
               <span>
-                <b>It's live.</b>
-                {request.shipNote ? <> <Linked text={request.shipNote} /></> : " Thanks for asking."}
+                <b>{say("live")}.</b>
+                {request.shipNote ? <> <Linked text={request.shipNote} /></> : ` ${say("thanksForAsking")}`}
               </span>
             </div>
           )}
           {comments.length === 0 && request.status !== "shipped" && (
-            <LockNote appName={appName}>Only the {appName} team can see this. They'll reply right here.</LockNote>
+            <LockNote appName={appName}>{say("privateNoteReply", { app: appName })}</LockNote>
           )}
           {data?.canDelete &&
             (confirmDelete ? (
               <p className="ya-note ya-delete-row">
-                Delete this message? This can't be undone.
+                {say("deleteMessageConfirm")}
                 <button type="button" className="ya-link ya-link-danger" onClick={remove} disabled={deleting}>
-                  {deleting ? "Deleting…" : "Delete"}
+                  {say(deleting ? "deleting" : "delete")}
                 </button>
                 <button type="button" className="ya-link" onClick={() => setConfirmDelete(false)} disabled={deleting}>
-                  Keep it
+                  {say("keepIt")}
                 </button>
               </p>
             ) : (
               <p className="ya-note ya-delete-row">
                 <button type="button" className="ya-link ya-link-quiet" onClick={() => setConfirmDelete(true)}>
-                  Delete this message
+                  {say("deleteMessage")}
                 </button>
               </p>
             ))}
@@ -762,7 +749,7 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
             </p>
           )}
         </div>
-        <ReplyBar placeholder="Reply…" label="Reply" upload={uploadImage} onSend={send} />
+        <ReplyBar placeholder={say("replyPlaceholder")} label={say("reply")} upload={uploadImage} onSend={send} />
       </>
     );
   }
@@ -772,7 +759,7 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
       <Header title="" onBack={() => setRoute({ view: from ?? "board" })} onClose={onClose} />
       <div className="ya-body">
         {error ? (
-          <p className="ya-empty">{error === "not_found" ? "This request was removed." : errorText(error)}</p>
+          <p className="ya-empty">{error === "not_found" ? say("removed") : say.error(error)}</p>
         ) : !request ? (
           <Skeleton />
         ) : (
@@ -787,7 +774,7 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
               <div className="ya-attachments">
                 {data.attachments.map((a) => (
                   <a key={a.id} href={a.url} target="_blank" rel="noopener noreferrer">
-                    <img src={a.url} alt="Screenshot attached to this request" loading="lazy" />
+                    <img src={a.url} alt={say("screenshotOfRequest")} loading="lazy" />
                   </a>
                 ))}
               </div>
@@ -799,45 +786,41 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
                   <IconSpark />
                 </span>
                 <span className="ya-menurow-text">
-                  <span className="ya-menurow-label">Try it early</span>
-                  <span className="ya-menurow-sub">{early ? "You're on the list. We'll let you in first." : "Get access before everyone else"}</span>
+                  <span className="ya-menurow-label">{say("tryEarly")}</span>
+                  <span className="ya-menurow-sub">{say(early ? "tryEarlyOn" : "tryEarlyOff")}</span>
                 </span>
                 <span className="ya-switch" aria-hidden="true" />
               </button>
             )}
             {request.source && (
               <p className="ya-note">
-                Also asked{" "}
                 {request.sourceUrl && /^https:\/\//i.test(request.sourceUrl) ? (
                   <a href={request.sourceUrl} target="_blank" rel="noopener noreferrer">
-                    {request.source === "reddit" ? "on Reddit" : "in App Store reviews"}
+                    {say(request.source === "reddit" ? "alsoReddit" : "alsoAppStore")}
                   </a>
-                ) : request.source === "reddit" ? (
-                  "on Reddit"
                 ) : (
-                  "in App Store reviews"
+                  say(request.source === "reddit" ? "alsoReddit" : "alsoAppStore")
                 )}
-                .
               </p>
             )}
             {request.mine && request.status !== "shipped" && (
-              <p className="ya-note">You asked for this. We'll tell you here when it ships.</p>
+              <p className="ya-note">{say("youAskedNote")}</p>
             )}
             {data?.canDelete &&
               (confirmDelete ? (
                 <p className="ya-note ya-delete-row">
-                  Delete this request? This can't be undone.
+                  {say("deleteRequestConfirm")}
                   <button type="button" className="ya-link ya-link-danger" onClick={remove} disabled={deleting}>
-                    {deleting ? "Deleting…" : "Delete"}
+                    {say(deleting ? "deleting" : "delete")}
                   </button>
                   <button type="button" className="ya-link" onClick={() => setConfirmDelete(false)} disabled={deleting}>
-                    Keep it
+                    {say("keepIt")}
                   </button>
                 </p>
               ) : (
                 <p className="ya-note ya-delete-row">
                   <button type="button" className="ya-link ya-link-quiet" onClick={() => setConfirmDelete(true)}>
-                    Delete my request
+                    {say("deleteRequest")}
                   </button>
                 </p>
               ))}
@@ -850,15 +833,15 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
               <div className="ya-callout" data-tone="success">
                 <IconCheck />
                 <span>
-                  <b>It's live.</b>
-                  {request.shipNote ? <> <Linked text={request.shipNote} /></> : " Thanks for asking."}
-                  {request.creditName && <span className="ya-credit">Thanks to {request.creditName} for asking.</span>}
+                  <b>{say("live")}.</b>
+                  {request.shipNote ? <> <Linked text={request.shipNote} /></> : ` ${say("thanksForAsking")}`}
+                  {request.creditName && <span className="ya-credit">{say("creditThanks", { name: request.creditName })}</span>}
                 </span>
               </div>
             )}
-            <p className="ya-section-h">Conversation</p>
+            <p className="ya-section-h">{say("conversation")}</p>
             {comments.length === 0 ? (
-              <p className="ya-text ya-text-muted">No messages yet. Add details or ask a question below.</p>
+              <p className="ya-text ya-text-muted">{say("noMessages")}</p>
             ) : (
               <div className="ya-thread">
                 {comments.map((c) => (
@@ -870,21 +853,52 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
         )}
       </div>
       {request && (
-        <ReplyBar placeholder="Message" label="Message" upload={uploadImage} onSend={send} />
+        <ReplyBar placeholder={say("message")} label={say("message")} upload={uploadImage} onSend={send} />
       )}
     </>
   );
 }
 
+/**
+ * Keeps a chat at its newest message: when it opens, when a message arrives, and while pictures load or the phone's
+ * keyboard changes the height. Scrolling up lets go, so nobody is pulled away from what they're reading.
+ */
+function useStayAtEnd(ref: React.RefObject<HTMLDivElement | null>, key: string | null) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !key) return;
+    let holding = true;
+    const toEnd = () => {
+      if (holding) el.scrollTop = el.scrollHeight;
+    };
+    const letGo = (e: Event) => {
+      if (!(e instanceof WheelEvent) || e.deltaY < 0) holding = false;
+    };
+    toEnd();
+    // An image's load event doesn't bubble, but it can be caught on the way down.
+    el.addEventListener("load", toEnd, true);
+    const moves = ["wheel", "touchmove", "keydown", "mousedown"];
+    for (const m of moves) el.addEventListener(m, letGo, { passive: true });
+    const size = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(toEnd);
+    size?.observe(el);
+    return () => {
+      el.removeEventListener("load", toEnd, true);
+      for (const m of moves) el.removeEventListener(m, letGo);
+      size?.disconnect();
+    };
+  }, [ref, key]);
+}
+
 /** Team replies read as messages from the app, yours sit on the right like any chat. */
 function Message({ comment, appName, appIcon }: { comment: RequestComment; appName: string; appIcon: string | null }) {
-  const when = <time dateTime={new Date(comment.createdAt).toISOString()}>{ago(comment.createdAt)}</time>;
+  const say = useSay();
+  const when = <time dateTime={new Date(comment.createdAt).toISOString()}>{say.ago(comment.createdAt)}</time>;
   if (comment.mine) {
     return (
       <div className="ya-msg ya-msg-out">
         <div className="ya-bubble ya-bubble-out">
-          <Pictures files={comment.attachments} who="Your image" />
           {comment.body && <Linked text={comment.body} />}
+          <Pictures files={comment.attachments} who={say("yourImage")} />
         </div>
         <span className="ya-msg-meta">{when}</span>
       </div>
@@ -895,13 +909,13 @@ function Message({ comment, appName, appIcon }: { comment: RequestComment; appNa
       {comment.team && appIcon ? <AppAvatar icon={appIcon} size={26} /> : null}
       <div className="ya-msg-body">
         <span className="ya-msg-meta">
-          <b>{comment.team ? appName : comment.author || "Someone"}</b>
-          {comment.team && <span className="ya-team">Team</span>}
+          <b>{comment.team ? appName : comment.author || say("someone")}</b>
+          {comment.team && <span className="ya-team">{say("team")}</span>}
           {when}
         </span>
         <div className="ya-bubble ya-bubble-in">
-          <Pictures files={comment.attachments} who={comment.team ? `Image from ${appName}` : "Image"} />
           {comment.body && <Linked text={comment.body} />}
+          <Pictures files={comment.attachments} who={say("imageFrom", { app: comment.team ? appName : comment.author || say("someone") })} />
         </div>
       </div>
     </div>
@@ -910,11 +924,12 @@ function Message({ comment, appName, appIcon }: { comment: RequestComment; appNa
 
 /** Images in a message: small thumbnails that open the full picture in a new tab. */
 export function Pictures({ files, who }: { files?: { id: string; url: string }[]; who: string }) {
+  const say = useSay();
   if (!files?.length) return null;
   return (
     <div className="ya-pics" data-n={Math.min(files.length, 4)}>
       {files.map((f, i) => (
-        <a key={f.id} href={f.url} target="_blank" rel="noopener noreferrer" className="ya-pic" aria-label={`${who} ${i + 1}, open full size`}>
+        <a key={f.id} href={f.url} target="_blank" rel="noopener noreferrer" className="ya-pic" aria-label={say("openFull", { image: who, n: i + 1 })}>
           <img src={f.url} alt={`${who} ${i + 1}`} loading="lazy" />
         </a>
       ))}
@@ -925,25 +940,25 @@ export function Pictures({ files, who }: { files?: { id: string; url: string }[]
 // ---------------------------------------------------------------- yours
 
 function Mine({ setRoute, onClose }: { setRoute: (r: Route) => void; onClose?: () => void }) {
-  const { client, config, appName } = useInternal();
+  const { client, config, appName, say } = useInternal();
   const { data, error } = useLoad(() => client.mine(), [client]);
   const isPrivate = Boolean(config?.private);
   return (
     <>
       <Header
-        title={isPrivate ? "Your conversations" : "Your requests"}
+        title={say(isPrivate ? "conversations" : "yourRequests")}
         onBack={() => setRoute({ view: isPrivate ? "home" : "board" })}
         onClose={onClose}
       />
       <div className="ya-body">
         {error ? (
-          <p className="ya-empty">{errorText(error)}</p>
+          <p className="ya-empty">{say.error(error)}</p>
         ) : !data ? (
           <Skeleton />
         ) : data.length === 0 ? (
           <div className="ya-empty">
-            <b>Nothing yet</b>
-            {isPrivate ? `Messages you send to the ${appName} team show up here, with their replies.` : "Requests you post or vote on show up here, with their status."}
+            <b>{say("emptyYours")}</b>
+            {say(isPrivate ? "emptyPrivate" : "emptyYoursText", { app: appName })}
           </div>
         ) : isPrivate ? (
           <>
@@ -961,7 +976,7 @@ function Mine({ setRoute, onClose }: { setRoute: (r: Route) => void; onClose?: (
       <div className="ya-foot">
         <button type="button" className="ya-btn" onClick={() => setRoute({ view: "home", focus: true })}>
           <IconPlus />
-          {isPrivate ? "New message" : "Request a feature"}
+          {say(isPrivate ? "newMessage" : "request")}
         </button>
       </div>
     </>

@@ -2,7 +2,9 @@
 // from the developer's own photo and name, and the chat opens with their welcome note. Set up in the
 // dashboard under "Message from you", or with the `persona` prop.
 import { useEffect, useState } from "react";
+import { useSay } from "./context";
 import { IconClose, IconSend } from "./icons";
+import type { Say } from "./words";
 
 export type Persona = {
   /** Shown above the message, e.g. "Aden". */
@@ -25,8 +27,8 @@ export function resolvePersona(server: Persona | null | undefined, prop: Partial
 }
 
 /** The pop-up's words when the developer hasn't written their own. */
-export function defaultMessage(appName: string, persona: Persona | null): string {
-  return `Hey! Got an idea for ${appName}, or something not working? Tell ${persona?.name ? "me" : "us"} here.`;
+export function defaultMessage(say: Say, appName: string, persona: Persona | null): string {
+  return say(persona?.name ? "helloPerson" : "hello", { app: appName });
 }
 
 const firstName = (name: string | null) => name?.trim().split(/\s+/)[0] ?? null;
@@ -74,6 +76,7 @@ export function MessagePopup({
   onOpen: () => void;
   onDismiss: () => void;
 }) {
+  const say = useSay();
   const [typing, setTyping] = useState(() => !prefersReducedMotion());
   useEffect(() => {
     if (!typing) return;
@@ -84,12 +87,12 @@ export function MessagePopup({
   const first = firstName(persona?.name ?? null);
   return (
     <div className="ya-cmsg" role="status" aria-live="polite" data-pos={position} data-trigger={trigger} data-place={place} data-typing={typing || undefined}>
-      <button type="button" className="ya-msg-close" onClick={onDismiss} aria-label="Dismiss">
+      <button type="button" className="ya-msg-close" onClick={onDismiss} aria-label={say("dismiss")}>
         <IconClose />
       </button>
       <div className="ya-msg-row">
         <PersonaAvatar persona={persona} appIcon={appIcon} appName={appName} size={38} />
-        <button type="button" className="ya-msg-bubble" onClick={onOpen} aria-label={`Message from ${who}: ${text}. Reply`}>
+        <button type="button" className="ya-msg-bubble" onClick={onOpen} aria-label={say("messageFrom", { name: who, text })}>
           <span className="ya-msg-from">
             <b>{who}</b>
             {persona?.role && <span>{persona.role}</span>}
@@ -106,7 +109,7 @@ export function MessagePopup({
         </button>
       </div>
       <button type="button" className="ya-msg-reply" onClick={onOpen}>
-        <span>{first ? `Reply to ${first}…` : "Reply…"}</span>
+        <span>{first ? say("replyTo", { name: first }) : say("replyPlaceholder")}</span>
         <span className="ya-msg-send" aria-hidden="true">
           <IconSend />
         </span>

@@ -77,6 +77,35 @@ The colour fields are the same as above; leave any at `Color.Unspecified` to der
 
 On the web and in React Native, the provider takes `appName` (in the greeting, defaulting to the name you gave the app), `appIcon` (found from your page's `apple-touch-icon` on the web; `false` hides it), `greeting` (the first message on the home screen) and `title` (the heading of the full list, default "Feature requests").
 
+## Other languages {#languages}
+
+On the web, everything the widget says can be in your users' language. Pass your words as `strings` and the language as `locale`, which sets how dates, times and plurals read:
+
+```tsx
+<YouAsked
+  appKey="ya_pub_…"
+  locale="es"
+  strings={{
+    reply: "Responder",
+    workingNow: "¿Ya funciona?",
+    working: "Ya funciona",
+    stuck: "Sigue igual",
+    votes_one: "{n} voto",
+    votes_other: "{n} votos",
+  }}
+/>
+```
+
+Keep the parts in curly brackets; they can go anywhere in the sentence. Whatever you leave out stays in English, and both props can change while the page is open. `WORDS` is the full list in English, so you can hand it to your coding agent to translate:
+
+```ts
+import { WORDS } from "@youasked/react"; // or "@youasked/js"
+```
+
+Languages with more plural forms can add them, like `votes_few`. With the script tag, set `window.YouAskedOptions = { appKey: "ya_pub_…", locale: "es", strings: { … } }` before the script loads. What you wrote in the dashboard, such as your welcome note, is shown as you wrote it.
+
+Needs `@youasked/react` 0.14 or `@youasked/js` 0.7 or later. The React Native, iOS and Android packages are English only for now.
+
 ## A message from you {#message}
 
 On the web, a short message from you can pop up in the corner now and then, like a text: your photo, your name and a line you wrote, with a reply box under it. Tapping it opens the chat, where your welcome note says who you are and how quickly you reply. People write back to a person, not a form.

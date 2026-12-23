@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createClient, YouAskedError, type Client, type Config, type Notice, type WhatsNew, type YouAskedUser } from "./client";
-import { YouAskedContext, toRoute, type InternalContext, type OpenOptions, type Route } from "./context";
+import { YouAskedContext, toRoute, useInternal, useSay, type InternalContext, type OpenOptions, type Route } from "./context";
 import { createDemoClient } from "./demo";
-import { IconCheck, IconClose, IconIdea } from "./icons";
+import { IconCheck, IconClose, IconIdea, IconImage } from "./icons";
 import { resolveNudge, useNudge, type NudgeSettings } from "./nudge";
 import { MessagePopup, defaultMessage, resolvePersona, type Persona } from "./message";
 import { injectStyles } from "./styles";
 import { resolveTokens, tokenStyle, type Appearance } from "./theme";
-import { DidItWork, whatsNewHeading } from "./shared";
+import { DidItWork } from "./shared";
 import { Navigator } from "./views";
+import { createWords, type Strings } from "./words";
 
 let warnedTestMode = false;
 
@@ -46,6 +47,13 @@ export type YouAskedProps = {
   greeting?: string;
   /** Heading of the full list. */
   title?: string;
+  /**
+   * Your own words for anything the widget says, to translate it or change the tone. Keep the {placeholders}.
+   * What you leave out stays English. The full list is exported as `WORDS`.
+   */
+  strings?: Strings;
+  /** Language for dates and plurals, e.g. "es" or "pt-BR". The words themselves come from `strings`. */
+  locale?: string;
   /** Distance in px from the bottom edge for the launcher, toast, desktop panel and "Show us" bar, e.g. to clear a tab bar. */
   offset?: number;
   /** Show the corner card for replies, shipped requests and what's new. Turn off for previews embedded in a page. */
@@ -99,11 +107,17 @@ export function YouAsked({
   appName,
   appIcon,
   greeting,
-  title = "Feature requests",
+  title: givenTitle,
+  strings,
+  locale,
   offset,
   apiUrl = DEFAULT_API_URL,
   children,
 }: YouAskedProps) {
+  // Hosts often write the words inline, so compare what they say rather than the object.
+  const stringsKey = JSON.stringify(strings ?? {});
+  const say = useMemo(() => createWords(JSON.parse(stringsKey) as Strings, locale), [stringsKey, locale]);
+  const title = givenTitle ?? say("boardTitle");
   const userId = user?.id;
   const userEmail = user?.email;
   const userName = user?.name;
@@ -215,8 +229,8 @@ export function YouAsked({
 
   const open = useCallback((options?: OpenOptions) => {
     openerRef.current = document.activeElement;
-    setRoute(toRoute(options));
-  }, []);
+    setRoute(toRoute(options, say));
+  }, [say]);
 
   const close = useCallback(() => {
     setRoute(null);
@@ -257,7 +271,7 @@ export function YouAsked({
     [JSON.stringify(config?.persona ?? null), personaKey],
   );
   const shownName = appName ?? config?.app.name ?? "us";
-  const message = config?.nudge?.message ?? (typeof nudgeProp === "object" ? nudgeProp.message : null) ?? defaultMessage(shownName, persona);
+  const message = config?.nudge?.message ?? (typeof nudgeProp === "object" ? nudgeProp.message : null) ?? defaultMessage(say, shownName, persona);
   const value = useMemo<InternalContext>(
     () => ({
       open,
@@ -276,9 +290,10 @@ export function YouAsked({
       title,
       greeting,
       persona,
+      say,
       message,
     }),
-    [open, close, route, unseen.length, client, config, markSeen, whatsNew, dismissWhatsNew, pointAtIt, scopeStyle, tokens?.mode, appName, appIcon, detectedIcon, title, greeting, persona, message],
+    [open, close, route, unseen.length, client, config, markSeen, whatsNew, dismissWhatsNew, pointAtIt, scopeStyle, tokens?.mode, appName, appIcon, detectedIcon, title, greeting, persona, say, message],
   );
 
   // "It's live" notices for things already in the what's-new list wait for that list instead of saying it twice.
@@ -448,6 +463,7 @@ function Panel({
   /** Tucked away while someone points at the page; the screen underneath keeps its state. */
   hidden: boolean;
 }) {
+  const { title } = useInternal();
   const panelRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const [closing, setClosing] = useState(false);
@@ -549,7 +565,7 @@ function Panel({
         className="ya-panel"
         role="dialog"
         aria-modal="true"
-        aria-label="Feature requests"
+        aria-label={title}
         tabIndex={-1}
         ref={panelRef}
         onPointerDown={onPointerDown}
@@ -595,6 +611,7 @@ function Launcher({
   badge: boolean;
   onClick: () => void;
 }) {
+  const { title, say } = useInternal();
   return (
     <button
       type="button"
@@ -602,7 +619,7 @@ function Launcher({
       data-pos={position}
       data-open={isOpen || undefined}
       onClick={onClick}
-      aria-label={isOpen ? "Close feature requests" : label || "Feature requests"}
+      aria-label={isOpen ? say("close") : label || title}
       aria-expanded={isOpen}
     >
       <span className="ya-fab-icon">{isOpen ? <IconClose /> : <IconIdea ink="var(--_accent)" />}</span>
@@ -629,24 +646,32 @@ function ShippedToast({
   onAnswer: () => void;
   onDismiss: () => void;
 }) {
+  const say = useSay();
+  const pictures = notice.replyAttachments?.length ?? 0;
   return (
     <div className="ya-toast" role="status" data-pos={position} data-trigger={trigger}>
       {notice.kind === "reply" ? (
         <>
           <div className="ya-toast-top">
-            <p className="ya-toast-kicker">New reply about</p>
-            <button type="button" className="ya-icon-btn" onClick={onDismiss} aria-label="Dismiss">
+            <p className="ya-toast-kicker">{say("replyAbout")}</p>
+            <button type="button" className="ya-icon-btn" onClick={onDismiss} aria-label={say("dismiss")}>
               <IconClose />
             </button>
           </div>
           <p className="ya-toast-title">{notice.title}</p>
-          <p className="ya-toast-note ya-toast-quote">{notice.reply || (notice.replyAttachments?.length ? (notice.replyAttachments.length === 1 ? "Sent you an image." : `Sent you ${notice.replyAttachments.length} images.`) : "")}</p>
+          {(notice.reply || pictures > 0) && <p className="ya-toast-note ya-toast-quote">{notice.reply || say.count("sentPictures", pictures)}</p>}
+          {notice.reply && pictures > 0 && (
+            <p className="ya-toast-pics">
+              <IconImage />
+              {say.count("pictures", pictures)}
+            </p>
+          )}
           <div className="ya-toast-actions">
             <button type="button" className="ya-btn ya-btn-sm" onClick={onOpen}>
-              Reply
+              {say("reply")}
             </button>
             <button type="button" className="ya-btn ya-btn-sm ya-btn-ghost" onClick={onDismiss}>
-              Later
+              {say("later")}
             </button>
           </div>
         </>
@@ -672,28 +697,29 @@ function WhatsNewToast({
   onOpen: () => void;
   onDismiss: () => void;
 }) {
+  const say = useSay();
   const mine = news.items.some((i) => i.mine);
   return (
     <div className="ya-toast" role="status" data-pos={position} data-trigger={trigger}>
       <div className="ya-toast-top">
-        <p className="ya-toast-kicker">What's new</p>
-        <button type="button" className="ya-icon-btn" onClick={onDismiss} aria-label="Dismiss">
+        <p className="ya-toast-kicker">{say("whatsNew")}</p>
+        <button type="button" className="ya-icon-btn" onClick={onDismiss} aria-label={say("dismiss")}>
           <IconClose />
         </button>
       </div>
-      <p className="ya-toast-title">{whatsNewHeading(news.total)}</p>
+      <p className="ya-toast-title">{say.count("whatsNewCount", news.total)}</p>
       {mine && (
         <div className="ya-live">
           <IconCheck />
-          Including something you asked for
+          {say("whatsNewYours")}
         </div>
       )}
       <div className="ya-toast-actions">
         <button type="button" className="ya-btn ya-btn-sm" onClick={onOpen}>
-          See what's new
+          {say("seeWhatsNew")}
         </button>
         <button type="button" className="ya-btn ya-btn-sm ya-btn-ghost" onClick={onDismiss}>
-          Not now
+          {say("notNow")}
         </button>
       </div>
     </div>
@@ -701,26 +727,27 @@ function WhatsNewToast({
 }
 
 function ShippedBody({ notice, onOpen, onDismiss }: { notice: Notice; onOpen: () => void; onDismiss: () => void }) {
+  const say = useSay();
   return (
     <>
       <div className="ya-toast-top">
-        <p className="ya-toast-kicker">You asked for</p>
-        <button type="button" className="ya-icon-btn" onClick={onDismiss} aria-label="Dismiss">
+        <p className="ya-toast-kicker">{say("youAskedFor")}</p>
+        <button type="button" className="ya-icon-btn" onClick={onDismiss} aria-label={say("dismiss")}>
           <IconClose />
         </button>
       </div>
       <p className="ya-toast-title">{notice.title}</p>
       <div className="ya-live">
         <IconCheck />
-        It's live
+        {say("live")}
       </div>
       {notice.shipNote && <p className="ya-toast-note">{notice.shipNote}</p>}
       <div className="ya-toast-actions">
         <button type="button" className="ya-btn ya-btn-sm" onClick={onOpen}>
-          See it
+          {say("seeIt")}
         </button>
         <button type="button" className="ya-btn ya-btn-sm ya-btn-ghost" onClick={onDismiss}>
-          Nice
+          {say("nice")}
         </button>
       </div>
     </>

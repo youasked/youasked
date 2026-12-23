@@ -1,5 +1,6 @@
 import { createContext, useContext, type CSSProperties } from "react";
 import type { Client, Config, WhatsNew } from "./client";
+import type { Say } from "./words";
 
 export type OpenOptions = {
   /** "home" is the chat-style start screen; "new" opens it with the composer focused. */
@@ -33,10 +34,10 @@ export type Route =
 /** Topics that tag a request without changing how the composer talks. */
 const QUIET_TOPICS = new Set(["search", "locked"]);
 
-export function toRoute(o: OpenOptions = {}): Route {
+export function toRoute(o: OpenOptions = {}, say: Say): Route {
   if (o.requestId) return { view: "detail", id: o.requestId };
   const topic = o.topic?.trim() || undefined;
-  const placeholder = o.placeholder ?? (topic && !o.draft && !QUIET_TOPICS.has(topic) ? `What would make ${topic} better?` : undefined);
+  const placeholder = o.placeholder ?? (topic && !o.draft && !QUIET_TOPICS.has(topic) ? say("placeholderTopic", { topic }) : undefined);
   const scope = { topic, placeholder, ...(o.private ? { private: true } : {}), ...(o.via === "message" ? { via: "message" as const } : {}) };
   switch (o.view) {
     case "new":
@@ -77,6 +78,8 @@ export type InternalContext = {
   greeting?: string;
   /** Who the corner message and the chat's first message come from, if the developer set it up. */
   persona: import("./message").Persona | null;
+  /** Every word on screen, in the language the app chose. */
+  say: Say;
   /** The corner message's words. */
   message: string;
 };
@@ -88,6 +91,9 @@ export function useInternal(): InternalContext {
   if (!ctx) throw new Error("YouAsked components must be rendered inside <YouAsked>…</YouAsked>");
   return ctx;
 }
+
+/** The widget's words, for its own components. */
+export const useSay = () => useInternal().say;
 
 /** Open, close and the unseen badge count, for wiring YouAsked to your own buttons. */
 export function useYouAsked() {
