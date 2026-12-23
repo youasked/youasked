@@ -148,7 +148,7 @@ function base64Url(text: string): string {
 export type ClientOptions = { appKey: string; apiUrl: string; user?: YouAskedUser | null; signature?: string | null; appVersion?: string | null };
 
 /** Bump with package.json. */
-export const SDK_VERSION = "0.14.0";
+export const SDK_VERSION = "0.14.1";
 
 export function createClient({ appKey, apiUrl, user, signature, appVersion }: ClientOptions) {
   // For the app's team only: the SDK and the site's own version. The browser and OS come from the User-Agent.

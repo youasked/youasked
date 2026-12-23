@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { AskAbout, AskBar, AskForIt, FeatureCard, RequestButton, WORDS, YouAsked, openYouAsked, type Strings, type YouAskedProps } from "../src";
 
 const now = Date.now();
-const picture = (h: number) => `/pic?h=${h}`;
+const picture = (h: number, w = 300) => `/pic?h=${h}&w=${w}`;
 const req = (id: string, extra = {}) => ({ id, number: 7, title: `标题${id}`, body: `内容${id}`, status: "open", votes: 3, comments: 2, shipNote: null, shippedAt: null, context: null, creditName: null, createdAt: now - 7_200_000, voted: false, mine: false, ...extra });
 const notice = (id: string, extra = {}) => ({ id, kind: "shipped", requestId: "1", title: "标题1", shipNote: "说明", reply: null, ...extra });
 const base = { app: { name: "应用" }, watermark: true, identified: true, canCredit: true, unseen: [] as unknown[], whatsNew: null as unknown, private: false };
@@ -56,6 +56,7 @@ const T = {
   notice,
   talk,
   pics,
+  picture,
   open: openYouAsked,
   start(set: { config?: object; list?: unknown[]; mine?: unknown[]; detail?: object; fail?: string }, p: Partial<YouAskedProps>) {
     root?.unmount();

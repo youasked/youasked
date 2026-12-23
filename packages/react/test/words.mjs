@@ -18,11 +18,11 @@ if (!half) {
 const dir = mkdtempSync(join(tmpdir(), "ya-words-"));
 await build({ entryPoints: [new URL("./page.tsx", import.meta.url).pathname], bundle: true, splitting: true, format: "esm", jsx: "automatic", outdir: join(dir, "js"), logLevel: "error" });
 const { readFileSync } = await import("node:fs");
-const svg = (h) => `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="${h}"><rect width="300" height="${h}" fill="#9bb7e8"/></svg>`;
+const svg = (h, w) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#9bb7e8"/></svg>`;
 const server = createServer((q, r) => {
   const u = new URL(q.url, "http://x");
   // Pictures arrive late, like on a phone.
-  if (u.pathname === "/pic") return setTimeout(() => r.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "no-store" }).end(svg(u.searchParams.get("h"))), 500);
+  if (u.pathname === "/pic") return setTimeout(() => r.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "no-store" }).end(svg(u.searchParams.get("h"), u.searchParams.get("w"))), 500);
   if (u.pathname.startsWith("/js/")) return r.writeHead(200, { "content-type": "text/javascript" }).end(readFileSync(join(dir, u.pathname)));
   r.writeHead(200, { "content-type": "text/html" }).end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="margin:0;font-family:system-ui"><div id="app"></div><script type="module" src="/js/page.js"></script>');
 });
@@ -245,6 +245,19 @@ try {
     ok((await gap()) <= 2, `opens at the newest message at ${w}x${h}, once pictures have loaded`, `${await gap()} px left`);
   }
   ok(await ev(`const b=[...document.querySelectorAll(".ya-bubble")].at(-1); return !!(b.querySelector(".ya-rich").compareDocumentPosition(b.querySelector(".ya-pics")) & 4)`), "words come before pictures");
+  // One picture keeps its own shape: no empty strip under a wide one, and a tall one stops before it fills the screen.
+  for (const [name, w, h] of [["wide", 1600, 900], ["very wide", 1200, 200], ["square", 600, 600], ["tall", 390, 844]]) {
+    for (const width of [375, 1280]) {
+      await size(width, 740);
+      await start(`{config:{private:true}, detail:{request:T.req("1",{private:true}),comments:[{id:"p",body:"图片",team:true,author:null,mine:false,createdAt:Date.now(),attachments:[{id:"x",url:T.picture(${h},${w})}]}]}}`);
+      await open(`{requestId:"1"}`);
+      await sleep(700);
+      const box = await ev(`const a=document.querySelector(".ya-pic").getBoundingClientRect(),i=document.querySelector(".ya-pic img").getBoundingClientRect(); return [a.width,a.height,i.width,i.height].map(Math.round)`);
+      const want = Math.min(280, (box[0] * h) / w);
+      ok(Math.abs(box[1] - box[3]) <= 1 && Math.abs(box[0] - box[2]) <= 1 && Math.abs(box[1] - want) <= 1, `a single ${name} picture fills its box at ${width} px`, box.join(" "));
+      if (width === 375) await shot(`pic-${name.replace(" ", "-")}`);
+    }
+  }
   await size(375, 740);
   await start(convo);
   await open(`{requestId:"1"}`);
