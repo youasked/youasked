@@ -35,7 +35,7 @@ export async function doctor({ flags, cwd }) {
   else fail(`${p.keyVar} is missing. Run ${cyan("npx youasked init")} or add it to ${p.envFile}.`);
 
   if (sec.startsWith("ya_sec_")) ok(`${p.secretVar} is set`);
-  else warn(`${p.secretVar} is not set. Only needed for signed users, the dashboard and the MCP server.`);
+  else warn(`${p.secretVar} is not set. Signed-in users and your agent need it: ${cyan("npx youasked connect")} saves it.`);
 
   // The widget package for this kind of project: @youasked/react, @youasked/react-native or @youasked/js.
   if (hasDependency(p, p.sdk)) {
@@ -47,23 +47,24 @@ export async function doctor({ flags, cwd }) {
   if (wired) ok(`The widget is wired up in ${wired}`);
   else warn("Couldn't find <YouAsked> or <FeatureRequests> in your source. Is it added to your layout?");
 
+  const team = sec ? await checkSecretKey(target, sec) : null;
   if (pub) {
     const mode = await checkMode(target, pub);
     if (mode === "live") ok(`${target} accepts your publishable key. The app is ${bold("live")}.`);
     else if (mode === "test") {
       ok(`${target} accepts your publishable key.`);
-      const claim = savedClaimLink(cwd);
-      warn(`The app is in ${bold("test mode")}: it works on localhost and in dev builds only. To go live, ${claim ? "open this link and sign in" : "claim it at https://app.youasked.dev/claim"} (your first live app is free).`);
+      // The server knows the link too, for when it got lost from the env file.
+      const claim = (team && team.claimUrl) || savedClaimLink(cwd);
+      warn(`The app is in ${bold("test mode")}: it works on localhost and in dev builds only. ${claim ? "To go live, open this link and sign in. Your first live app is free." : `Going live is one step on its page: ${cyan("https://app.youasked.dev")}`}`);
       if (claim) say(`    ${cyan(claim)}`);
     } else if (mode === "invalid") fail(`${target} rejected your publishable key. Is it from a different server?`);
     else fail(`Couldn't reach ${target}.`);
   }
   if (sec) {
-    const name = await checkSecretKey(target, sec);
-    if (name) {
-      ok(`Secret key works (app: ${name})`);
+    if (team) {
+      ok(`Secret key works (app: ${team.name})`);
       sendable = true;
-    } else if (name === false) fail(`${target} rejected your secret key.`);
+    } else if (team === false) fail(`${target} rejected your secret key.`);
     else fail(`Couldn't reach ${target} to check the secret key.`);
   }
 

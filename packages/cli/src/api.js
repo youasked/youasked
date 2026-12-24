@@ -91,12 +91,12 @@ export async function checkPublicKey(/** @type {string} */ api, /** @type {strin
   return mode === null ? null : mode !== "invalid";
 }
 
-/** Same, for the secret key. Returns the app's name when valid. */
+/** Same, for the secret key. Returns the app's name when valid, and the claim link while nobody has claimed it. */
 export async function checkSecretKey(/** @type {string} */ api, /** @type {string} */ key) {
   try {
     const res = await fetch(`${api}/v1/admin/app`, { headers: { authorization: `Bearer ${key}` } });
     if (!res.ok) return false;
-    return /** @type {{ name: string }} */ (await res.json()).name;
+    return /** @type {{ name: string, claimUrl?: string }} */ (await res.json());
   } catch {
     return null;
   }

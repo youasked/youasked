@@ -88,7 +88,7 @@ It works out the framework, makes the test app, writes the keys to the env file,
 | `--keys-only` | Make the app and save the keys. Your code stays as it is. |
 | `--yes` | Take the defaults: the floating button, and signed-in users when it recognises the sign-in library. |
 | `--name "My App"` | The app's name, if `package.json` has a poor one. |
-| `--key ya_pub_…` | Use an app that already exists instead of making one. |
+| `--key ya_pub_…` | Use an app that already exists instead of making one. At the end a browser window asks the developer to tap **Connect**, which saves the secret key. Tell them it's coming, and never ask them to paste that key. |
 
 | Platform | Publishable key variable | Secret key |
 |---|---|---|

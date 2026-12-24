@@ -445,6 +445,8 @@ admin.get("/app", (c) => {
     privateMode: Boolean(a.private_mode),
     emailInbox: emailInboxInfo(c.env, a),
     appUrl: a.app_url ?? null,
+    // Whoever holds the secret key was given this link when the app was made. Here again in case it got lost.
+    ...(!a.workspace_id && a.claim_token ? { claimUrl: `${dashboardBase(c.env)}/claim?token=${a.claim_token}` } : {}),
   });
 });
 

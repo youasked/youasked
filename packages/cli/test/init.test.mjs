@@ -1,6 +1,6 @@
 // Runs the real command in throwaway projects, against a stand-in for the YouAsked API. From packages/cli: npm test
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -9,6 +9,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { runBy } from "../src/api.js";
 import { detectAuth } from "../src/auth.js";
+import { canConnect } from "../src/connect.js";
 import { parseJsonc, wrapOnce } from "../src/init.js";
 import { detectProject } from "../src/project.js";
 
@@ -24,7 +25,9 @@ const server = http.createServer(async (req, res) => {
   const send = (status, body) => (res.writeHead(status, { "content-type": "application/json" }), res.end(JSON.stringify(body)));
   if (req.url === "/v1/signup") return send(201, { publicKey: "ya_pub_abc", secretKey: "ya_sec_def", dashboardUrl: "https://app.youasked.dev", claimUrl: "https://app.youasked.dev/claim?token=claim_xyz" });
   if (req.url === "/v1/config") return send(200, { mode: "test" });
-  if (req.url === "/v1/admin/app") return send(200, { name: "Plantpal" });
+  if (req.url === "/v1/admin/app") return send(200, { name: "Plantpal", claimUrl: "https://app.youasked.dev/claim?token=claim_again" });
+  if (req.url === "/v1/cli") return send(200, { dashboard: "https://app.youasked.dev" });
+  if (req.url === "/v1/cli/token") return send(200, { app: { id: "app_1", name: "Plantpal", publicKey: calls.at(-1)?.body.code === "other" ? "ya_pub_other" : "ya_pub_mine" }, secretKey: "ya_sec_mine" });
   if (req.url === "/v1/requests") return send(201, { request: { id: "req_1", number: 1 } });
   if (req.url === "/v1/admin/requests/req_1") return send(200, { ok: true });
   send(404, { error: "not_found" });
@@ -60,16 +63,30 @@ function snapshot(dir) {
   );
 }
 
-/** Runs `youasked …`. stdin stays open and silent when `open` is set, as some agents leave it. */
-function run(cwd, args, { open = false } = {}) {
+/**
+ * Runs `youasked …`. stdin stays open and silent when `open` is set, as some agents leave it. `tap` plays the person in
+ * the browser: it gets the link the command would open, and what it returns goes back to the command.
+ * @param {{ open?: boolean, env?: Record<string, string>, tap?: (link: URL) => Record<string, string> }} [o]
+ */
+function run(cwd, args, { open = false, env: more = {}, tap } = {}) {
   calls = [];
   return new Promise((resolve) => {
-    const env = { ...process.env, YOUASKED_API_URL: api, NO_COLOR: "1" };
+    const env = { ...process.env, CI: "", SSH_CONNECTION: "", DISPLAY: ":0", YOUASKED_NO_BROWSER: "1", YOUASKED_API_URL: api, NO_COLOR: "1", ...more };
     const p = spawn(process.execPath, [BIN, ...args], { cwd, env, stdio: [open ? "pipe" : "ignore", "pipe", "pipe"] });
     let out = "";
+    /** @type {Response | undefined} */
+    let landed;
+    let tapped = false;
+    p.stdout.on("data", async (d) => {
+      const link = tap && !tapped && /https:\/\/\S+\/connect-cli\?\S+/.exec(out + d)?.[0];
+      if (!link) return;
+      tapped = true;
+      const u = new URL(link);
+      landed = await fetch(`http://127.0.0.1:${u.searchParams.get("port")}/done?${new URLSearchParams({ state: u.searchParams.get("state") ?? "", .../** @type {any} */ (tap)(u) })}`, { redirect: "manual" });
+    });
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (out += d));
-    p.on("close", (code) => (p.stdin?.destroy(), resolve({ code, out })));
+    p.on("close", (code) => (p.stdin?.destroy(), resolve({ code, out, landed })));
   });
 }
 
@@ -147,10 +164,65 @@ test("the whole install on Next.js, twice: wired, signed in through Supabase, an
   assert.deepEqual(snapshot(dir), now);
 });
 
+test("an app from the dashboard: the browser hands over its secret key, last, and it's never shown", async () => {
+  const dir = project("mine", next({ ".gitignore": ".env*.local\n" }));
+  let asked;
+  const { code, out, landed } = await run(dir, ["init", "--key", "ya_pub_mine", "--yes", "--no-install"], { tap: (link) => ((asked = link), { code: "good" }) });
+  assert.equal(code, 0, out);
+  assert.equal(asked.searchParams.get("app"), "mine");
+  assert.equal(asked.searchParams.get("for"), "init");
+  assert.equal(landed.headers.get("location"), "https://app.youasked.dev/a/app_1/install");
+  const env = snapshot(dir)[".env.local"];
+  assert.match(env, /^NEXT_PUBLIC_YOUASKED_KEY=ya_pub_mine$/m);
+  assert.match(env, /^YOUASKED_SECRET_KEY=ya_sec_mine$/m);
+  assert.ok(!calls.some((c) => c.url === "/v1/signup"), "no second app");
+  assert.ok(out.indexOf("components/feature-requests.tsx") < out.indexOf("connect-cli"), "the code is in before anyone has to tap");
+  assert.ok(!out.includes("ya_sec_"));
+  const again = await run(dir, ["connect"]);
+  assert.ok(again.out.includes("already has a secret key"), again.out);
+});
+
+test("nobody there, the wrong app, or a no: the setup still stands and says what to do", async () => {
+  for (const [name, more, says] of /** @type {const} */ ([
+    ["no", { tap: () => ({ error: "denied" }) }, "npx youasked connect"],
+    ["wrong", { tap: () => ({ code: "other" }) }, "isn't the app this project uses"],
+    ["ci", { env: { CI: "1" } }, "no browser here"],
+  ])) {
+    const dir = project(`key-${name}`, next());
+    const { code, out } = await run(dir, ["init", "--key", "ya_pub_mine", "--yes", "--no-install"], more);
+    assert.equal(code, 0, out);
+    assert.ok(out.includes(says), `${name}: ${out}`);
+    assert.ok(!snapshot(dir)[".env.local"].includes("SECRET"));
+    assert.ok(out.includes("claude mcp add --transport http"), "the server that signs in, not the one that needs the key");
+  }
+});
+
+test("connect saves the key where this project keeps its keys, and never in a file git tracks", async () => {
+  const pkg = { name: "tally", dependencies: { vite: "8", react: "19" } };
+  const dir = project("late", { "package.json": pkg, ".env": "VITE_YOUASKED_KEY=ya_pub_mine\n" });
+  const { code, out } = await run(dir, ["connect"], { tap: () => ({ code: "good" }) });
+  assert.equal(code, 0, out);
+  assert.match(snapshot(dir)[".env"], /^YOUASKED_SECRET_KEY=ya_sec_mine$/m);
+  assert.match(snapshot(dir)[".gitignore"], /^\.env$/m);
+  const tracked = project("tracked", { "package.json": pkg, ".env": "VITE_YOUASKED_KEY=ya_pub_mine\n" });
+  for (const args of [["init", "-q"], ["add", ".env"]]) spawnSync("git", args, { cwd: tracked });
+  const no = await run(tracked, ["connect"]);
+  assert.equal(no.code, 1);
+  assert.ok(no.out.includes("committed to git"), no.out);
+});
+
+test("where there's a browser to ask in", () => {
+  assert.equal(canConnect({}, "darwin"), true);
+  assert.equal(canConnect({ SSH_CONNECTION: "1" }, "darwin"), false);
+  assert.equal(canConnect({}, "linux"), false);
+  assert.equal(canConnect({ DISPLAY: ":0" }, "linux"), true);
+  assert.equal(canConnect({ DISPLAY: ":0", CI: "true" }, "linux"), false);
+});
+
 test("doctor --send goes the whole way round and cleans up", async () => {
   const { out } = await run(path.join(root, "full"), ["doctor", "--send"]);
   assert.ok(out.includes("reached your inbox and was removed again"), out);
-  assert.ok(out.includes("claim?token=claim_xyz"));
+  assert.ok(out.includes("claim?token=claim_again"), "the server's own link, so a lost one is no dead end");
   const sent = calls.find((c) => c.url === "/v1/requests");
   assert.equal(sent.body.private, true);
   assert.equal(sent.headers["x-youasked-anon"], "youasked-doctor");

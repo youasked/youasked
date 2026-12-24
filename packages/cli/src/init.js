@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DEFAULT_API, runBy, signup, checkPublicKey } from "./api.js";
 import { detectAuth } from "./auth.js";
+import { secretFor } from "./connect.js";
 import { appsBelow, detectProject, detectNative, ensureIgnored, exists, firstExisting, hasDependency, installCommand, read, readEnv, upsertEnv } from "./project.js";
 import {
   AGENTS_MARKER,
@@ -127,12 +128,16 @@ export async function init({ flags, cwd }) {
     } else {
       ok(`${project.envFile} is already git-ignored`);
     }
-    if (!secretKey) warn("No secret key saved. You'll need it for signed users, the dashboard and the MCP server.");
+    // An app made on the website: the dashboard gives out the publishable key only, and the other one comes last, below.
+    const needsSecret = !secretKey && flags.key !== undefined;
+    if (!secretKey && !needsSecret) warn(`No secret key here. Signed-in users and your agent need it: ${cyan("npx youasked connect")} saves it.`);
+    if (needsSecret && dry) say(`  Would open your browser once, to save the app's secret key in ${bold(project.envFile)} too.`);
 
     if (keysOnly) {
       step(dry ? "That's all it would do" : "Done");
       say(`  ${dim("Keys only: your code is untouched.")} The guide for adding the widget: ${cyan("https://youasked.dev/install")}`);
       if (claimUrl) sayClaim(claimUrl, project.envFile);
+      if (needsSecret && !dry) await secretFor({ api, cwd, file: project.envFile, publicKey });
       say(`  Check the keys and send a test request: ${cyan("npx youasked doctor --send")}\n`);
       return;
     }
@@ -292,6 +297,11 @@ export async function init({ flags, cwd }) {
       say(`\n  Nothing was sent or changed. To do it, run this again without ${cyan("--dry-run")}. For the keys alone: ${cyan("npx youasked init --keys-only")}\n`);
       return;
     }
+    // Last, so that nothing else waits for it: a coding agent may be running this while its person is away.
+    if (needsSecret) {
+      step("Your secret key");
+      secretKey = await secretFor({ api, cwd, file: project.envFile, publicKey });
+    }
     say(`\n${bold("Next")}`);
     say(
       project.kind === "expo"
@@ -300,16 +310,16 @@ export async function init({ flags, cwd }) {
           ? `  1. Run a debug build (it's in test mode) and tap the bubble in the corner. Add a request (it counts as your vote).`
           : `  1. Start your dev server and look for the chat bubble in the corner. Add a request (it counts as your vote).`,
     );
-    if (!native) say(`     No browser to hand? ${cyan("npx youasked doctor --send")} sends a test request from here and removes it again.`);
+    if (!native && secretKey) say(`     No browser to hand? ${cyan("npx youasked doctor --send")} sends a test request from here and removes it again.`);
     if (claimUrl) sayClaim(claimUrl, project.envFile, "2. ");
     else say(`  2. Your dashboard: ${cyan(dashboardUrl)}`);
     say(`  3. Ship from your commits: connect GitHub in the dashboard, then write ${bold('"closes YA-12"')} in a commit or PR.`);
     say(`  4. Let your agent read and ship requests:`);
     // Works as pasted: the key is read from the env file, so it never shows up on screen. Windows shells can't do
-    // that, so they get the hosted server, which signs in instead.
+    // that, so they get the hosted server, which signs in instead. So does anyone without the key here.
     say(
-      process.platform === "win32"
-        ? `     ${cyan("claude mcp add --transport http youasked https://api.youasked.dev/mcp")} ${dim("then /mcp to sign in, once the app is claimed")}`
+      process.platform === "win32" || !secretKey
+        ? `     ${cyan("claude mcp add --transport http youasked https://api.youasked.dev/mcp")} ${dim(claimUrl ? "then /mcp to sign in, once the app is claimed" : "then /mcp to sign in")}`
         : `     ${cyan(`claude mcp add youasked -e YOUASKED_SECRET_KEY="$(sed -n 's/^${project.secretVar}=//p' ${project.envFile} | tr -d '"')" -- npx -y @youasked/mcp`)}`,
     );
     say(`  5. Something off? ${cyan("npx youasked doctor")}\n`);

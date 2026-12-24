@@ -8,6 +8,7 @@ run youasked init
 |---|---|
 | `youasked init` | Sets up this project: creates a free test app (or reuses your keys), saves the keys, installs the package and wires it in. Safe to run again. `--dry-run` shows what it would do first. |
 | `youasked watch` | When someone writes in, your coding agent finds the likely cause and drafts a reply for you to check. See [below](#watch). |
+| `youasked connect` | Saves the app's secret key in this project. Your browser opens, you tap **Connect**, and it lands in the env file. |
 | `youasked doctor` | Checks the keys, the install, the wiring and that the API accepts the keys. Says whether the app is live or in test mode. `--send` also sends a test request and removes it. Exits with 1 if something is wrong. |
 | `youasked open` | Prints your dashboard address, `https://app.youasked.dev`. |
 | `youasked help` | Lists the commands and flags. |
@@ -51,8 +52,8 @@ It only runs while your computer is awake. Messages that arrive in between wait 
 | `--keys-only` | Create the app and save its keys. Doesn't install anything or touch your code. |
 | `--name "My App"` | The app's name. The default comes from `package.json`. |
 | `--no-install` | Don't install the package; print the command instead. |
-| `--key ya_pub_…` | Reuse an existing app instead of creating one. |
-| `--secret ya_sec_…` | Its secret key. |
+| `--key ya_pub_…` | Use an app you already have, instead of creating one. When the rest is done your browser opens once: tap **Connect** and its secret key is saved too, so nobody copies it anywhere. |
+| `--secret ya_sec_…` | Its secret key, if you'd rather pass it yourself. |
 | `--api <url>` | A different API server, for [self-hosting](/docs/self-host). Also read from `YOUASKED_API_URL`. |
 
 ## What init sends to YouAsked {#sends}
@@ -61,7 +62,7 @@ One request, to `POST https://api.youasked.dev/v1/signup`, with three things: th
 
 What comes back is a **test app**: a publishable key, a secret key and a claim link. It costs nothing and answers on `localhost` and in development builds only. Whoever opens the claim link and signs in owns it, and that's when it can go live. An app nobody claims just stays a test app.
 
-With `--key`, `init` reuses that app and creates nothing.
+With `--key`, `init` uses that app and creates nothing. If nobody taps **Connect** (a coding agent waits 90 seconds, a person gets 10 minutes), or there's no browser on that computer, the setup still finishes: the widget only needs the publishable key. Run `npx youasked connect` for the secret one later.
 
 ## What init does per project {#per-project}
 
@@ -78,11 +79,11 @@ With `--key`, `init` reuses that app and creates nothing.
 
 Every project's secret key goes in `YOUASKED_SECRET_KEY`. `init` never overwrites a value that is already set, and adds the env file to `.gitignore`. It can also add a Claude Code skill (`.claude/skills/youasked/SKILL.md`) and a short YouAsked section in `AGENTS.md`, so your agent knows how the widget is set up.
 
-A new app made by `init` starts in [test mode](/docs/test-mode). Claim it with the link `init` prints to see it in the dashboard. The link is also saved as a comment above the keys in the env file, and `youasked doctor` shows it again.
+A new app made by `init` starts in [test mode](/docs/test-mode). Claim it with the link `init` prints to see it in the dashboard. The link is also saved as a comment above the keys in the env file, and `youasked doctor` shows it again, even if that comment is gone.
 
 ## What doctor checks {#doctor}
 
-1. The publishable key is set (a failure) and the secret key is set (a warning: you only need it to sign users and for the MCP server).
+1. The publishable key is set (a failure) and the secret key is set (a warning: you only need it for signed-in users and for your agent; `youasked connect` saves it).
 2. The SDK package is in `package.json` and installed.
 3. `<YouAsked>` or `<FeatureRequests>` appears in `app`, `src`, `pages` or `components`. With `@youasked/js` it can't see your `init` call, so this is only a warning.
 4. The API accepts the publishable key, and whether the app is live or in test mode.

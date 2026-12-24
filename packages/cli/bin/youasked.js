@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
+import { connectCommand } from "../src/connect.js";
 import { doctor, openDashboard } from "../src/doctor.js";
 import { init } from "../src/init.js";
 import { bold, cyan, dim, say } from "../src/ui.js";
@@ -15,6 +16,7 @@ ${bold("Usage")}
   npx youasked ${cyan("init")}      add YouAsked to this project
   npx youasked ${cyan("watch")}     when someone writes in, your coding agent drafts a reply for you to check
   npx youasked ${cyan("wake")}      the same with your computer off: starts your Claude agent in the cloud (--off to stop)
+  npx youasked ${cyan("connect")}   save the app's secret key here, by tapping Connect in your browser
   npx youasked ${cyan("doctor")}    check keys, install and API connection (--send also sends a test request and removes it)
   npx youasked ${cyan("open")}      print your dashboard URL
 
@@ -24,8 +26,8 @@ ${bold("Options for init")}
   --keys-only        create the app and save its keys, without touching your code
   --name "My App"    the app's name (default: from package.json)
   --no-install       don't install @youasked/react
-  --key ya_pub_…     reuse an existing app instead of creating one
-  --secret ya_sec_…  its secret key
+  --key ya_pub_…     use an app you already have, instead of creating one (your browser opens once for its secret key)
+  --secret ya_sec_…  its secret key, if you'd rather pass it yourself
   --api <url>        use a different API server
 
 ${bold("Options for watch")}
@@ -69,6 +71,7 @@ else if (flags.help || !command || command === "help") say(HELP);
 else if (command === "init") await init({ flags, cwd });
 else if (command === "watch") await watch({ flags, cwd });
 else if (command === "wake") await wake({ flags, cwd });
+else if (command === "connect") await connectCommand({ flags, cwd });
 else if (command === "doctor") await doctor({ flags, cwd });
 else if (command === "open") await openDashboard({ flags });
 else {

@@ -27,10 +27,11 @@ Then open the claim link it prints and sign in. Your first app is live for free.
 |---|---|
 | `youasked init` | Set up this project. Asks for an app name and which entry points to add (floating launcher, ask bar, feature card, settings row, embedded page). |
 | `youasked watch` | When someone writes in, Claude Code (or Codex, with `--agent codex`) reads your code and drafts a reply for you to check. Read-only, and nothing is sent until you send it. [How it works](https://youasked.dev/docs/cli#watch) |
+| `youasked connect` | Saves the app's secret key in this project: your browser opens and you tap Connect. Nothing to copy. |
 | `youasked doctor` | Checks the env vars, the install and that the API accepts your keys. `--send` also sends a test request, reads it back and removes it. |
 | `youasked open` | Prints your dashboard URL. |
 
-Options for `init`: `--yes` (take every default, no questions), `--dry-run` (show what it would do, and stop), `--keys-only` (make the app and save the keys, leave the code alone), `--name "My App"`, `--no-install`, `--key ya_pub_… --secret ya_sec_…` (reuse an app), `--api <url>`.
+Options for `init`: `--yes` (take every default, no questions), `--dry-run` (show what it would do, and stop), `--keys-only` (make the app and save the keys, leave the code alone), `--name "My App"`, `--no-install`, `--key ya_pub_…` (use an app you already have; your browser opens once for its secret key), `--api <url>`.
 
 Running `init` again is safe: it reuses the keys it finds and skips edits that are already made.
 

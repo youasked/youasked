@@ -1,6 +1,6 @@
 // Connecting a project folder from the terminal, with no key to copy.
 //
-// `npx youasked watch` starts a tiny server on 127.0.0.1 and opens the dashboard. Someone signed in picks the app and
+// `npx youasked watch`, `connect` and `init --key` start a tiny server on 127.0.0.1 and open the dashboard. Someone signed in picks the app and
 // taps Connect; the browser goes back to 127.0.0.1 with a one-time code, and the command swaps it for the app's key.
 // The code only works together with a secret the command never sends to the browser (PKCE), and it only ever goes to
 // the computer the browser is on. So a link sent to someone else can't hand their key to the sender.
@@ -53,5 +53,5 @@ cli.post("/cli/token", async (c) => {
   const app = await c.env.DB.prepare("SELECT * FROM apps WHERE id = ?").bind(g.app_id).first<AppRow>();
   if (!app) fail(400, "bad_code");
   c.header("cache-control", "no-store");
-  return c.json({ app: { id: app.id, name: app.name }, secretKey: app.secret_key });
+  return c.json({ app: { id: app.id, name: app.name, publicKey: app.public_key }, secretKey: app.secret_key });
 });
