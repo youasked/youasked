@@ -62,3 +62,5 @@ Your secret key is `YOUASKED_SECRET_KEY` in `.env.local` (`npx youasked init` pu
 | `digest` | Top asks, what's new, what shipped and vote/comment counts for the last N days. |
 
 With the package, the key only reaches the app it belongs to. Treat it like a password: don't commit it. The hosted connector never gives a key to the assistant.
+
+Also listed in Claude's [connector directory](https://claude.ai/directory/youasked), the [official MCP Registry](https://registry.modelcontextprotocol.io/?q=youasked) and on [Glama](https://glama.ai/mcp/servers/youasked/youasked), where you can browse the tools before installing.

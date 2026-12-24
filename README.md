@@ -30,9 +30,10 @@ add more apps and remove the "Feedback by YouAsked" line.
 - `packages/react-native`: `@youasked/react-native`, native views for React Native and Expo.
 - `packages/swift`: the iOS SDK in SwiftUI, installed with Swift Package Manager from this repo (`Package.swift` at the root).
 - `packages/android`: the Android SDK in Jetpack Compose, installed from JitPack (`com.github.youasked:youasked`).
-
 - `packages/cli`: `youasked`, the setup command. `npx youasked init` creates an app, saves the keys and wires up the widget.
 - `packages/mcp`: `@youasked/mcp`, an MCP server so a coding agent can list requests, reply, set status and merge.
+- `packages/plugin`: the plugin for Claude Code and Codex, the MCP server and two skills in one install.
+- `registry.json` and `registry/`: a shadcn/ui registry, so `npx shadcn@latest add` works too.
 
 ## Quick start
 
@@ -51,6 +52,22 @@ claude mcp add --transport http youasked https://api.youasked.dev/mcp
 ```
 
 Run `/mcp` in Claude Code to sign in. Prefer a key, or using another agent? See [packages/mcp](packages/mcp).
+
+Or add the plugin, which brings the server and the skills together:
+
+```sh
+/plugin marketplace add youasked/youasked            # in Claude Code
+/plugin install youasked@youasked
+
+codex plugin marketplace add youasked/youasked       # in Codex
+codex plugin add youasked@youasked
+```
+
+On shadcn/ui, this installs the React package and a provider component you own:
+
+```sh
+npx shadcn@latest add https://youasked.dev/r/feature-requests.json
+```
 
 Commit with "closes YA-12" and the request ships. `POST /v1/signup {name, email?}` is what `init` calls (5 apps per IP per day while in beta).
 
