@@ -1,4 +1,5 @@
 // The agent line: a message is claimed once, the agent leaves a draft, a person sends it. Run by test/drafts.sh.
+import "./fresh.mjs";
 import { promptFor } from "../../../packages/cli/src/agents.js";
 import { spawn, spawnSync } from "node:child_process";
 import { createHmac } from "node:crypto";

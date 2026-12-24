@@ -1,4 +1,5 @@
 // Someone writes in and the owner's cloud agent starts. A stand-in for Claude records what it's sent. Run by test/drafts.sh.
+import "./fresh.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";

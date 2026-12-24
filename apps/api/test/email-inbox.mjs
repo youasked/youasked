@@ -1,5 +1,6 @@
 // Email inbox, against `wrangler dev --local` (see email-inbox.sh). Raw emails go to the email()
 // handler through /cdn-cgi/handler/email, exactly as Cloudflare Email Routing would deliver them.
+import "./fresh.mjs";
 import { execSync } from "node:child_process";
 
 const API = process.env.API ?? "http://localhost:18755";

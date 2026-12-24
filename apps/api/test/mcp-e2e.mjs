@@ -1,6 +1,7 @@
 // End-to-end check of the hosted MCP connector against `wrangler dev --local` (see mcp-e2e.sh).
 //   node test/mcp-e2e.mjs seed > seed.sql     (SQL for the demo account + a signed-in session)
 //   node test/mcp-e2e.mjs run                 (DCR -> authorize -> consent -> token -> MCP -> refresh -> revoke)
+import "./fresh.mjs";
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";

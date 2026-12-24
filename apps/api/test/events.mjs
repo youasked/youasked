@@ -1,5 +1,6 @@
 // Signed webhooks to the app's server, end to end against `wrangler dev --local` (port 18733).
 // A tiny receiver on :18799 records what arrives; the test checks the events, people and signatures.
+import "./fresh.mjs";
 import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
 import { execSync } from "node:child_process";
