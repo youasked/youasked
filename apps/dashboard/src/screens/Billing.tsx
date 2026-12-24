@@ -4,7 +4,7 @@ import { api, type Interval, type Plan } from "../api";
 import { mockEnabled } from "../mock";
 import { Link, navigate, useRoute } from "../router";
 import { useSession } from "../session";
-import { Button, Icon, PageHead, shortDate, useFail } from "../ui";
+import { Button, Icon, PageHead, shortDate, useCameBack, useFail } from "../ui";
 
 const ORDER: Plan[] = ["solo", "pro", "studio"];
 const RANK: Record<Plan, number> = { solo: 1, pro: 2, studio: 3 };
@@ -87,6 +87,7 @@ export function Billing() {
     }, 2000);
   }, [flag]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => window.clearInterval(poll.current), []);
+  useCameBack(() => setBusy(null));
 
   const founding = cur.founding;
   const go = (url: string) => {
@@ -284,6 +285,7 @@ export function Billing() {
         })}
       </ul>
 
+      <p className="plans-later">Prices are in US dollars. At checkout you can pay in your own currency instead.</p>
       <p className="plans-later">Not included yet: Linear sync, and your own domain for the public board. Both are planned for Pro and Studio.</p>
     </div>
   );

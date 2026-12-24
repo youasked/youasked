@@ -156,13 +156,22 @@ async function pendingUrl(env: Env, ws: WorkspaceRow, plan: Plan, interval: Chec
   if (row) return resumeCheckout(env, ws, plan, interval, row);
 }
 
+/** Our name, icon and colours at the top of Stripe's page, so it's clear who is being paid. */
+const BRANDING = {
+  display_name: "YouAsked",
+  icon: { type: "url", url: "https://youasked.dev/brand/connector-icon-512.png" },
+  button_color: "#2b4bee",
+  border_style: "rounded",
+  font_family: "inter",
+};
+
 /** Store the exact parameters before contacting Stripe. Both checkout modes compete for one row. */
 async function checkoutUrl(env: Env, ws: WorkspaceRow, plan: Plan, interval: CheckoutInterval,
   form: Record<string, unknown> & { metadata?: Record<string, string> }): Promise<string> {
   const db = env.DB;
   const expires = Math.floor(Date.now() / 1000) + 2 * 3600;
   const attempt = crypto.randomUUID();
-  const request = { ...form, metadata: { ...form.metadata, checkout_attempt: attempt }, expires_at: expires };
+  const request = { ...form, branding_settings: BRANDING, metadata: { ...form.metadata, checkout_attempt: attempt }, expires_at: expires };
   // Recheck eligibility at insert time. A webhook may have changed either entitlement during price lookup.
   await db.prepare(`INSERT INTO pending_checkouts(workspace_id,attempt,plan,interval,form,expires_at)
     SELECT id, ?, ?, ?, ?, ? FROM workspaces WHERE id = ?

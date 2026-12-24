@@ -65,6 +65,13 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
         { to: appUrl(app.id, "/agents"), label: "Agents", icon: "spark" },
       ]
     : [];
+  // A phone's bottom bar. Before there's an app, the two places somebody new needs, instead of "More" on its own.
+  const tabs: typeof nav = app
+    ? nav
+    : [
+        { to: "/new", label: "New app", icon: "plus" },
+        { to: "/billing", label: "Billing", icon: "card" },
+      ];
   // Everything set once or looked at now and then, out of the way of the daily screens.
   const more = app
     ? [
@@ -200,7 +207,7 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
       </div>
 
       <nav className="tabbar" aria-label="Main">
-        {nav.map((n) => (
+        {tabs.map((n) => (
           <Link key={n.to} to={n.to} className="tab" aria-current={active(n.to, n.exact) ? "page" : undefined}>
             <span className="tab-icon">
               <Icon name={n.icon} size={21} />
@@ -229,14 +236,16 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
               ))}
               <Link to="/new" className="nav-item"><Icon name="plus" /><span>New app</span></Link>
             </div>
-            <div className="sheet-group">
-              <div className="side-label">{app?.name ?? "App"}</div>
-              {more.map((n) => (
-                <Link key={n.to} to={n.to} className="nav-item" aria-current={active(n.to) ? "page" : undefined}>
-                  <Icon name={n.icon} /><span>{n.label}</span>
-                </Link>
-              ))}
-            </div>
+            {app && (
+              <div className="sheet-group">
+                <div className="side-label">{app.name}</div>
+                {more.map((n) => (
+                  <Link key={n.to} to={n.to} className="nav-item" aria-current={active(n.to) ? "page" : undefined}>
+                    <Icon name={n.icon} /><span>{n.label}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
             <div className="sheet-group">
               <div className="side-label">Workspace</div>
               {wsNav.map((n) => (

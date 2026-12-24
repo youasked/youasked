@@ -3,7 +3,7 @@
 // signed in (the app shows the normal sign-in first and brings them back).
 import { useState } from "react";
 import { api, type Me } from "../api";
-import { Brand, Button, ErrorState, Icon, Spinner, useFail, useLoad } from "../ui";
+import { Brand, Button, ErrorState, Icon, Spinner, useCameBack, useFail, useLoad } from "../ui";
 
 type Pending = {
   client: { name: string; returnsTo: string; trust?: "known" | "local" | "unverified"; claimedName?: string };
@@ -43,6 +43,9 @@ export function Connect({ me, reqId }: { me: Me; reqId: string }) {
       fail(err);
     }
   };
+
+  // Back from the assistant's page: this request is used up, so load it again and say what to do next.
+  useCameBack(() => location.reload());
 
   const otherAccount = async () => {
     await api("/v1/auth/logout", { method: "POST" }).catch(() => {});

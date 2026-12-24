@@ -151,6 +151,22 @@ export function CopyButton({ text, label = "Copy", className = "", big }: { text
 }
 
 // ---------- buttons and inputs
+/**
+ * Runs when the browser brings this page back exactly as they left it, after Back from Stripe or an assistant. A button
+ * that was spinning while the page went away would otherwise spin forever, and can't be pressed again.
+ */
+export function useCameBack(run: () => void) {
+  const latest = useRef(run);
+  latest.current = run;
+  useEffect(() => {
+    const on = (e: PageTransitionEvent) => {
+      if (e.persisted) latest.current();
+    };
+    window.addEventListener("pageshow", on);
+    return () => window.removeEventListener("pageshow", on);
+  }, []);
+}
+
 export function Button({ kind = "default", size, busy, children, className = "", ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: "primary" | "default" | "quiet" | "danger"; size?: "sm"; busy?: boolean }) {
   return (
     <button {...rest} disabled={rest.disabled || busy} className={`btn btn-${kind} ${size ? "btn-" + size : ""} ${className}`}>
