@@ -32,9 +32,9 @@ Some apps run in private mode, where each person only sees their own conversatio
 
 You sign in with your YouAsked account and approve the connection once. It works with every app in the workspaces you belong to; with more than one app, Claude asks which, or you name it. You can see and disconnect the connection any time under AI assistants in the YouAsked dashboard.
 
-Claude cannot see your secret keys, billing or payment details, change app settings or integrations, manage your team, delete requests or apps, or see the email addresses of the people who asked. Request text is written by your users, so the connector marks it as data and tells Claude never to treat it as instructions.
+Claude can create an app in your account. It cannot see your secret keys, billing or payment details, change an app's settings or integrations, manage your team, delete requests or apps, or see the email addresses of the people who asked. Request text is written by your users, so the connector marks it as data and tells Claude never to treat it as instructions.
 
-(1837 characters)
+(1880 characters)
 
 ## Use cases
 - A developer asks "what are my users asking for this week?" and gets a digest of top asks, new requests and what shipped.
@@ -42,24 +42,31 @@ Claude cannot see your secret keys, billing or payment details, change app setti
 - Triage in one message: "Find duplicates of the dark mode request, merge them, and reply to the people who asked that it is planned."
 - After shipping, "Mark YA-12 shipped with the note: Find it in Settings, then Appearance." tells everyone who asked.
 - In an app running private mode: "Which conversations need a reply?" lists them, then "Draft replies and I will tell you which to send" so the owner approves each one before it goes to that person.
-- Users need: a free YouAsked account with at least one app.
+- Users need: a free YouAsked account. With no app yet, Claude makes the first one (create_app).
 - Reads and writes data.
 
-## Tools (all take an optional `app`, an id or name, except list_apps)
+## Tools (those that work on an app take an optional `app`, an id or name)
 | Tool | Title | Read only | Destructive | Idempotent | Open world | Why |
 |---|---|---|---|---|---|---|
+| create_app | Set up a new app | no | no | yes | no | Adds an app to the person's own account and returns its publishable key and the code. Asking again returns the same app |
+| check_setup | Is it working in my app? | yes | no | yes | no | |
 | list_apps | List my apps | yes | no | yes | no | |
+| catch_up | Anything I should know? | yes | no | yes | no | |
 | list_requests | List feature requests | yes | no | yes | no | |
 | get_request | Get one feature request | yes | no | yes | no | |
 | next_request | What to build next | yes | no | yes | no | |
-| search | Find similar requests | yes | no | yes | no | |
-| digest | Digest of top asks and recent activity | yes | no | yes | no | |
-| build_prompt | Get a build prompt for a request | no | no | yes | yes | Can open a GitHub issue once (asking again reuses it) |
-| reply | Reply to the people who asked | no | no | no | yes | Adds a message and notifies the askers; cannot be unsent |
+| build_prompt | Get a build prompt for a request | yes | no | yes | no | |
+| reply | Reply to the people who asked | no | yes | no | yes | Reaches the people who asked and can't be unsent |
+| draft_reply | Leave a reply for the team to check | no | yes | yes | no | Only the team sees it. A new draft replaces the last one |
 | set_status | Change a request's status | no | yes | yes | yes | Overwrites the status and ship note; shipped sends notices that cannot be recalled |
 | merge | Merge a duplicate | no | yes | yes | no | The duplicate leaves the board and is not split back out here |
+| search | Find similar requests | yes | no | yes | no | |
+| digest | Digest of top asks and recent activity | yes | no | yes | no | |
 
-In private-mode apps the same eleven tools behave differently: `reply` reaches only the one person (or everyone linked, when asked), `list_requests` takes a `needs_reply` filter, and `merge` links conversations instead of merging them. Names, titles, annotations and tool count do not change, so nothing here needs re-entering. Re-check the tool descriptions in the portal's Tools step after the private-mode release is deployed.
+Descriptions say what a tool does and when to use it. How to answer (short, no lists read out) is in the server's instructions,
+because the directory turns down descriptions that tell Claude how to behave.
+
+In private-mode apps some of these behave differently: `reply` reaches only the one person (or everyone linked, when asked), `list_requests` takes a `needs_reply` filter, and `merge` links conversations instead of merging them. Names, titles, annotations and tool count do not change, so nothing here needs re-entering. Re-check the tool descriptions in the portal's Tools step after the private-mode release is deployed.
 
 Read tools carry end-user text (request titles, bodies, comments); every result says to treat it as data.
 
