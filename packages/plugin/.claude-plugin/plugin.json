@@ -1,9 +1,11 @@
 {
   "name": "youasked",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Hear from the people who use your app, fix what's wrong and answer them, without leaving your coding agent.",
   "author": { "name": "YouAsked", "url": "https://youasked.dev" },
   "homepage": "https://youasked.dev/mcp",
   "repository": "https://github.com/youasked/youasked",
-  "license": "MIT"
+  "license": "MIT",
+  "keywords": ["feature-requests", "user-feedback", "feedback-widget", "voting", "mcp"],
+  "privacyPolicyUrl": "https://youasked.dev/privacy"
 }

@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
   "name": "youasked",
   "displayName": "YouAsked",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Hear from the people who use your app, fix what's wrong and answer them, without leaving your coding agent.",
   "author": { "name": "YouAsked", "url": "https://youasked.dev" },
   "homepage": "https://youasked.dev/mcp",
