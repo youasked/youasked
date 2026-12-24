@@ -3,7 +3,7 @@
 // No app names and no phone mockups: the product is the card, and the components below are live.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AskAbout, AskBar, FeatureCard, RequestButton } from "@youasked/react";
-import { AGENT_PROMPT } from "../content";
+import { AGENT_PROMPT, START_URL } from "../content";
 import { GUARANTEE_DAYS, money, price } from "../plans-view";
 import { CompareStrip } from "../Compare";
 import { CopyButton } from "../ui";
@@ -60,7 +60,7 @@ function Hero() {
           everyone who asked is told when you ship.
         </p>
         <div className="h5-cta">
-          <a className="pill pill-primary" href="https://app.youasked.dev">
+          <a className="pill pill-primary" href={START_URL}>
             <span>Get started</span>
           </a>
           <CopyButton text={AGENT_PROMPT} label="Copy setup prompt" />
@@ -214,7 +214,7 @@ function MakeItYours() {
         <div className="m5-head">
           <h2>It looks like your app, because it’s yours.</h2>
           <p>
-            It picks up shadcn colours on its own. Everything else is one prop: colours, corners, button shape, font and dark mode. The same prop works on the web and in React Native.
+            It picks up shadcn/ui and Bootstrap themes on its own, and setup finds your button colour everywhere else. The rest is one prop: corners, button shape, font and dark mode. The same prop works on the web and in React Native.
           </p>
         </div>
         <div className="m5-controls">
@@ -447,7 +447,7 @@ function Closing() {
         <img className="c5-mark" src="/brand/mark-glass-504.webp" alt="" width={132} height={144} loading="lazy" />
         <h2 id="c5-title">Give them a way to ask, and a reason to come back.</h2>
         <div className="h5-cta">
-          <a className="pill pill-primary" href="https://app.youasked.dev">
+          <a className="pill pill-primary" href={START_URL}>
             <span>Get started</span>
           </a>
           <CopyButton text={AGENT_PROMPT} label="Copy setup prompt" />

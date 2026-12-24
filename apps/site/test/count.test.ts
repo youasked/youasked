@@ -93,7 +93,7 @@ test("a guessed comparison lands on ours", () => {
   assert.equal(moved("/userjot-alternative"), "/alternatives/userjot");
   assert.equal(moved("/alternatives/featurebase"), "/vs/featurebase");
   assert.equal(moved("/compare/fider"), "/alternatives/fider");
-  assert.equal(moved("/signup"), "https://app.youasked.dev/");
+  assert.equal(moved("/signup"), "https://app.youasked.dev/start");
   assert.equal(moved("/canny-tool"), null);
 });
 

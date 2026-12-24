@@ -1,5 +1,6 @@
 import { CompareStrip } from "./Compare";
 import { useState } from "react";
+import { START_URL } from "./content";
 import { FaqList } from "./Sections";
 import { PRICING_FAQ } from "./faq";
 import {
@@ -110,7 +111,7 @@ function FreeCard() {
       <p className="plan-sub">
         <b>Free for good.</b> No card, no trial clock.
       </p>
-      <a className="btn btn-ink plan-cta" href="https://app.youasked.dev">
+      <a className="btn btn-ink plan-cta" href={START_URL}>
         Start free
       </a>
       <Features items={freeFeatures()} />

@@ -3,7 +3,7 @@
 import { COMPARISONS } from "../Compare";
 import { useEffect, useState, type ReactNode } from "react";
 import { AskAbout, AskBar, FeatureBoard, FeatureCard, RequestButton, YouAsked } from "@youasked/react";
-import { AGENT_PROMPT, MCP_CMD } from "../content";
+import { AGENT_PROMPT, MCP_CMD, START_URL } from "../content";
 import { LANDING_FAQ } from "../faq";
 import { Logo } from "../Logos";
 import { FREE, GUARANTEE_DAYS, LIFETIME_PRICES, PLANS, PLAN_ORDER, buildsOn, buyUrl, freeFeatures, lifetimeView, money, planFeatures, price, priceView, yearlyTag, type Billing, type Feature } from "../plans-view";
@@ -143,7 +143,7 @@ export function SiteNav({ startDark = false }: { startDark?: boolean }) {
           <a className="v3-quiet" href="https://app.youasked.dev">
             Sign in
           </a>
-          <a className="v3-btn" href="https://app.youasked.dev">
+          <a className="v3-btn" href={START_URL}>
             Get started
           </a>
           <button type="button" className="v3-menu-btn" aria-expanded={open} aria-controls="v3-sheet" onClick={() => setOpen(!open)}>
@@ -188,7 +188,7 @@ function Hero() {
             when you ship, everyone who asked is told.
           </p>
           <div className="v4-cta">
-            <a className="v4-btn" href="https://app.youasked.dev">
+            <a className="v4-btn" href={START_URL}>
               Get started
             </a>
             <CopyButton text={AGENT_PROMPT} label="Copy setup prompt" />
@@ -407,7 +407,7 @@ export function PricingRow() {
             <p className="was">
               <b>Free for good.</b> No card.
             </p>
-            <a className="v3-btn" href="https://app.youasked.dev">
+            <a className="v3-btn" href={START_URL}>
               Start free
             </a>
             <PlanList items={freeFeatures()} />
@@ -493,7 +493,7 @@ function Closing() {
         <h2>You asked. It’s live.</h2>
         <p>Give the people who use your app a way to ask, and a reason to come back.</p>
         <div className="v3-cta center">
-          <a className="v4-btn" href="https://app.youasked.dev">
+          <a className="v4-btn" href={START_URL}>
             Get started
           </a>
           <CopyButton text={AGENT_PROMPT} label="Copy setup prompt" />

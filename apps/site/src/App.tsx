@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { YouAsked } from "@youasked/react";
 import { API, SITE_KEY } from "./content";
 import { SiteFooter, SiteNav } from "./v3/HomeV3";
@@ -31,6 +31,16 @@ export function Site({ path }: { path: string }) {
     () => window.matchMedia("(min-width: 700px)").matches,
     () => false,
   );
+  // On a phone a page's first buttons sit where the launcher does ("Start free", "Copy"), so it waits until the opening
+  // has scrolled by: the home page's main buttons, or the heading.
+  const [clear, setClear] = useState(false);
+  useEffect(() => {
+    const opening = document.querySelector(".h5-cta") ?? document.querySelector("h1");
+    if (!opening) return setClear(true);
+    const io = new IntersectionObserver(([e]) => setClear(e.boundingClientRect.bottom < 0));
+    io.observe(opening);
+    return () => io.disconnect();
+  }, [path]);
   return (
     <YouAsked
       appKey={SITE_KEY}
@@ -40,6 +50,7 @@ export function Site({ path }: { path: string }) {
       appIcon="/apple-touch-icon.png"
       greeting="Hey! What should YouAsked do next?"
       label={wide ? "Ask us" : undefined}
+      trigger={wide || clear ? "floating" : "none"}
     >
       {route.bare ? null : (
         <div className="v3 v3-chrome">

@@ -54,9 +54,9 @@ export const GUESSES: Record<string, string> = {
   "/login": "https://app.youasked.dev/",
   "/signin": "https://app.youasked.dev/",
   "/sign-in": "https://app.youasked.dev/",
-  "/signup": "https://app.youasked.dev/",
-  "/sign-up": "https://app.youasked.dev/",
-  "/register": "https://app.youasked.dev/",
+  "/signup": "https://app.youasked.dev/start",
+  "/sign-up": "https://app.youasked.dev/start",
+  "/register": "https://app.youasked.dev/start",
   "/dashboard": "https://app.youasked.dev/",
   "/app": "https://app.youasked.dev/",
 };

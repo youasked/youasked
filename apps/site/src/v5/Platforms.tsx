@@ -43,7 +43,7 @@ const SDKS: Sdk[] = [
     logo: "react",
     pkg: "@youasked/react",
     install: "npm install @youasked/react",
-    docs: "/docs/nextjs",
+    docs: "/docs/react",
     code: `import { YouAsked } from "@youasked/react";
 
 export default function App() {

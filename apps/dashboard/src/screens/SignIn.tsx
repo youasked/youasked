@@ -19,13 +19,15 @@ const LOGIN_ERRORS: Record<string, string> = {
 };
 
 export function SignIn({ next, onSignedIn, error }: { next: string; onSignedIn: () => void; error?: string | null }) {
-  const providers = useLoad(() => api<Providers>(`/v1/auth/providers?for=${/^\/(claim|billing|invite|cli)\b/.exec(next)?.[1] ?? "start"}`), []);
+  const providers = useLoad(() => api<Providers>(`/v1/auth/providers?for=${/^\/(start|claim|billing|invite|cli)\b/.exec(next)?.[1] ?? "back"}`), []);
   // Straight from `npx youasked init`: say which app this is about.
   const token = /^\/claim\?(?:.*&)?token=([\w-]+)/.exec(next)?.[1];
   const claim = useLoad(() => (token ? api<{ app: { name: string } }>(`/v1/auth/claim?token=${token}`).catch(() => null) : Promise.resolve(null)), [token]);
   const claiming = claim.data?.app.name;
   // "Start with Solo" on the website lands here first for somebody new.
   const plan = /^\/billing\?(?:.*&)?plan=(solo|pro|studio)\b/.exec(next)?.[1] as Plan | undefined;
+  // "Get started" on the website: somebody new, so it talks about making an account.
+  const starting = next === "/start";
   // An assistant sent them here to connect. A new account would have none of their apps in it, so say which one to use.
   const connecting = next.startsWith("/connect?");
   const [email, setEmail] = useState("");
@@ -71,8 +73,8 @@ export function SignIn({ next, onSignedIn, error }: { next: string; onSignedIn: 
           </div>
         ) : (
           <>
-            <h1>{claiming ? `Turn on YouAsked in ${claiming}` : plan ? `Sign in to get ${PLANS[plan].name}` : connecting ? "Sign in to connect your assistant" : "Sign in to YouAsked"}</h1>
-            <p className="sub">{claiming ? "It's in your project, ready for your users to ask for features and vote. Sign in, and what they ask for comes to you. Free for one app, no card." : plan ? "Then check the plan and pay. You can also start free and upgrade later." : connecting ? "Use the account your apps are in. Next you'll see what it can and can't do." : "Feature requests that tell people when you ship."}</p>
+            <h1>{claiming ? `Turn on YouAsked in ${claiming}` : starting ? "Create your free account" : plan ? "Create an account or sign in" : connecting ? "Sign in to connect your assistant" : "Sign in to YouAsked"}</h1>
+            <p className="sub">{claiming ? "It's in your project, ready for your users to ask for features and vote. Sign in, and what they ask for comes to you. Free for one app, no card." : starting ? "One live app with unlimited users. No card." : plan ? `Then check the ${PLANS[plan].name} plan and pay. You can also start free and upgrade later.` : connecting ? "Use the account your apps are in. Next you'll see what it can and can't do." : "Feature requests that tell people when you ship."}</p>
             {error && <p className="inline-error" role="alert"><Icon name="warn" size={16} /> {LOGIN_ERRORS[error] ?? "Sign-in didn't work. Try again."}</p>}
             {providers.loading && !p && <Spinner />}
             {providers.error != null && <ErrorState error={providers.error} retry={providers.retry} />}
@@ -120,7 +122,7 @@ export function SignIn({ next, onSignedIn, error }: { next: string; onSignedIn: 
             )}
           </>
         )}
-        <p className="legal">{claiming ? "New here? Signing in creates your account." : "New here? Signing in creates your account. One live app is free; paid plans come with a 14-day money-back guarantee."}</p>
+        <p className="legal">{claiming ? "New here? Signing in creates your account." : starting ? "Already have an account? The same buttons sign you in." : "New here? Signing in creates your account. One live app is free; paid plans come with a 14-day money-back guarantee."}</p>
       </div>
     </div>
   );

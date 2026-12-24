@@ -118,7 +118,8 @@ function Page({ path }: { path: string }) {
   const { ws } = useSession();
   const seg = path.split("/").filter(Boolean);
 
-  if (seg.length === 0) return <Redirect to={ws!.apps[0] ? appUrl(ws!.apps[0].id, "/today") : "/new"} />;
+  // "/start" is where the website's "Get started" buttons go: signed out it says "Create your free account".
+  if (seg.length === 0 || path === "/start") return <Redirect to={ws!.apps[0] ? appUrl(ws!.apps[0].id, "/today") : "/new"} />;
   if (seg[0] === "new") return <CreateApp />;
   if (seg[0] === "claim") return <Claim />;
   if (seg[0] === "invite") return <Invite />;

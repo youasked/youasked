@@ -2,7 +2,7 @@
 // real thing to try on the spot. The site runs YouAsked on itself, so the bar opens our own board.
 import type { ReactNode } from "react";
 import { AskBar } from "@youasked/react";
-import { INSTALL_CMD } from "./content";
+import { INSTALL_CMD, START_URL } from "./content";
 import { CopyButton } from "./ui";
 
 export function TryIt({ title = "Try it in your app", live, children }: { title?: string; live?: boolean; children?: ReactNode }) {
@@ -13,7 +13,7 @@ export function TryIt({ title = "Try it in your app", live, children }: { title?
           <b>{title}</b>
           <span>Free for one live app. No card.</span>
         </div>
-        <a className="btn btn-cobalt" href="https://app.youasked.dev">
+        <a className="btn btn-cobalt" href={START_URL}>
           Start free
         </a>
       </div>
