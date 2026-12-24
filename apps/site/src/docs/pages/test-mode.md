@@ -12,6 +12,7 @@ In test mode you can still install YouAsked, ask for something in your own app a
 | Client | Counts as development when |
 |---|---|
 | Web pages | The page is on `localhost`, `127.0.0.1`, `[::1]`, `*.localhost` or `*.local`, or it's a file you opened with a double-click |
+| Electron | The app opens its page from a file, as `loadFile` does, or from `localhost` |
 | React Native and Expo | `__DEV__` is true (Expo Go, development builds, debug builds) |
 | iOS | A debug build |
 | Android | A debuggable build |
