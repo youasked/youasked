@@ -44,8 +44,10 @@ export function providerComponent(o) {
       "",
     );
   }
-  lines.push("  return (", "    <YouAsked", "      // Made to be public. It's written here too, so a deploy without the env var still works.", `      appKey={${o.keyExpr}}`);
-  if (o.apiExpr) lines.push(`      apiUrl={${o.apiExpr}}`);
+  const prop = (/** @type {string} */ name, /** @type {string} */ value) => `      ${name}=${/^"[^"]*"$/.test(value) ? value : `{${value}}`}`;
+  const why = o.keyExpr.startsWith('"') ? "Made to be public." : "Made to be public. It's written here too, so a deploy without the env var still works.";
+  lines.push("  return (", "    <YouAsked", `      // ${why}`, prop("appKey", o.keyExpr));
+  if (o.apiExpr) lines.push(prop("apiUrl", o.apiExpr));
   if (o.accent) lines.push(`      appearance={{ accent: ${JSON.stringify(o.accent)} }}`);
   if (!o.floating) lines.push('      trigger="none"');
   if (o.identity) lines.push("      user={identity?.user}", "      signature={identity?.signature}", "      ready={identity !== undefined}");

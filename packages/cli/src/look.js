@@ -107,6 +107,8 @@ const LINKED = [
 
 const valueOf = (/** @type {string} */ css, /** @type {string} */ name) => new RegExp(`(?:^|[\\s;{])${name}\\s*:\\s*([^;}]+)`).exec(css)?.[1].trim() ?? null;
 const defines = (/** @type {string} */ css, /** @type {string} */ name) => valueOf(css, name) !== null;
+/** Everything it's set to: a site with a dark look, or a few themes, sets it once in each. */
+const valuesOf = (/** @type {string} */ css, /** @type {string} */ name) => [...css.matchAll(new RegExp(`(?:^|[\\s;{])${name}\\s*:\\s*([^;}]+)`, "g"))].map((m) => m[1].trim());
 
 // ---------------------------------------------------------------- MUI, Ant Design and Chakra: a colour in code
 
@@ -188,7 +190,10 @@ function fromTailwind(/** @type {string} */ cwd, /** @type {{ rel: string, text:
   const usable = [...seen].filter(([, v]) => v.accent && (!native || /^(#|rgb|hsl)/.test(v.accent))).sort((a, b) => b[1].points - a[1].points);
   // Red is usually "Delete", so it only counts when it's the only colour there is.
   const best = usable.find(([k]) => !/^(red|rose)-/.test(k)) ?? usable[0];
-  return best ? { accent: /** @type {string} */ (best[1].accent), from: `${best[0].replace(/^\[(.*)\]$/, "$1")}, like your buttons` } : null;
+  if (!best) return null;
+  const accent = /** @type {string} */ (best[1].accent);
+  const from = best[0].replace(/^\[(.*)\]$/, "$1");
+  return { accent, from: from === accent ? "like your buttons" : `${from}, like your buttons` };
 }
 
 /** What a Tailwind colour stands for in this project: its variable in version 4, its value in version 3. */
@@ -280,8 +285,8 @@ function fromCss(/** @type {string} */ css, /** @type {Set<string>} */ onButtons
 function shows(/** @type {string} */ value, /** @type {string} */ css, /** @type {number} */ deep = 0) {
   const name = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
   if (name) {
-    const set = valueOf(css, name);
-    return Boolean(set && deep < 4 && shows(set, css, deep + 1));
+    const set = valuesOf(css, name);
+    return deep < 4 && set.length > 0 && set.every((v) => shows(v, css, deep + 1));
   }
   if (!colour(value)) return false;
   // Something you can see through is a shade over the page, not a button.

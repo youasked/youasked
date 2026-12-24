@@ -6,7 +6,7 @@ import { findPages } from "./pages.js";
 
 /**
  * `site` is a website without a front-end framework we have a package for: a server's templates, or plain pages.
- * @typedef {"next-app" | "next-pages" | "vite" | "remix" | "cra" | "expo" | "web" | "site" | "ios" | "android" | "unknown"} Kind
+ * @typedef {"next-app" | "next-pages" | "vite" | "remix" | "cra" | "react" | "expo" | "web" | "site" | "ios" | "android" | "unknown"} Kind
  * @typedef {{
  *   cwd: string, kind: Kind, label: string, pkg: any, ts: boolean, src: boolean, sdk: string,
  *   pm: "npm" | "pnpm" | "yarn" | "bun", envFile: string,
@@ -48,7 +48,7 @@ export function detectProject(/** @type {string} */ cwd) {
 
   /** @type {Kind} */
   let kind = "unknown";
-  let label = "an unrecognised project";
+  let label = "a package.json, but not what makes your pages";
   if (has("expo") || has("react-native")) {
     kind = "expo";
     label = "Expo / React Native";
@@ -81,6 +81,10 @@ export function detectProject(/** @type {string} */ cwd) {
               : has("astro")
                 ? "Astro"
                 : "a Vite site";
+  } else if (has("react") && has("react-dom")) {
+    // Webpack, Parcel, Rspack and so on: each has its own way with settings, so nothing in the code may count on one.
+    kind = "react";
+    label = "React";
   }
 
   // Keys go in .env.local, which these templates already keep out of git. A project set up earlier stays with its .env.
@@ -90,16 +94,14 @@ export function detectProject(/** @type {string} */ cwd) {
       ? { envFile: local("EXPO_PUBLIC_YOUASKED_KEY"), keyVar: "EXPO_PUBLIC_YOUASKED_KEY", apiVar: "EXPO_PUBLIC_YOUASKED_API_URL", keyExpr: "process.env.EXPO_PUBLIC_YOUASKED_KEY", apiExpr: "process.env.EXPO_PUBLIC_YOUASKED_API_URL" }
       : kind === "next-app" || kind === "next-pages"
       ? { envFile: ".env.local", keyVar: "NEXT_PUBLIC_YOUASKED_KEY", apiVar: "NEXT_PUBLIC_YOUASKED_API_URL", keyExpr: "process.env.NEXT_PUBLIC_YOUASKED_KEY", apiExpr: "process.env.NEXT_PUBLIC_YOUASKED_API_URL" }
-      : kind === "unknown"
-        ? { envFile: ".env", keyVar: "YOUASKED_KEY", apiVar: "YOUASKED_API_URL", keyExpr: "process.env.YOUASKED_KEY", apiExpr: "process.env.YOUASKED_API_URL" }
-        : kind === "web"
+      : kind === "unknown" || kind === "react" || kind === "web"
         ? { envFile: ".env", keyVar: "YOUASKED_KEY", apiVar: "YOUASKED_API_URL", keyExpr: "", apiExpr: "" }
         : kind === "cra"
         ? { envFile: local("REACT_APP_YOUASKED_KEY"), keyVar: "REACT_APP_YOUASKED_KEY", apiVar: "REACT_APP_YOUASKED_API_URL", keyExpr: "process.env.REACT_APP_YOUASKED_KEY", apiExpr: "process.env.REACT_APP_YOUASKED_API_URL" }
         : { envFile: kind === "vite" ? local("VITE_YOUASKED_KEY") : ".env", keyVar: "VITE_YOUASKED_KEY", apiVar: "VITE_YOUASKED_API_URL", keyExpr: "import.meta.env.VITE_YOUASKED_KEY", apiExpr: "import.meta.env.VITE_YOUASKED_API_URL" };
 
-  /** The widget package for this platform. */
-  const sdk = kind === "expo" ? "@youasked/react-native" : kind === "web" ? "@youasked/js" : "@youasked/react";
+  /** The widget package for this platform. Pages we can't place get the script tag, which needs none. */
+  const sdk = kind === "expo" ? "@youasked/react-native" : kind === "web" ? "@youasked/js" : kind === "unknown" ? "" : "@youasked/react";
   return { cwd, kind, label, pkg, ts, src, sdk, pm: detectPm(cwd, pkg), secretVar: "YOUASKED_SECRET_KEY", ...vars };
 }
 
@@ -110,7 +112,7 @@ export function detectProject(/** @type {string} */ cwd) {
  */
 export function detect(/** @type {string} */ cwd) {
   const js = detectProject(cwd);
-  if (js && !["unknown", "web", "vite", "cra"].includes(js.kind)) return js;
+  if (js && !["unknown", "web", "vite", "cra", "react"].includes(js.kind)) return js;
   const site = detectSite(cwd, js?.pkg);
   if (js && js.kind !== "unknown") return site && (site.certain || (js.kind === "web" && !webEntry(js))) ? site.project : js;
   // The root of a monorepo has pages somewhere below, and they belong to one of its apps.
@@ -237,6 +239,9 @@ function detectSite(/** @type {string} */ cwd, /** @type {any} */ pkg = null) {
     },
   };
 }
+
+/** A server we know with no pages in it, so what people see is made elsewhere. Its name, or "". */
+export const serverWithoutPages = (/** @type {string} */ cwd) => SITES.find((s) => !s.certain && s.is(folder(cwd, readPackageJson(cwd))))?.label ?? "";
 
 /** The publishable keys written into these pages, without repeats. */
 export const taggedKeys = (/** @type {import("./pages.js").Page[]} */ pages) => [...new Set(pages.map((p) => p.key).filter(Boolean))];

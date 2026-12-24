@@ -333,6 +333,81 @@ test("plain pages in a sandbox that keeps us out of the home folder: the widget 
   assert.equal(checked.code, 0, checked.out);
 });
 
+test("pages where nothing closes the body: HTML that leaves the tag out, Haml, Slim and Pug", async () => {
+  const line = `${TAG} data-api-url="${api}" defer></script>`;
+  /** @type {Record<string, [string, string, string, Record<string, any>]>} what it was, and what it is after */
+  const sites = {
+    flaskr: ["flaskr/templates/base.html", "<!doctype html>\n<title>Flaskr</title>\n<main>\n  {% block content %}{% endblock %}\n</main>\n", `<!doctype html>\n<title>Flaskr</title>\n<main>\n  {% block content %}{% endblock %}\n</main>\n${line}\n`, { "pyproject.toml": 'dependencies = ["flask"]', "flaskr/templates/index.html": "{% extends 'base.html' %}" }],
+    short: ["index.html", "<!doctype html>\n<html>\n  <p>Hello\n</html>", `<!doctype html>\n<html>\n  <p>Hello\n  ${line}\n</html>`, {}],
+    haml: ["app/views/layouts/application.html.haml", '!!!\n%html\n  %head\n    :css\n      body { margin: 0 }\n  %body{ class: "home",\n         id: "top" }\n    %main= yield\n    :javascript\n      body.x()\n\n', `!!!\n%html\n  %head\n    :css\n      body { margin: 0 }\n  %body{ class: "home",\n         id: "top" }\n    %main= yield\n    :javascript\n      body.x()\n    ${line}\n\n`, { "config/routes.rb": "" }],
+    slim: ["app/views/layouts/application.html.slim", "doctype html\nhtml\n  body\n    == yield\n", `doctype html\nhtml\n  body\n    == yield\n    ${line}\n`, { "config/routes.rb": "" }],
+    pug: ["views/layout.pug", "doctype html\r\nhtml\r\n  body.home\r\n    block content\r\n", `doctype html\r\nhtml\r\n  body.home\r\n    block content\r\n    ${line}\r\n`, { "package.json": { dependencies: { express: "5", pug: "3" } }, "views/index.pug": "extends layout\n\nblock content\n  h1 Hello\n" }],
+  };
+  for (const [name, [file, is, becomes, files]] of Object.entries(sites)) {
+    const dir = project(`site-open-${name}`, { ...files, [file]: is });
+    const { code, out } = await run(dir, ["init", "--yes"]);
+    assert.equal(code, 0, out);
+    assert.equal(snapshot(dir)[file], becomes, name);
+    assert.equal((await run(dir, ["doctor", "--send"])).code, 0, name);
+  }
+  // The top half of a PHP page isn't a page that leaves the tag out: its other half has it.
+  const php = project("site-halves", { "index.php": "<?php include 'top.php'; ?>", "top.php": "<!doctype html>\n<title>Shop</title>\n", "bottom.php": "</main>\n</body>\n</html>\n" });
+  await run(php, ["init", "--yes"]);
+  assert.equal(snapshot(php)["top.php"], "<!doctype html>\n<title>Shop</title>\n");
+  assert.ok(snapshot(php)["bottom.php"].includes(line));
+});
+
+test("Thymeleaf: pages inside a layout, and files with pieces for others, aren't pages of their own", async () => {
+  const dir = project("site-thymeleaf", {
+    "build.gradle": 'id "org.springframework.boot"',
+    "src/main/resources/templates/fragments/layout.html": doc().replace("<html", '<html th:fragment="layout (template)"'),
+    "src/main/resources/templates/fragments/inputs.html": doc('<th:block th:fragment="input (name)"></th:block>'),
+    "src/main/resources/templates/welcome.html": doc().replace("<html", '<html th:replace="~{fragments/layout :: layout (~{::body})}"'),
+  });
+  const { out } = await run(dir, ["init", "--yes"]);
+  assert.match(out, /Added one line to src\/main\/resources\/templates\/fragments\/layout\.html:/);
+  assert.doesNotMatch(out, /welcome\.html|inputs\.html/);
+});
+
+test("a new .env doesn't get in the way of the project's own", async () => {
+  const laravel = project("env-laravel", { artisan: "", ".env.example": "APP_NAME=Shop\nAPP_KEY=\n", ".gitignore": ".env\n", "resources/views/welcome.blade.php": doc() });
+  assert.match((await run(laravel, ["init", "--yes"])).out, /Started \.env from \.env\.example/);
+  assert.match(fs.readFileSync(path.join(laravel, ".env"), "utf8"), /^APP_NAME=Shop\nAPP_KEY=\n# YouAsked.*\nYOUASKED_KEY=ya_pub_abc\n/);
+  const django = project("env-django", { "manage.py": "", ".env.example": "DATABASE_URL=postgres://localhost/shop\n", "templates/base.html": doc() });
+  assert.match((await run(django, ["init", "--yes"])).out, /holds only these\. What else this project needs is listed in \.env\.example/);
+  assert.doesNotMatch(fs.readFileSync(path.join(django, ".env"), "utf8"), /DATABASE_URL/);
+  const running = project("env-running", { artisan: "", ".env": "APP_KEY=base64:abc\n", ".env.example": "APP_KEY=\n", "resources/views/welcome.blade.php": doc() });
+  assert.doesNotMatch((await run(running, ["init", "--yes"])).out, /\.env\.example/);
+  assert.match(fs.readFileSync(path.join(running, ".env"), "utf8"), /^APP_KEY=base64:abc\n/);
+});
+
+test("a package.json that doesn't say what makes the pages: nothing gets installed, just the line to paste", async () => {
+  const dir = project("npm-only", { "package.json": { name: "toolbox", devDependencies: { gulp: "5" } } });
+  const { code, out } = await run(dir, ["init", "--yes"]);
+  assert.equal(code, 0, out);
+  assert.ok(out.includes(TAG), out);
+  assert.doesNotMatch(out, /npm install|@youasked\/react/);
+  assert.deepEqual(JSON.parse(snapshot(dir)["package.json"]), { name: "toolbox", devDependencies: { gulp: "5" } });
+  const api = project("npm-api", { "package.json": { dependencies: { express: "5" } }, "server.js": "" });
+  const none = await run(api, ["init", "--yes"]);
+  assert.equal(none.code, 0, none.out);
+  assert.ok(none.out.includes(TAG));
+  const flask = await run(project("flask-api", { "requirements.txt": "flask" }), ["init", "--yes"]);
+  assert.equal(flask.code, 1);
+  assert.match(flask.out, /This is Flask, and I can't find any pages in it/);
+  assert.equal(calls.length, 0);
+});
+
+test("React with another bundler: wrapped where the app starts, with nothing that only works in one of them", async () => {
+  const dir = project("webpack", { "package.json": { name: "board", dependencies: { react: "19", "react-dom": "19" }, devDependencies: { webpack: "5" } }, "src/index.jsx": 'import { createRoot } from "react-dom/client";\nimport App from "./App";\n\ncreateRoot(document.getElementById("root")).render(<App />);\n' });
+  const { code, out } = await run(dir, ["init", "--yes", "--no-install"]);
+  assert.equal(code, 0, out);
+  const files = snapshot(dir);
+  assert.match(files["src/index.jsx"], /render\(<FeatureRequests><App \/><\/FeatureRequests>\)/);
+  assert.match(files["src/feature-requests.jsx"], /appKey="ya_pub_abc"/);
+  assert.doesNotMatch(files["src/feature-requests.jsx"], /process\.env|import\.meta|children }:/);
+});
+
 test("when it can't tell which page, it changes none and gives the line to paste", async () => {
   const two = project("site-two", { "manage.py": "", "shop/templates/base.html": doc(), "blog/templates/base.html": doc() });
   const before = snapshot(two);
@@ -379,6 +454,9 @@ test("the site's own colour: a class on its buttons, Tailwind from a script tag,
   assert.deepEqual(look("rails", { "config/routes.rb": "", "app/assets/tailwind/application.css": '@import "tailwindcss";', "app/views/posts/_form.html.erb": '<%= form.submit class: "rounded-md px-3.5 bg-blue-600 hover:bg-blue-500 text-white" %>' }), { accent: "var(--color-blue-600)", from: "blue-600, like your buttons" });
   assert.deepEqual(look("bootstrap", { "index.html": '<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"><body></body>' }), { follows: "Bootstrap's main colour" });
   assert.equal(look("none", { "index.html": "<body><button>Go</button></body>" }), null);
+  // One theme's near-black is another's white, and a white button on a white page is no button at all.
+  assert.equal(look("themes", { "index.html": "<body></body>", "dark.css": ":root { --box: #111 }", "light.css": ":root { --box: #fff }", "site.css": ".button { background: var(--box) }" }), null);
+  assert.deepEqual(look("hex", { "index.html": '<script src="https://cdn.tailwindcss.com"></script><body><a class="bg-[#1b1b18] text-white">Go</a></body>' }), { accent: "#1b1b18", from: "like your buttons" });
 });
 
 test("Vue, Svelte, Angular, Nuxt and Astro: started where the app starts, in the file's own style", async () => {

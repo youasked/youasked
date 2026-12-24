@@ -3,13 +3,17 @@ import fs from "node:fs";
 import path from "node:path";
 
 /**
- * A page or template. `closes` counts its </body> tags, `tagged` says our script is in it, and `key` is the
- * publishable key it carries, if that's written out.
- * @typedef {{ rel: string, abs: string, closes: number, tagged: boolean, key: string }} Page
+ * A page or template. `closes` counts the places where its body ends, `open` says no tag of its own says so, `part` that
+ * another page is wrapped around it, `tagged` that our script is in it, and `key` is the publishable key it carries, if
+ * that's written out.
+ * @typedef {{ rel: string, abs: string, closes: number, open: boolean, part: boolean, tagged: boolean, key: string }} Page
  */
 
 export const PAGE =
-  /\.(html?|xhtml|php|phtml|erb|rhtml|[hl]?eex|twig|njk|nunjucks|ejs|eta|hbs|handlebars|mustache|liquid|jinja2?|j2|cshtml|vbhtml|razor|aspx|master|gohtml|tmpl|tpl|latte|ftlh?|jspf?|leaf|tera|edge)$/i;
+  /\.(html?|xhtml|php|phtml|erb|rhtml|[hl]?eex|twig|njk|nunjucks|ejs|eta|hbs|handlebars|mustache|liquid|jinja2?|j2|cshtml|vbhtml|razor|aspx|master|gohtml|tmpl|tpl|latte|ftlh?|jspf?|leaf|tera|edge|haml|slim|pug|jade)$/i;
+
+/** Templates where indenting says what's inside what, so nothing is ever closed. */
+const INDENTED = /\.(haml|slim|pug|jade)$/i;
 
 /** Other people's code, built output, caches and tests. */
 export const SKIP =
@@ -19,6 +23,49 @@ export const SKIP =
 const NOT_A_PAGE = /^(4\d\d|5\d\d|errors?|offline|maintenance|google[0-9a-f]{8,}|yandex_\w+|bingsiteauth)\b|e?mail(er)?\b/i;
 /** Templates that end up on paper or in an inbox. On a site of finished pages, a name like this is just a page. */
 const PRINTED = /newsletter|invoice|receipt|(^|[_-])(pdf|print)\b/i;
+
+/**
+ * Where the tag can go: just before </body>. HTML lets you leave that tag out, and the page then ends with </html> or
+ * with the file. In Haml, Slim and Pug it's below the last line inside `body`. An empty list means it isn't a whole page.
+ * @returns {{ at: number, margin?: string }[]}
+ */
+function bodyEnds(/** @type {string} */ text, /** @type {string} */ file) {
+  if (INDENTED.test(file)) return indentedEnds(text);
+  const ends = [...text.matchAll(/<\/body\s*>/gi)].map((m) => ({ at: m.index }));
+  if (ends.length || !leftOut(text)) return ends;
+  const html = text.search(/<\/html\s*>/i);
+  return [{ at: html < 0 ? text.trimEnd().length : html }];
+}
+
+/** A page from top to bottom that never mentions its body, like the ones in Flask's own tutorial. */
+const leftOut = (/** @type {string} */ text) => /^(\ufeff|\xef\xbb\xbf)?\s*<(!doctype html|html)\b/i.test(text) && !/<\/?body\b/i.test(text);
+
+/** @returns {{ at: number, margin: string }[]} */
+function indentedEnds(/** @type {string} */ text) {
+  if (!/^[ \t]*(doctype|!!!|%?html)\b|^!!!/m.test(text)) return [];
+  const lines = text.split("\n");
+  const indent = (/** @type {number} */ i) => /^[ \t]*/.exec(lines[i])?.[0] ?? "";
+  // The page's own `body` is the outermost: one in its styles or scripts sits deeper.
+  const bodies = lines.flatMap((l, i) => (/^[ \t]*%?body(?![\w-]|:\s)/.test(l) ? [i] : []));
+  const least = Math.min(...bodies.map((i) => indent(i).length));
+  return bodies
+    .filter((i) => indent(i).length === least)
+    .map((from) => {
+      let last = from;
+      let margin = "";
+      for (let i = from + 1; i < lines.length; i++) {
+        if (!lines[i].trim()) continue;
+        if (indent(i).length <= least) break;
+        if (!margin || indent(i).length < margin.length) margin = indent(i);
+        last = i;
+      }
+      return { at: lines.slice(0, last + 1).join("\n").length, margin: margin || `${indent(from)}  ` };
+    });
+}
+
+/** Thymeleaf pages that sit inside a layout, or only hold pieces for other pages, are written as whole pages all the same. */
+const isPart = (/** @type {string} */ text) =>
+  /<html\b[^>]*\b(th:(replace|insert|include)|layout:decorate)\s*=/i.test(text) || (/\bth:fragment\s*=/i.test(text) && !/<html\b[^>]*\bth:fragment\s*=/i.test(text));
 
 /**
  * Every page and template in the project, nearest first. `skip` leaves out folders that are an app of their own.
@@ -48,7 +95,9 @@ export function findPages(cwd, skip = () => false, kind = PAGE) {
           out.push({
             rel: path.relative(cwd, abs).split(path.sep).join("/"),
             abs,
-            closes: text.match(/<\/body\s*>/gi)?.length ?? 0,
+            closes: bodyEnds(text, e.name).length,
+            open: !INDENTED.test(e.name) && leftOut(text),
+            part: isPart(text),
             tagged: /@youasked\/js|\bdata-app-key\s*=/i.test(text),
             key: /\bdata-app-key\s*=\s*["']?(ya_pub_[\w-]+)/i.exec(text)?.[1] ?? "",
           });
@@ -72,7 +121,10 @@ const LAYOUTS = ["base", "baseof", "layout", "application", "root", "app", "mast
  * @returns {{ edit: Page[], rest: Page[] }}
  */
 export function choosePages(pages, { separate }) {
-  const docs = pages.filter((p) => p.closes > 0 && (separate || !PRINTED.test(path.posix.basename(p.rel))));
+  let docs = pages.filter((p) => p.closes > 0 && (separate || !PRINTED.test(path.posix.basename(p.rel))));
+  if (docs.some((p) => !p.part)) docs = docs.filter((p) => !p.part);
+  // A header.php without a <body> looks like a page that leaves it out. When others do close theirs, it's just their top.
+  if (docs.some((p) => !p.open)) docs = docs.filter((p) => !p.open || (separate && /\.x?html?$/i.test(p.rel)));
   const rank = (/** @type {Page} */ p) => {
     const name = path.posix.basename(p.rel).split(".")[0].replace(/[\W_]/g, "").toLowerCase();
     // "BaseLayout" and "main_template" count as "base" and "main".
@@ -108,11 +160,16 @@ export function scriptTag({ key, accent, api, file = "" }) {
   return `<script ${attrs.join(" ")} defer></script>`;
 }
 
-/** The page with the tag (one line or several) above </body>, or null when there isn't exactly one </body>. */
-export function withTag(/** @type {string} */ html, /** @type {string} */ tag) {
-  const ends = [...html.matchAll(/<\/body\s*>/gi)];
+/** The page with the tag (one line or several) where its body ends, or null when that isn't exactly one place. */
+export function withTag(/** @type {string} */ html, /** @type {string} */ tag, /** @type {string} */ file = "") {
+  const ends = bodyEnds(html, file);
   if (ends.length !== 1) return null;
-  const at = ends[0].index;
+  const at = html[ends[0].at - 1] === "\r" ? ends[0].at - 1 : ends[0].at;
+  // Nothing closes the page, so the tag comes after its last line.
+  if (ends[0].margin !== undefined || !html.slice(at).trim()) {
+    const nl = html.includes("\r\n") ? "\r\n" : "\n";
+    return `${html.slice(0, at)}${tag.split("\n").map((l) => nl + (ends[0].margin ?? "") + l).join("")}${html.slice(at) || nl}`;
+  }
   const line = html.lastIndexOf("\n", at - 1) + 1;
   const lead = html.slice(line, at);
   if (lead.trim()) return `${html.slice(0, at)}${tag}${html.slice(at)}`; // the whole page is on one line
@@ -125,7 +182,7 @@ export function withTag(/** @type {string} */ html, /** @type {string} */ tag) {
 
 /** Writes the tag into a page. The file is read and written byte for byte, so any encoding survives. */
 export function tagPage(/** @type {Page} */ page, /** @type {string} */ tag) {
-  const next = withTag(fs.readFileSync(page.abs, "latin1"), tag);
+  const next = withTag(fs.readFileSync(page.abs, "latin1"), tag, page.rel);
   if (next === null) return false;
   fs.writeFileSync(page.abs, next, "latin1");
   return true;

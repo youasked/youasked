@@ -8,7 +8,7 @@ import { secretFor } from "./connect.js";
 import { addImport, editFile, mode, writeNew } from "./files.js";
 import { findLook } from "./look.js";
 import { scriptTag } from "./pages.js";
-import { appsBelow, detect, ensureIgnored, exists, firstExisting, hasDependency, homeEnvFor, installCommand, read, readEnv, shown, taggedKeys, unrecognised, upsertEnv } from "./project.js";
+import { appsBelow, detect, ensureIgnored, exists, firstExisting, hasDependency, homeEnvFor, installCommand, read, readEnv, serverWithoutPages, shown, taggedKeys, unrecognised, upsertEnv } from "./project.js";
 import {
   AGENTS_MARKER,
   agentsSection,
@@ -61,7 +61,9 @@ export async function init({ flags, cwd }) {
     return;
   }
   if (!found && !keysOnly) {
-    bad("Nothing here that I recognise. Run this in the root of your project: the folder with its package.json, manage.py, index.html, Xcode project or the like.");
+    const server = serverWithoutPages(cwd);
+    if (server) bad(`This is ${server}, and I can't find any pages in it. If what people see is made in another folder, run this there.`);
+    else bad("Nothing here that I recognise. Run this in the root of your project: the folder with its package.json, manage.py, index.html, Xcode project or the like.");
     say(`    Right folder already? ${cyan("npx youasked init --keys-only")} makes the app and prints one line to paste into your pages.\n`);
     process.exitCode = 1;
     return;
@@ -129,6 +131,13 @@ export async function init({ flags, cwd }) {
     if (dry) say(outside ? `  Would keep its keys in ${bold("~/.config/youasked")}, because anything in this folder ends up on your website.` : `  Would write ${Object.keys(vars).join(", ")} to ${bold(envFile)} and keep it out of git.`);
     else if (envFile) {
       const envExisted = exists(envPath);
+      const example = !outside && ![".env", ".env.local"].some((f) => exists(path.join(cwd, f))) && firstExisting(cwd, [".env.example", ".env.sample", ".env.dist", ".env.template"]);
+      // Laravel's own setup copies the example only while there's no .env, and nothing runs without what's in it.
+      const copied = example && project.site?.id === "laravel";
+      if (copied) {
+        fs.copyFileSync(path.join(cwd, example), envPath);
+        ok(`Started ${bold(envFile)} from ${example}, as Laravel's own setup does`);
+      }
       try {
         if (outside) fs.mkdirSync(path.dirname(envPath), { recursive: true, mode: 0o700 });
         const { added, kept } = upsertEnv(envPath, vars, outside ? `${claimNote || "YouAsked"}\n# These keys belong to ${cwd}` : claimNote);
@@ -137,6 +146,7 @@ export async function init({ flags, cwd }) {
           ok(`Wrote ${added.join(", ")} to ${bold(envFile)}${outside ? ", because anything in this folder ends up on your website" : ""}`);
         }
         if (kept.length) ok(`${kept.join(", ")} already in ${envFile}, left as is`);
+        if (example && !copied) say(`  ${dim(`${envFile} is new and holds only these. What else this project needs is listed in ${example}.`)}`);
       } catch (err) {
         // A coding agent's sandbox may keep us out of the home folder. The widget works without this file.
         if (!outside) throw err;
@@ -175,8 +185,9 @@ export async function init({ flags, cwd }) {
 
     // ------------------------------------------------------------ package
     const native = project.kind === "ios" || project.kind === "android";
-    if (project.kind !== "site") next("Install");
-    if (project.kind === "site") {
+    const tagOnly = project.kind === "site" || project.kind === "unknown";
+    if (!tagOnly) next("Install");
+    if (tagOnly) {
       // Nothing to install: the script tag brings everything.
     } else if (native) {
       say(
@@ -218,9 +229,9 @@ export async function init({ flags, cwd }) {
       addToSite(project, { ...how, accent: () => accentFrom(project, look) });
       saySite(project, manual);
     } else if (project.kind === "unknown") {
-      next("Add it to your app");
-      warn("I don't recognise this project, so I haven't touched any code.");
-      manual.push(`Put this line just before </body> in your pages:\n\n${scriptTag(how)}`);
+      next("Your pages");
+      warn("I can't tell where your pages come from, so I haven't touched any code.");
+      manual.push(`Put this line just before </body> in your pages. It needs nothing installed:\n\n${scriptTag(how)}`);
     } else if (project.kind === "ios" || project.kind === "android") {
       next("Add it to your app");
       printNative(project, how.key, manual);
@@ -551,14 +562,14 @@ function wireProvider(/** @type {Project} */ p, { key, entries, identity, api, l
     };
   } else {
     const host = firstExisting(cwd, ["src/main.tsx", "src/main.jsx", "src/main.ts", "src/main.js", "src/index.tsx", "src/index.jsx", "src/index.js", "src/index.ts"]);
-    plan = { host, dir: host ? posix(path.dirname(host)) : "src", target: /<App\s*\/>/g, hostHint: "src/main.tsx" };
+    plan = { host, dir: host ? posix(path.dirname(host)) : "src", target: /<App\s*\/>/g, hostHint: kind === "react" ? "the file that starts your app" : "src/main.tsx" };
   }
 
   const ext = plan.host ? (/\.tsx?$/.test(plan.host) ? "tsx" : "jsx") : jsx("tsx", "jsx");
   const compRel = `${plan.dir}/feature-requests.${ext}`;
   const source = providerComponent({
-    keyExpr: `${p.keyExpr} || "${key}"`,
-    apiExpr: api ? `${p.apiExpr} || "${api}"` : null,
+    keyExpr: p.keyExpr ? `${p.keyExpr} || "${key}"` : `"${key}"`,
+    apiExpr: api ? (p.apiExpr ? `${p.apiExpr} || "${api}"` : `"${api}"`) : null,
     ts: ext === "tsx",
     next: kind === "next-app",
     identity,
@@ -569,13 +580,13 @@ function wireProvider(/** @type {Project} */ p, { key, entries, identity, api, l
   const fresh = !exists(path.join(cwd, compRel));
   const wrote = writeNew(cwd, compRel, source, changes);
   if (!fresh && !wrote && identity) {
-    manual.push(`${compRel} already exists with different contents, so I left it. Make sure it wraps your app in <YouAsked appKey={${p.keyExpr}}>. Reference:\n\n${source}`);
+    manual.push(`${compRel} already exists with different contents, so I left it. Make sure it wraps your app in <YouAsked appKey="${key}">. Reference:\n\n${source}`);
   }
 
   const wrapLine = (/** @type {string} */ what) => `wrap ${what} in <FeatureRequests>`;
   const manualWrap = (/** @type {string} */ file) =>
     manual.push(
-      `In ${file}, import FeatureRequests from ${compRel.replace(/\.\w+$/, "")} and ${wrapLine(kind === "next-app" ? "{children}" : kind === "next-pages" ? "<Component />" : kind === "remix" ? "<Outlet />" : "<App />")}:\n\nimport { FeatureRequests } from "${specifierFor(plan.host ?? plan.hostHint)}";\n\n<FeatureRequests>\n  ${kind === "next-app" ? "{children}" : kind === "next-pages" ? "<Component {...pageProps} />" : kind === "remix" ? "<Outlet />" : "<App />"}\n</FeatureRequests>`,
+      `In ${file}, import FeatureRequests from ${compRel.replace(/\.\w+$/, "")} and ${wrapLine(kind === "next-app" ? "{children}" : kind === "next-pages" ? "<Component />" : kind === "remix" ? "<Outlet />" : "<App />")}:\n\nimport { FeatureRequests } from "${specifierFor(plan.host ?? (kind === "react" ? "src/index.js" : plan.hostHint))}";\n\n<FeatureRequests>\n  ${kind === "next-app" ? "{children}" : kind === "next-pages" ? "<Component {...pageProps} />" : kind === "remix" ? "<Outlet />" : "<App />"}\n</FeatureRequests>`,
     );
   const specifierFor = (/** @type {string} */ host) => specifier(cwd, path.join(cwd, host), compRel.replace(/\.\w+$/, ""));
 
@@ -705,7 +716,7 @@ function saySite(/** @type {Project} */ p, /** @type {string[]} */ manual) {
   const id = p.site?.id ?? "";
   if (id === "extension") return;
   if (!SAME_FOR_ALL.includes(id)) {
-    const own = ["django", "rails", "laravel", "flask", "phoenix", "express", "php"].includes(id) ? id : "server-pages";
+    const own = id === "wordpress" ? "php" : ["django", "rails", "laravel", "flask", "phoenix", "express", "php"].includes(id) ? id : "server-pages";
     manual.push(`If people sign in, say who they are in the same tag, signed by your server. Then their votes follow them and nobody can vote as someone else. The lines for ${p.label}: https://youasked.dev/docs/identity#${own}`);
   }
   manual.push(`Want it inside a page or a menu too? These work anywhere on your pages:\n\n${ELEMENTS}`);
