@@ -96,14 +96,14 @@ export function setupCode(key: string, app: string, builtWith?: BuiltWith): stri
   if (!builtWith) {
     return [
       `In a web, Expo or React Native project with a terminal, run: ${command}`,
-      "It installs the package, saves the key, adds the wrapper in the app's own colour, and prints anything left to do.",
+      "It installs the package, saves the key, adds the wrapper in the app's own colour, and prints anything left to do. Add --dry-run to see every change first.",
       `For the code to add by hand, call this again with built_with (${BUILT_WITH.join(", ")}).`,
     ].join("\n");
   }
   const c = CODE[builtWith];
   return [
-    ...(c.installer ? [`With a terminal in the project, run: ${command}`, "It installs the package, saves the key, adds the wrapper in the app's own colour, and prints anything left to do.", ""] : []),
-    `${c.installer ? "Or the code by hand" : "The code"}, for ${c.name}:`,
+    ...(c.installer ? [`With a terminal in the project, run: ${command}`, "It makes the same small change as the steps below, in the app's own colour, and prints anything left to do. Add --dry-run to see every change first.", ""] : []),
+    `${c.installer ? "Or by hand" : "The code"}, for ${c.name}:`,
     c.code(key, app),
     "",
     `Guide: ${guide(builtWith)}`,
