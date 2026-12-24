@@ -6,7 +6,7 @@ It's the same widget as `@youasked/react`, bundled with Preact so your site does
 
 Using React or Next.js? Use [`@youasked/react`](https://www.npmjs.com/package/@youasked/react). React Native or Expo? [`@youasked/react-native`](https://www.npmjs.com/package/@youasked/react-native).
 
-In a project with a `package.json`, `npx youasked init` makes a free test app (no account, email or card), saves the keys, installs this package and prints the code for your framework. `--dry-run` shows what it would do first.
+Run `npx youasked init` in your site's folder, whatever it's made with: Vue, Svelte, Angular, Django, Rails, Laravel, WordPress, plain HTML and more. It makes a free test app (no account, email or card), saves the keys and puts the widget in, in the colour of your main button. `--dry-run` shows what it would do first. Or do it by hand:
 
 ## A script tag (no build step)
 
@@ -28,6 +28,7 @@ That adds the launcher in the corner. The tag also takes:
 | `data-position="bottom-left"` | Launcher on the left |
 | `data-offset="80"` | Lifts the launcher, the in-app cards and the "Show us" bar above a bottom bar |
 | `data-nudge="off"` | Turns the occasional "Got an idea?" prompt off on this page |
+| `data-user-id`, `data-signature`, `data-user-name`, `data-user-email` | Who's signed in, when your server writes the page. Empty means signed out. [Code for Django, Rails, Laravel and others](https://youasked.dev/docs/identity#server-pages) |
 | `data-wait-for-user` | Waits for `YouAsked.identify(…)` before doing anything |
 | `data-demo` | Sample data and no network, for trying it out |
 

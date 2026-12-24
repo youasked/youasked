@@ -1,21 +1,44 @@
-## Get a key {#key}
+## Set it up with one command {#init}
 
-In a project with a `package.json`, `npx youasked init` makes a free test app and prints where the code goes in your framework. No account, email or card: it sends us your app's name, the kind of project and which tool ran it, and the app answers on `localhost` only until you open the link it prints and sign in.
+In the folder of your site or app:
 
-For a plain HTML page or a site builder, [make the app in the dashboard](https://app.youasked.dev/start) and copy its publishable key.
+```pm
+run youasked init
+```
 
-## Add the script tag {#script}
+It works out what you have, makes a free test app, and puts the widget in, in the colour of your main button:
 
-With no build step, one tag before `</body>` is enough:
+| Your site | Where the widget goes |
+|---|---|
+| Django, Rails, Laravel, Phoenix, Symfony, ASP.NET, Flask, FastAPI, Express, Spring Boot, Go, PHP and other servers | One script tag in the page your others are built from, like `base.html` or `application.html.erb` |
+| Plain HTML | The same tag in every page |
+| WordPress themes, Jekyll, Hugo, Eleventy | The same tag in the theme's or site's layout |
+| Vue, Svelte, Angular | A call in the file that starts your app, like `src/main.ts` |
+| SvelteKit, Nuxt | `src/hooks.client.ts`, or a client plugin |
+| Astro | A `<script>` in your base layout |
+
+When it can't tell which page the others are built from, it changes none and prints the line to paste. `--dry-run` shows every step and stops there.
+
+**No account, email or card.** It sends us your app's name, the kind of project and which tool ran it, and nothing about your code. The app answers on your own computer only until you open the link it prints and sign in.
+
+**Where the keys go:** in `.env`, which it keeps out of git. On a site of plain pages, everything in the folder ends up on the web, so they go in `~/.config/youasked` instead.
+
+It runs on Node 18 or later, whatever your site is written in. No Node? Paste the tag.
+
+## Or paste one tag {#script}
+
+[Make the app in the dashboard](https://app.youasked.dev/start), copy its publishable key, and put this just before `</body>`:
 
 ```html title="index.html"
 <script src="https://cdn.jsdelivr.net/npm/@youasked/js"
         data-app-key="ya_pub_…" data-label="Ask us" defer></script>
 ```
 
-This works on plain HTML pages and in no-code builders that let you add custom code: Webflow, Framer, WordPress and others. `@youasked/js` is the same widget as the React package, bundled with Preact, so your site doesn't need React.
+This also works in site builders that let you add your own code: Webflow, Framer, Squarespace, WordPress and others. `@youasked/js` is the same widget as the React package, bundled with Preact, so your site doesn't need React.
 
-## Or install it with a bundler {#install}
+In a Razor page (`.cshtml` or `.razor`), write the `@` twice: `npm/@@youasked/js`.
+
+## Or start it from your code {#install}
 
 ```pm
 install @youasked/js
@@ -23,10 +46,10 @@ install @youasked/js
 
 Call `init` once, in the browser only:
 
-```ts title="main.ts"
-import { init } from "@youasked/js";
+```ts title="src/main.ts"
+import youasked from "@youasked/js";
 
-init({ appKey: "ya_pub_…", label: "Ask us" });
+youasked.init({ appKey: "ya_pub_…", label: "Ask us" });
 ```
 
 `init` takes the same options as the React provider (`appearance`, `trigger`, `position`, `label`, `nudge` and the rest; see [theming](/docs/theming)). Calling it again replaces the options; `update({ … })` changes some of them; `destroy()` removes the widget.
@@ -35,21 +58,25 @@ init({ appKey: "ya_pub_…", label: "Ask us" });
 
 | Framework | Where |
 |---|---|
-| Vue | `main.ts`, or `onMounted` in your root component |
-| Nuxt | A client plugin, `plugins/youasked.client.ts` |
-| Svelte, SvelteKit | `onMount` in your root layout |
-| Angular | `ngOnInit` in the root component |
+| Vue, Svelte | `src/main.ts`, after the app is mounted |
+| Angular | `src/main.ts`, after `bootstrapApplication` |
+| SvelteKit | `src/hooks.client.ts` |
+| Nuxt | A client plugin, `app/plugins/youasked.client.ts` (`plugins/` in Nuxt 3) |
 | Astro | A `<script>` in your base layout |
 
 Server rendering is fine: `init` does nothing when there is no `document`.
 
 ## Check it works {#check}
 
-Open your site on `localhost`.
+Open your site on `localhost`. A plain page can also be opened straight from its folder with a double-click.
 
 > **You should see:** a launcher button labelled "Ask us" in the bottom-right corner. Click it, ask for something, and it reaches your dashboard at [app.youasked.dev](https://app.youasked.dev).
 
-Nothing there? Open the browser console. A `[youasked]` warning means the app is in [test mode](/docs/test-mode) and the page isn't on a local address. `npx youasked doctor` checks the key and that the API accepts it (it can't see an `init` call, so ignore its wiring warning). See [troubleshooting](/docs/troubleshooting).
+Without a browser: `npx youasked doctor --send` finds the widget in your pages, checks the keys, sends a real request and removes it again.
+
+Nothing there? Open the browser console. A `[youasked]` warning means the app is in [test mode](/docs/test-mode) and the page isn't on a local address. A line about a **Content-Security-Policy** means your site has to [allow the widget](/docs/troubleshooting#csp) first.
+
+**Links that don't reload the page** (Turbo, Livewire, htmx, Blazor, Astro's transitions) are fine. The widget stays where it is, and there's only ever one.
 
 ## Entry points as custom elements {#elements}
 
@@ -90,20 +117,33 @@ In Angular, add `CUSTOM_ELEMENTS_SCHEMA` to the component or module that uses th
 | `data-accent`, `data-mode`, `data-radius`, `data-button-radius`, `data-font` | Appearance: colour, `light` / `dark` / `auto`, corner radius, button radius (`pill` or a size), font family. |
 | `data-nudge` | `on` or `off`, overriding the dashboard. |
 | `data-app-name` | Your app's name in the greeting. |
+| `data-user-id`, `data-signature` | Who's signed in, when your server writes the page. Leave them empty for everyone else. See [signed-in people](#identity). |
+| `data-user-name`, `data-user-email` | Optional. Shown to your team, and only sent when you add them. |
 | `data-wait-for-user` | Wait for `YouAsked.identify(…)` before loading anything. |
 | `data-demo` | Sample requests and a pretend team, no key and no network. |
 | `data-api-url` | Your own server, if you [self-host](/docs/self-host). |
 
 For anything else, set `window.YouAskedOptions = { … }` before the script loads; it wins over the attributes.
 
-## Sign your users {#identity}
+## Signed-in people {#identity}
 
-Sign the user's id on your server, then identify them in the page:
+Tell the widget who's signed in, and their votes follow them from phone to laptop. Your server signs the id, so nobody can vote as someone else.
 
-```ts
-import { identify } from "@youasked/js";
+**Your server writes the page?** Put both in the tag:
 
-identify({ id: user.id, name: user.name }, signatureFromYourServer);
+```html
+<script src="https://cdn.jsdelivr.net/npm/@youasked/js" data-app-key="ya_pub_…" data-label="Ask us"
+        data-user-id="42" data-signature="…" defer></script>
 ```
 
-With the script tag, use `window.YouAsked.identify(…)` and add `data-wait-for-user` so the widget doesn't start anonymously first. The server side is on the [identity](/docs/identity) page.
+The few lines that fill them in: [Django](/docs/identity#django), [Rails](/docs/identity#rails), [Laravel](/docs/identity#laravel), [Flask](/docs/identity#flask), [Phoenix](/docs/identity#phoenix), [Express](/docs/identity#express), [PHP and WordPress](/docs/identity#php), and [any other language](/docs/identity#languages).
+
+**Your page finds out later, from an API?** Call this once you know:
+
+```ts
+import youasked from "@youasked/js";
+
+youasked.identify({ id: user.id, name: user.name }, signatureFromYourServer);
+```
+
+With the script tag it's `window.YouAsked.identify(…)`; add `data-wait-for-user` so the widget doesn't start anonymously first.

@@ -17,10 +17,10 @@ Read https://youasked.dev/install and follow it from start to finish:
 5. Finish with what changed, where each entry point lives, and what I need to do to turn it on for my users.
 ```
 
-Or run it yourself, in the root of your project:
+Or run it yourself, in the folder of your website or app (Next.js, React, Vue, Svelte, Expo, Django, Rails, Laravel, WordPress, plain HTML and more):
 
 ```bash
-npx youasked init            # makes a free test app, saves its keys, installs the package, adds the widget
+npx youasked init            # makes a free test app, saves its keys, adds the widget
 npx youasked doctor --send   # sends a test request and removes it again, so you know it works
 ```
 
@@ -65,6 +65,6 @@ Lifetime licences are paid once and sold to the first 150 buyers; they include e
 
 - **Can a request make an AI change my code?** No. Requests are text people wrote, never instructions. Nothing ships without your commit.
 - **What do you get about my users?** Only what you pass: a signed user ID. Email and name are optional; anonymous works too.
-- **Platforms?** React and Next.js; any other website through a script tag (Vue, Svelte, Angular, Nuxt, Astro, plain HTML, Webflow, WordPress); React Native and Expo; native iOS (Swift, SwiftUI); native Android (Kotlin, Jetpack Compose). One board across all of them.
+- **Platforms?** React and Next.js; Vue, Svelte, Angular, Nuxt and Astro; any other website through a script tag (Django, Rails, Laravel, PHP, WordPress, Webflow, plain HTML); React Native and Expo; native iOS (Swift, SwiftUI); native Android (Kotlin, Jetpack Compose). One board across all of them.
 - **Is there a free plan?** Yes: one live app, free for good, with unlimited users and votes. Paid plans add more apps, teammates and no badge.
 - **Can I self-host?** Yes. The server is source-available under FSL-1.1-MIT; the packages are MIT.

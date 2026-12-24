@@ -15,7 +15,8 @@ answer and ship requests through the MCP server.
 | Expo and React Native | `@youasked/react-native` | [youasked.dev/docs/expo](https://youasked.dev/docs/expo) |
 | iOS (SwiftUI, iOS 15+) | Swift package from this repo | [youasked.dev/docs/ios](https://youasked.dev/docs/ios) |
 | Android (Compose, API 24+) | `com.github.youasked:youasked` on JitPack | [youasked.dev/docs/android](https://youasked.dev/docs/android) |
-| Vue, Svelte, Angular, Astro, plain HTML | `@youasked/js` | [youasked.dev/docs/web](https://youasked.dev/docs/web) |
+| Vue, Svelte, Angular, Nuxt, Astro | `@youasked/js` | [youasked.dev/docs/web](https://youasked.dev/docs/web) |
+| Django, Rails, Laravel, PHP, WordPress, plain HTML | One script tag (`@youasked/js`) | [youasked.dev/docs/web](https://youasked.dev/docs/web) |
 
 Your first app is free, with unlimited users. A new one starts in test mode on localhost and in development builds. The
 link `init` prints turns it on for your users. [Paid plans](https://youasked.dev/pricing)
@@ -38,7 +39,7 @@ add more apps and remove the "Feedback by YouAsked" line.
 ## Quick start
 
 ```sh
-npx youasked init            # makes a free test app, saves its keys, installs the package, adds the widget
+npx youasked init            # in any of these projects: makes a free test app, saves its keys, adds the widget
 npx youasked doctor --send   # sends a test request and removes it again
 ```
 

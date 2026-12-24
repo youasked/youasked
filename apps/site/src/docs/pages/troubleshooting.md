@@ -1,14 +1,30 @@
 ## Nothing appears {#nothing}
 
-1. **Run the doctor.** `npx youasked doctor` in the project root finds most problems: a missing key, the package not installed, the provider not in your source, or a key the API rejects.
+1. **Run the doctor.** `npx youasked doctor` in the project root finds most problems: a missing key, the package not installed, no widget in your code or pages, or a key the API rejects.
 2. **Check for a test mode warning.** `[youasked]` in the browser console or `[YouAsked]` in Metro, Xcode or Logcat means the app is in [test mode](/docs/test-mode) and this isn't a development client. Use `localhost` or a debug build, or pick a plan.
 3. **Check the trigger.** With `trigger="none"` there is no launcher; something has to open the sheet, like an [entry point](/docs/entry-points) or `open()`.
 4. **Check the provider.** Entry points render nothing outside `<YouAsked>` (or `.youAsked()` on iOS, `YouAskedHost` on Android). In Next.js the provider must be in a `"use client"` component.
-5. **Seeing sample requests?** The widget has no key, so it's showing a demo. **Check the key's variable name.** It must reach client code: `NEXT_PUBLIC_`, `VITE_`, `REACT_APP_` or `EXPO_PUBLIC_`. Restart the dev server after editing an env file.
+5. **Seeing sample requests?** The widget has no key, so it's showing a demo. Write it straight into the code. If it comes from a variable, that has to reach the browser: `NEXT_PUBLIC_`, `VITE_`, `REACT_APP_` or `EXPO_PUBLIC_` in front. Restart the dev server after editing an env file.
 
 ## The widget works on localhost but not on my domain {#domain}
 
 That's test mode. Claim the app in your workspace (your first app is live free), or pick a plan for more apps; nothing in your code changes. Until then, the API answers `402 test_mode` on any non-local address.
+
+**Do you read the key from an environment variable?** `.env.local` stays on your computer, so the live site doesn't have it. Write the publishable key straight into the code (it's made to be public), or set the variable where you deploy, and in every EAS build profile, then deploy again.
+
+## My site has a Content-Security-Policy {#csp}
+
+A **Content-Security-Policy** (a header, or a `<meta>` tag) tells browsers what a page may load, and they block the widget until it's on the list. The browser console says so. Add:
+
+| Directive | Add | For |
+|---|---|---|
+| `script-src` | `https://cdn.jsdelivr.net` | The script tag. Not needed with an npm package. |
+| `connect-src` | `https://api.youasked.dev` | Requests, votes and replies |
+| `img-src` | `https://api.youasked.dev blob: data:` | Screenshots people attach |
+
+If your policy has no `connect-src` or `img-src` line, copy what's in `default-src` first, because a new line replaces it. You don't need `'unsafe-inline'` for us: where styles are restricted, the widget adds its own in a way the policy allows.
+
+Express with `helmet()` sets a policy by default, and so do some hosting templates.
 
 ## 403 origin_not_allowed {#origin}
 

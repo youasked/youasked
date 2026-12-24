@@ -21,11 +21,11 @@ The package is plain React Native views with no native modules of its own, so it
 
 ## Add your key {#keys}
 
-```env title=".env.local"
-EXPO_PUBLIC_YOUASKED_KEY=ya_pub_…
-```
+`npx youasked init --keys-only` makes the app and saves its keys, or make it [in the dashboard](https://app.youasked.dev/start). Write the publishable key (`ya_pub_…`) straight into the code below. It's made to be public, and it's then in every EAS build with nothing to set up.
 
-Only the publishable key goes in the app. The secret key signs users on your server.
+The secret key never goes in the app. It signs users on your server.
+
+**A different app for staging?** Use `process.env.EXPO_PUBLIC_YOUASKED_KEY`, and set it for every EAS build profile: `.env.local` doesn't reach EAS.
 
 **No key yet?** Leave `appKey` out. Development builds show sample requests to try, and nothing leaves the device. A released app shows nothing until there's a key.
 
@@ -39,7 +39,7 @@ import { YouAsked } from "@youasked/react-native";
 
 export default function RootLayout() {
   return (
-    <YouAsked appKey={process.env.EXPO_PUBLIC_YOUASKED_KEY!}>
+    <YouAsked appKey="ya_pub_…">
       <Stack />
     </YouAsked>
   );
@@ -76,7 +76,7 @@ Sign each user's id on your server, never in the app, and pass the result in:
 
 ```tsx title="app/_layout.tsx"
 <YouAsked
-  appKey={process.env.EXPO_PUBLIC_YOUASKED_KEY!}
+  appKey="ya_pub_…"
   user={identity?.user}
   signature={identity?.signature}
   ready={identity !== undefined}

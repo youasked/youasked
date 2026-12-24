@@ -1,6 +1,6 @@
 ## The short version {#short}
 
-In the root of a Next.js, React, Expo or other web project:
+In the folder of your website or app, whatever it's made with (Next.js, React, Vue, Svelte, Expo, Django, Rails, Laravel, WordPress, plain HTML and [more](/docs/web#init)):
 
 ```pm
 run youasked init
@@ -10,11 +10,17 @@ run youasked init
 run youasked doctor --send
 ```
 
-The first command makes a free test app, saves its keys, installs the package and adds the widget. The second sends a real test request and removes it again, so you know it works without opening a browser.
+The first command makes a free test app, saves its keys and adds the widget. The second sends a real test request and removes it again, so you know it works without opening a browser.
 
-**What `init` sends us:** the app's name, the kind of project (`next-app`, `vite`, `expo`…) and which tool ran it. Nothing about your code, and no account, email or card is needed.
+**What `init` sends us:** the app's name, the kind of project (`next-app`, `django`, `expo`…) and which tool ran it. Nothing about your code, and no account, email or card is needed.
 
-**What it changes:** two keys in the env file (`.env.local` for Next.js and Vite), one package, one provider around your app, and a server route that recognises people signed in with Supabase, Clerk, Better Auth or Auth.js. It never prints the secret key.
+**What it changes:**
+
+- **React, Next.js, Expo:** one package, one provider around your app, and in Next.js a server route that recognises people signed in with Supabase, Clerk, Better Auth or Auth.js.
+- **Any other website:** one script tag in the page your others are built from, or in every page of a plain HTML site. Vue, Svelte, Angular, Nuxt and Astro get one package and one call instead.
+- **iOS and Android:** nothing. It prints the steps with your key filled in.
+
+The secret key goes in your env file and is never printed. The publishable key goes in the code, where it belongs, so a deploy needs no extra settings.
 
 **Careful with other people's code?** `--dry-run` shows all of that and does none of it. `--keys-only` makes the app and saves the keys without touching your code. `--yes` takes the defaults, for when nobody is there to answer.
 
@@ -37,7 +43,8 @@ Work out and write down:
 
 1. **Platforms:**
    - **Web, React:** Next.js App Router, Next.js Pages Router, Vite, Remix or CRA. Use `@youasked/react`.
-   - **Web, not React:** Vue, Nuxt, Svelte, SvelteKit, Angular, Astro, plain HTML, Webflow, WordPress. Use `@youasked/js` (same widget, its own renderer).
+   - **Web, not React:** Vue, Nuxt, Svelte, SvelteKit, Angular, Astro. Use `@youasked/js` (same widget, its own renderer).
+   - **Pages from a server, or plain HTML:** Django, Rails, Laravel, Phoenix, Flask, Express, PHP, WordPress, Jekyll, Hugo, Webflow. Use the script tag, which is `@youasked/js` with nothing to install.
    - **React Native:** Expo or bare. Use `@youasked/react-native`.
    - **iOS native:** SwiftUI or UIKit. Use the Swift package from `https://github.com/youasked/youasked`.
    - **Android native:** Jetpack Compose. Use `com.github.youasked:youasked` from JitPack.
@@ -82,30 +89,28 @@ Run this in the project root (in a monorepo, in the folder of the app people use
 run youasked init
 ```
 
-It works out the framework, makes the test app, writes the keys to the env file, installs the package and adds the provider from [step 5](#provider). If you'd rather write the code yourself, add `--keys-only`.
+It works out the framework, makes the test app, saves the keys, and adds the provider from [step 5](#provider) or the script tag. If you'd rather write the code yourself, add `--keys-only`.
 
 | Option | What it's for |
 |---|---|
 | `--dry-run` | See what it would send and change. Nothing is sent or written. |
 | `--keys-only` | Make the app and save the keys. Your code stays as it is. |
 | `--yes` | Take the defaults: the floating button, and signed-in users when it recognises the sign-in library. |
-| `--name "My App"` | The app's name, if `package.json` has a poor one. |
+| `--name "My App"` | The app's name, if the project or its folder has a poor one. |
 | `--key ya_pub_…` | Use an app that already exists instead of making one. At the end a browser window asks the developer to tap **Connect**, which saves the secret key. Tell them it's coming, and never ask them to paste that key. |
 
-| Platform | Publishable key variable | Secret key |
-|---|---|---|
-| Next.js | `NEXT_PUBLIC_YOUASKED_KEY` | `YOUASKED_SECRET_KEY`, server only |
-| Vite, Remix | `VITE_YOUASKED_KEY` | on your server only |
-| Create React App | `REACT_APP_YOUASKED_KEY` | on your server only |
-| Expo | `EXPO_PUBLIC_YOUASKED_KEY` | on your backend only, never in the app |
+There are two keys:
 
-Expo bakes `EXPO_PUBLIC_*` values in at build time. Set them for every EAS build profile, not just locally.
+- **The publishable key (`ya_pub_…`) goes in your code.** It's made to be public, so write it straight in, and there's nothing to set where you deploy.
+- **The secret key (`ya_sec_…`) stays on your server**, in `YOUASKED_SECRET_KEY`. You need it for [signed-in people](#identity) and for your agent, and never in a browser or a phone app.
+
+One app per environment? `init` reads the publishable key from a variable first: `NEXT_PUBLIC_YOUASKED_KEY` in Next.js, `VITE_YOUASKED_KEY` in Vite and Remix, `REACT_APP_YOUASKED_KEY` in Create React App and `EXPO_PUBLIC_YOUASKED_KEY` in Expo.
 
 **Test mode:** a new app works straight away on `localhost` (and `127.0.0.1`, `*.localhost`, `*.local`), in React Native and Expo dev builds, iOS debug builds and debuggable Android builds, for the first 25 people. Elsewhere the API answers 402 `test_mode` and the widget hides itself with one console warning. Once somebody claims the app it's live on their real domain and in store builds. A workspace's first app is free, and more apps need a [paid plan](/pricing).
 
 ## 4. Install the package {#install}
 
-`init` does this for web and Expo projects. By hand:
+`init` does this for everything but Swift and Kotlin. By hand:
 
 ```sh
 # Web, React and Next.js
@@ -115,8 +120,8 @@ npm i @youasked/react
 
 # Web, anything else (Vue, Svelte, Angular, Nuxt, Astro…)
 npm i @youasked/js
-# or, with no build step, in <head>:
-# <script defer src="https://cdn.jsdelivr.net/npm/@youasked/js" data-app-key="ya_pub_…"></script>
+# or, with no build step (Django, Rails, Laravel, PHP, plain HTML…), just before </body>:
+# <script src="https://cdn.jsdelivr.net/npm/@youasked/js" data-app-key="ya_pub_…" data-label="Ask us" defer></script>
 
 # React Native / Expo
 npm i @youasked/react-native
@@ -139,7 +144,7 @@ import { YouAsked } from "@youasked/react";
 
 export function FeatureRequests({ children }: { children: React.ReactNode }) {
   return (
-    <YouAsked appKey={process.env.NEXT_PUBLIC_YOUASKED_KEY!} trigger="none">
+    <YouAsked appKey="ya_pub_…" trigger="none">
       {children}
     </YouAsked>
   );
@@ -155,7 +160,7 @@ import { YouAsked } from "@youasked/react-native";
 
 export default function Root() {
   return (
-    <YouAsked appKey={process.env.EXPO_PUBLIC_YOUASKED_KEY!} trigger="none">
+    <YouAsked appKey="ya_pub_…" trigger="none">
       <Navigation />
     </YouAsked>
   );
@@ -195,6 +200,8 @@ On React Native, the same components exist with the same props. They render nati
 
 Skip this if the app has no sign-in; people are then anonymous, one id per device. With sign-in, sign the user's id on the server so nobody can vote as someone else.
 
+**Does your server write the page** (Django, Rails, Laravel, Phoenix, Flask, Express, PHP…)? Then put the id and its signature in the script tag. There's [ready-made code for each](/docs/identity#server-pages), and no route to add.
+
 **Next.js route handler.** `init` writes this one, already filled in for Supabase, Clerk, Better Auth and Auth.js:
 
 ```ts title="app/api/youasked/identity/route.ts"
@@ -212,7 +219,7 @@ Reading the session already makes the route run on every request, so leave out `
 
 To let YouAsked email the person when what they asked for ships, sign their email as well: `signUser(secret, user.id, user.email)`, and pass the same `email` in `user`. Unsigned emails are ignored and never emailed.
 
-On any other backend, the signature is `HMAC-SHA256(secretKey, userId)` as hex, or `HMAC-SHA256(secretKey, userId + "\n" + email.trim().toLowerCase())` when you include an email. Either import `signUser` from `@youasked/react/server` in Node, or compute it with the platform's crypto (Supabase edge functions, Firebase functions, Rails, Django and so on).
+On any other backend, the signature is `HMAC-SHA256(secretKey, userId)` as hex, or `HMAC-SHA256(secretKey, userId + "\n" + email.trim().toLowerCase())` when you include an email. Either import `signUser` from `@youasked/react/server` in Node, or compute it with your platform's own crypto: [one or two lines in most languages](/docs/identity#languages).
 
 **Client:** fetch the identity once the user is known and pass it in:
 
@@ -239,7 +246,7 @@ React Native works the same way: fetch the identity from the app's backend with 
 
 ## 9. Test it on localhost {#test}
 
-1. Without a browser: `npx youasked doctor --send` checks the keys, the package and the wiring, then sends a test request, reads it back and removes it.
+1. Without a browser: `npx youasked doctor --send` checks the keys and that the widget is in your code, then sends a test request, reads it back and removes it.
 2. Start the dev server, or the Expo app on a simulator or device.
 3. Open every entry point you added. Check the sheet opens, looks native to the app in light and dark, and isn't covered by tab bars or keyboards.
 4. Send a request from the widget. It already counts as your vote, so don't tap vote again (that takes it back).
@@ -257,7 +264,7 @@ Finish with:
 - any defaults you chose for them
 - what they need to do to turn it on for their users:
   1. Open the claim link and sign in. The first app is free; more apps need a paid plan.
-  2. Add the env vars to the hosting provider and to every EAS build profile.
+  2. If people sign in, set `YOUASKED_SECRET_KEY` on the live server too. Nothing else to set: the publishable key is in the code.
   3. Connect Telegram, Slack or Discord in the dashboard (Telegram is one tap with @youasked_bot).
   4. Add the GitHub webhook so `closes YA-12` in a commit ships request YA-12 and tells everyone who asked.
 

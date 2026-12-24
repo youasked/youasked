@@ -45,7 +45,7 @@ export const DOCS: DocPage[] = [
     title: "Install YouAsked",
     seoTitle: "Install YouAsked: add feature requests to your app in one command",
     description:
-      "npx youasked init adds in-app feature requests and voting to a Next.js, React, Expo or web app. What it sends, what it changes, and a full guide your coding agent can follow.",
+      "npx youasked init adds feature requests and voting to a Next.js, React, Expo, Django, Rails, Laravel or plain HTML app. What it sends, what it changes, and a guide your coding agent can follow.",
     lede: "One command adds feature requests to your app. Below it is the full guide, written so Claude Code, Codex or Cursor can follow it from start to finish.",
   },
   {
@@ -134,11 +134,11 @@ export const DOCS: DocPage[] = [
     slug: "web",
     nav: "Any website",
     group: "SDKs",
-    title: "Any website: Vue, Svelte, Angular, plain HTML",
-    seoTitle: "Feature request widget for Vue, Svelte, Angular and plain HTML | YouAsked docs",
+    title: "Any website: Django, Rails, Laravel, Vue, plain HTML",
+    seoTitle: "Feature request widget for Django, Rails, Laravel, Vue and HTML | YouAsked docs",
     description:
-      "Add a feature request widget with voting to any website with one script tag or @youasked/js: Vue, Nuxt, Svelte, Angular, Astro, Webflow, Framer and WordPress.",
-    lede: "The same widget without React: one script tag, or @youasked/js with a bundler, plus custom elements for inline entry points.",
+      "Add a feature request widget with voting to any website, with one command or one script tag: Django, Rails, Laravel, PHP, WordPress, Vue, Svelte, Angular and plain HTML.",
+    lede: "One command puts the widget in your site, whatever it's made with. Or paste one script tag yourself.",
     platform: "html5",
     howTo: true,
   },
@@ -159,7 +159,7 @@ export const DOCS: DocPage[] = [
     title: "Identify your users",
     seoTitle: "Sign users with HMAC so nobody votes as someone else | YouAsked docs",
     description:
-      "Sign your users' IDs on your server with signUser (HMAC-SHA256) and pass them to YouAsked on web, React Native, iOS and Android, including signed emails.",
+      "Sign your users' IDs on your server (HMAC-SHA256) and pass them to YouAsked. Ready-made code for Next.js, Django, Rails, Laravel, Flask, Phoenix, Express, PHP and phone apps.",
     lede: "Sign each user's ID on your server so votes and requests belong to real accounts.",
   },
   {

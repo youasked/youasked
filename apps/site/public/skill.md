@@ -1,6 +1,6 @@
 ---
 name: youasked
-description: Add YouAsked feature requests to a React, Next.js, React Native or Expo app, and read, reply to or ship requests. Use when the user mentions feature requests, feedback, YouAsked, a request number like YA-12, or wants users to vote on what to build.
+description: Add YouAsked feature requests to a website or app (Next.js, React, Vue, Django, Rails, Laravel, plain HTML, Expo, SwiftUI, Android), and read, reply to or ship requests. Use when the user mentions feature requests, feedback, YouAsked, a request number like YA-12, or wants users to vote on what to build.
 ---
 
 # YouAsked
@@ -9,10 +9,10 @@ YouAsked puts feature requests inside the app (users ask and vote in a chat-styl
 
 ## Adding it to an app
 
-1. Follow https://youasked.dev/install from start to finish: look at the app's layout first, propose where entry points go and wait for an OK, then run `npx youasked init` (web uses `@youasked/react`, React Native and Expo use `@youasked/react-native`, same components). It makes a free test app with no account, email or card, and sends only the app's name, the kind of project and which tool ran it. `--dry-run` shows what it would do, and `--keys-only` leaves the code alone.
-2. Wrap the app in `<YouAsked appKey={…}>`. Use `trigger="none"` if there's a bottom tab bar.
-3. Pick entry points that fit the UI: `<AskBar />` on the home screen, `<RequestButton variant="icon" />` in the header, `<RequestButton variant="row" />` in settings, `<FeatureCard />` on a dashboard, `<FeatureBoard />` for a page. For locked or missing features: `useYouAsked().open({ view: "new", draft: "…" })`.
-4. If the app has sign-in, add a server route that returns `signUser(process.env.YOUASKED_SECRET_KEY, user.id)` and pass `user`, `signature` and `ready` to the provider. The secret key stays on the server.
+1. Follow https://youasked.dev/install from start to finish: look at the app's layout first, propose where entry points go and wait for an OK, then run `npx youasked init` in the project's folder, whatever it's made with. React gets `@youasked/react`, Expo and React Native `@youasked/react-native`, other JavaScript frameworks `@youasked/js`, and everything else (Django, Rails, Laravel, PHP, plain HTML) one script tag. It makes a free test app with no account, email or card, and sends only the app's name, the kind of project and which tool ran it. `--dry-run` shows what it would do, and `--keys-only` leaves the code alone.
+2. In React it wraps the app in `<YouAsked appKey="ya_pub_…">`. The publishable key is made to be public, so write it into the code. Use `trigger="none"` if there's a bottom tab bar.
+3. Pick entry points that fit the UI: `<AskBar />` on the home screen, `<RequestButton variant="icon" />` in the header, `<RequestButton variant="row" />` in settings, `<FeatureCard />` on a dashboard, `<FeatureBoard />` for a page. Outside React the same things are elements, like `<youasked-request-button variant="row">` ([list](https://youasked.dev/docs/web#elements)). For locked or missing features: `useYouAsked().open({ view: "new", draft: "…" })`.
+4. If the app has sign-in, add a server route that returns `signUser(process.env.YOUASKED_SECRET_KEY, user.id)` and pass `user`, `signature` and `ready` to the provider. Does the server write the page (Django, Rails, Laravel and so on)? Put `data-user-id` and `data-signature` in the script tag instead: https://youasked.dev/docs/identity#server-pages. The secret key stays on the server.
 5. Check the colour. `init` writes in the main button's colour, and shadcn/ui, Bootstrap, Mantine and other named themes are picked up by themselves. Otherwise pass `appearance={{ accent }}`.
 6. Check it without a browser: `npx youasked doctor --send` sends a test request and removes it again.
 7. No terminal where you are? With the YouAsked connector, `create_app` makes the app in the user's account and returns its publishable key and the code, and `check_setup` says whether it works.

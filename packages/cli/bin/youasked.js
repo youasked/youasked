@@ -13,22 +13,26 @@ const HELP = `
 ${bold("youasked")} ${dim(`v${VERSION}`)}  feature requests your users can vote on
 
 ${bold("Usage")}
-  npx youasked ${cyan("init")}      add YouAsked to this project
+  npx youasked ${cyan("init")}      add YouAsked to this project, whatever it's made with
   npx youasked ${cyan("watch")}     when someone writes in, your coding agent drafts a reply for you to check
   npx youasked ${cyan("wake")}      the same with your computer off: starts your Claude agent in the cloud (--off to stop)
   npx youasked ${cyan("connect")}   save the app's secret key here, by tapping Connect in your browser
-  npx youasked ${cyan("doctor")}    check keys, install and API connection (--send also sends a test request and removes it)
+  npx youasked ${cyan("doctor")}    check the keys, the code and the connection (--send also sends a test request and removes it)
   npx youasked ${cyan("open")}      print your dashboard URL
 
 ${bold("Options for init")}
   --yes, -y          answer every question with its default (floating launcher; signed-in users if we recognise your auth)
   --dry-run          show what it would send and change, and stop there
   --keys-only        create the app and save its keys, without touching your code
-  --name "My App"    the app's name (default: from package.json)
-  --no-install       don't install @youasked/react
+  --name "My App"    the app's name (default: from the project or its folder)
+  --no-install       don't install a package
   --key ya_pub_…     use an app you already have, instead of creating one (your browser opens once for its secret key)
   --secret ya_sec_…  its secret key, if you'd rather pass it yourself
   --api <url>        use a different API server
+
+${bold("Works in")}
+  ${dim("Next.js, React, Vite, Remix, Vue, Nuxt, Svelte, Angular, Astro, Expo, React Native, Django, Rails, Laravel, Phoenix, Flask,")}
+  ${dim("FastAPI, Express, ASP.NET, Spring Boot, Go, PHP, WordPress, Jekyll, Hugo, plain HTML. Swift and Kotlin get the steps to follow.")}
 
 ${bold("Options for watch")}
   --agent codex      use Codex (the default is Claude Code)

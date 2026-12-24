@@ -6,6 +6,12 @@ type Entry = { date: string; title: string; body: string; tags: string[] };
 export const ENTRIES: Entry[] = [
   {
     date: "2026-12-24",
+    title: "One command, whatever your site is made with",
+    body: "npx youasked init now sets up Django, Rails, Laravel, Phoenix, Symfony, ASP.NET, Flask, FastAPI, Express, Spring Boot, Go, PHP, WordPress themes, Jekyll, Hugo, Eleventy and plain HTML, with one line in the page your others are built from. Vue, Svelte, Angular, Nuxt and Astro are done for you as well. When your server writes the page, it can say who's signed in right in that line, and the docs have the code for each. The publishable key now goes in the code, so a deploy works without setting anything. Sites that swap pages without reloading, like Turbo, Livewire and htmx, never get a second widget or lose the first.",
+    tags: ["New", "Web"],
+  },
+  {
+    date: "2026-12-24",
     title: "Set it up from the chat",
     body: "Found YouAsked inside Claude or ChatGPT? Connect it and say \u201cAdd a way for people to ask for features in my app.\u201d It makes the app in your account and gives you the code for Next.js, React, any website, Expo, React Native, SwiftUI or Jetpack Compose. Ask \u201cIs it working?\u201d and it tells you whether your app has been opened with YouAsked in it, and whether the first request has arrived.",
     tags: ["New", "Agents"],

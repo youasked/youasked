@@ -24,7 +24,7 @@ npm i @youasked/react
 import { YouAsked } from "@youasked/react";
 
 export function FeatureRequests({ children }: { children: React.ReactNode }) {
-  return <YouAsked appKey={process.env.NEXT_PUBLIC_YOUASKED_KEY!}>{children}</YouAsked>;
+  return <YouAsked appKey="ya_pub_…">{children}</YouAsked>;
 }
 ```
 

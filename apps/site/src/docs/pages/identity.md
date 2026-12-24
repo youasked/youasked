@@ -34,15 +34,7 @@ export async function GET() {
 
 Ready-made `getCurrentUser` functions for Supabase, Clerk, Better Auth and Auth.js are on the [Next.js page](/docs/nextjs#identity).
 
-Another language? It is a plain HMAC, for example in Python:
-
-```python title="identity.py"
-import hashlib, hmac, os
-
-def youasked_signature(user_id: str) -> str:
-    key = os.environ["YOUASKED_SECRET_KEY"].encode()
-    return hmac.new(key, str(user_id).encode(), hashlib.sha256).hexdigest()
-```
+Another language? It's a plain HMAC, [one or two lines in most of them](#languages). And when your server writes the page itself, you don't need a route at all: see [when your server writes the page](#server-pages).
 
 ## 2. Pass it to the widget {#client}
 
@@ -70,7 +62,7 @@ export function FeatureRequests({ children }: { children: ReactNode }) {
 
   return (
     <YouAsked
-      appKey={process.env.NEXT_PUBLIC_YOUASKED_KEY!}
+      appKey="ya_pub_…"
       user={identity?.user}
       signature={identity?.signature}
       ready={identity !== undefined}
@@ -105,7 +97,7 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <YouAsked appKey={process.env.EXPO_PUBLIC_YOUASKED_KEY!} user={identity?.user} signature={identity?.signature} ready={identity !== undefined}>
+    <YouAsked appKey="ya_pub_…" user={identity?.user} signature={identity?.signature} ready={identity !== undefined}>
       <Stack />
     </YouAsked>
   );
@@ -128,6 +120,169 @@ identify({ id: user.id, name: user.name }, signature);
 ```
 
 Call it after sign-in, before the sheet opens, and with `null` (`nil`) on sign-out.
+
+## When your server writes the page {#server-pages}
+
+Django, Rails, Laravel, Phoenix, PHP and the like can say who's signed in right in the script tag. No route to add, and no JavaScript:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@youasked/js" data-app-key="ya_pub_…" data-label="Ask us"
+        data-user-id="42" data-signature="…" defer></script>
+```
+
+When they're empty, the person is anonymous. That's what each example below falls back to, also when the key is missing, so a forgotten setting never breaks a page. `npx youasked init` saves the key as `YOUASKED_SECRET_KEY` in `.env`: load it the way your app loads its other secrets, and set it on your live server too.
+
+> **Do you cache whole pages?** Never serve one person's page to another: it carries their signature. Most caches skip people who are signed in, so check that yours does.
+
+### Django {#django}
+
+```python title="shop/youasked.py"
+import hashlib
+import hmac
+import os
+
+
+def youasked(request):
+    """Who's signed in, for the script tag in base.html. Signed, so nobody can vote as someone else."""
+    key = os.environ.get("YOUASKED_SECRET_KEY")
+    user = getattr(request, "user", None)
+    if not key or user is None or not user.is_authenticated:
+        return {}
+    user_id = str(user.pk)
+    signature = hmac.new(key.encode(), user_id.encode(), hashlib.sha256).hexdigest()
+    return {"youasked": {"id": user_id, "signature": signature}}
+```
+
+Add `"shop.youasked.youasked"` to `context_processors` in your settings (under `TEMPLATES`, `OPTIONS`), with your project's name for `shop`. Then add this to the tag:
+
+```html title="templates/base.html"
+data-user-id="{{ youasked.id }}" data-signature="{{ youasked.signature }}"
+```
+
+### Rails {#rails}
+
+```ruby title="app/helpers/youasked_helper.rb"
+module YouaskedHelper
+  # Who's signed in, for the script tag. Signed, so nobody can vote as someone else.
+  def youasked_user(user)
+    key = ENV["YOUASKED_SECRET_KEY"]
+    return {} if user.nil? || key.blank?
+
+    { user_id: user.id, signature: OpenSSL::HMAC.hexdigest("SHA256", key, user.id.to_s) }
+  end
+end
+```
+
+Then add this to the tag. With the sign-in that comes with Rails 8, it's `Current.user`:
+
+```erb title="app/views/layouts/application.html.erb"
+<%= tag.attributes(data: youasked_user(current_user)) %>
+```
+
+### Laravel {#laravel}
+
+```php title="config/services.php"
+'youasked' => ['secret' => env('YOUASKED_SECRET_KEY')],
+```
+
+Above the tag, then in it:
+
+```blade title="resources/views/layouts/app.blade.php"
+@php
+    $youaskedKey = config('services.youasked.secret');
+    $youaskedId = $youaskedKey ? (string) auth()->id() : '';
+@endphp
+
+data-user-id="{{ $youaskedId }}" data-signature="{{ $youaskedId === '' ? '' : hash_hmac('sha256', $youaskedId, $youaskedKey) }}"
+```
+
+### Flask {#flask}
+
+With Flask-Login, use `current_user.get_id()` for the id:
+
+```python title="app.py"
+@app.context_processor
+def youasked():
+    key = os.environ.get("YOUASKED_SECRET_KEY")
+    user_id = str(session.get("user_id") or "")
+    if not key or not user_id:
+        return {"youasked": {}}
+    return {"youasked": {"id": user_id, "signature": hmac.new(key.encode(), user_id.encode(), hashlib.sha256).hexdigest()}}
+```
+
+```html title="templates/layout.html"
+data-user-id="{{ youasked.id }}" data-signature="{{ youasked.signature }}"
+```
+
+### Phoenix {#phoenix}
+
+```elixir title="lib/shop_web/components/layouts.ex"
+# Who's signed in, for the script tag in root.html.heex. Before Phoenix 1.8, match %{current_user: %{id: id}}.
+def youasked(%{current_scope: %{user: %{id: id}}}) do
+  case System.get_env("YOUASKED_SECRET_KEY") do
+    key when key in [nil, ""] ->
+      %{}
+
+    key ->
+      signature = :crypto.mac(:hmac, :sha256, key, to_string(id)) |> Base.encode16(case: :lower)
+      %{"data-user-id" => id, "data-signature" => signature}
+  end
+end
+
+def youasked(_assigns), do: %{}
+```
+
+In the tag in `root.html.heex`, add `{youasked(assigns)}`.
+
+### Express {#express}
+
+After the middleware that sets `req.user`:
+
+```js title="server.js"
+import { createHmac } from "node:crypto";
+
+app.use((req, res, next) => {
+  const key = process.env.YOUASKED_SECRET_KEY;
+  const id = key && req.user ? String(req.user.id) : "";
+  res.locals.youasked = { id, signature: id && createHmac("sha256", key).update(id).digest("hex") };
+  next();
+});
+```
+
+```html title="views/layout.ejs"
+data-user-id="<%= youasked.id %>" data-signature="<%= youasked.signature %>"
+```
+
+### PHP and WordPress {#php}
+
+```php title="footer.php"
+<?php
+$key = getenv('YOUASKED_SECRET_KEY');
+$id = $key ? (string) ($_SESSION['user_id'] ?? '') : '';
+?>
+<script src="https://cdn.jsdelivr.net/npm/@youasked/js" data-app-key="ya_pub_…" data-label="Ask us"
+        data-user-id="<?= htmlspecialchars($id) ?>"
+        data-signature="<?= $id === '' ? '' : hash_hmac('sha256', $id, $key) ?>" defer></script>
+```
+
+In WordPress, use `is_user_logged_in() ? (string) get_current_user_id() : ''` for the id, and keep the key in `wp-config.php`, not in the theme.
+
+### Any other language {#languages}
+
+A hex HMAC-SHA256 of the id as text, keyed with your secret key:
+
+| Language | The signature |
+|---|---|
+| Python | `hmac.new(key.encode(), user_id.encode(), hashlib.sha256).hexdigest()` |
+| Ruby | `OpenSSL::HMAC.hexdigest("SHA256", key, user_id)` |
+| PHP | `hash_hmac('sha256', $userId, $key)` |
+| Go | `m := hmac.New(sha256.New, []byte(key)); m.Write([]byte(userID)); hex.EncodeToString(m.Sum(nil))` |
+| Elixir | `:crypto.mac(:hmac, :sha256, key, user_id) \|> Base.encode16(case: :lower)` |
+| C# | `Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(userId))).ToLowerInvariant()` |
+| Java 17 | `HexFormat.of().formatHex(mac.doFinal(userId.getBytes(UTF_8)))`, where `mac` is `Mac.getInstance("HmacSHA256")` with your key |
+| Node | `createHmac("sha256", key).update(userId).digest("hex")` |
+
+To check yours: the key `ya_sec_example` and the id `42` give `1a124c50e3ad26836f2aeff15c5f74a7563f792aa52fcdcb597716296b02635b`.
 
 ## Emails {#email}
 

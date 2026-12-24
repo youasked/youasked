@@ -1,18 +1,18 @@
 ## Quickstart {#quickstart}
 
-In a JavaScript project (Next.js, React, Expo, Vue, Svelte and more), run this in the project root:
+In the folder of your website or app, run:
 
 ```pm
 run youasked init
 ```
 
-It works out your framework, creates a free test app, writes the keys to your env file, installs the package and adds the components you pick. No account, email or card is needed, and it sends nothing about your code ([what it sends](/docs/cli#sends)). Only `localhost` and development builds get answers until you open the link it prints and sign in. Then:
+It works out what your project is made with, creates a free test app, saves the keys and adds the widget. That covers Next.js, React, Vue, Svelte, Angular, Expo, Django, Rails, Laravel, WordPress, plain HTML and [more](/docs/cli#per-project). No account, email or card is needed, and it sends nothing about your code ([what it sends](/docs/cli#sends)). Only `localhost` and development builds get answers until you open the link it prints and sign in. Then:
 
 1. Start your app on `localhost`, or a development build on a phone or simulator.
 2. Tap the round button in the corner (or the entry point you picked) and ask for something.
 3. The request lands in your dashboard at [app.youasked.dev](https://app.youasked.dev). Connect [Telegram, Slack or Discord](/docs/integrations) to get it on your phone.
 
-Not sure it worked? `npx youasked doctor --send` checks the keys and the install, sends a test request and removes it again.
+Not sure it worked? `npx youasked doctor --send` checks the keys and the code, sends a test request and removes it again.
 
 For Swift or Kotlin, follow the [iOS](/docs/ios) or [Android](/docs/android) guide. `youasked init` in an Xcode or Gradle folder creates the app and prints the steps.
 

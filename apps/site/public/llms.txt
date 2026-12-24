@@ -2,24 +2,32 @@
 
 > Feature requests that live inside your app, reach the developer on their phone, and tell everyone who asked the moment it ships. Built for apps made with AI coding agents.
 
-YouAsked is in beta. There is a free plan: one live app with unlimited end users and votes, no card, with a small "Feedback by YouAsked" line. Paid plans are Solo, Pro and Studio (flat price, unlimited end users and votes; monthly, yearly, or a lifetime licence paid once: $99 Solo, $199 Pro, first 150 licences, Heard elsewhere not included). A new app runs in test mode (localhost and development builds, first 25 people) until its owner claims it by signing in at https://app.youasked.dev; the first app in a workspace is then live for free. Paid plans have a 14-day money-back guarantee. SDKs: `@youasked/react` (React and Next.js), `@youasked/js` (any other website: Vue, Svelte, Angular, Nuxt, Astro, plain HTML, script tag), `@youasked/react-native` (React Native and Expo), a Swift package for iOS (`https://github.com/youasked/youasked`, SwiftUI) and an Android library (`com.github.youasked:youasked` on JitPack, Jetpack Compose). Also `youasked` (setup CLI) and `@youasked/mcp` (agent tools).
+YouAsked is in beta. There is a free plan: one live app with unlimited end users and votes, no card, with a small "Feedback by YouAsked" line. Paid plans are Solo, Pro and Studio (flat price, unlimited end users and votes; monthly, yearly, or a lifetime licence paid once: $99 Solo, $199 Pro, first 150 licences, Heard elsewhere not included). A new app runs in test mode (localhost and development builds, first 25 people) until its owner claims it by signing in at https://app.youasked.dev; the first app in a workspace is then live for free. Paid plans have a 14-day money-back guarantee. SDKs: `@youasked/react` (React and Next.js), `@youasked/js` (any other website: Vue, Svelte, Angular, Nuxt, Astro, or one script tag in Django, Rails, Laravel, PHP, WordPress and plain HTML), `@youasked/react-native` (React Native and Expo), a Swift package for iOS (`https://github.com/youasked/youasked`, SwiftUI) and an Android library (`com.github.youasked:youasked` on JitPack, Jetpack Compose). Also `youasked` (setup CLI) and `@youasked/mcp` (agent tools).
 
 ## Add it to an app
-Run these in the root of a Next.js, React, Expo or other web project:
+Run these in the folder of the website or app. They work in Next.js, React, Vite, Remix, Vue, Nuxt, Svelte, Angular, Astro, Expo, React Native, Django, Rails, Laravel, Phoenix, Symfony, ASP.NET, Flask, FastAPI, Express, Spring Boot, Go, PHP, WordPress themes, Jekyll, Hugo, Eleventy and plain HTML, and need only Node 18+, even when the project isn't JavaScript:
 
 ```
 npx youasked init --yes
 npx youasked doctor --send
 ```
 
-The first makes a free test app (no account, email or card), saves its keys to the env file, installs the package, wraps the app in the colour of its main button and recognises people signed in with Supabase, Clerk, Better Auth or Auth.js. It sends us the app's name, the kind of project and which tool ran it, and nothing about the code. The test app answers on localhost and in development builds only, so no visitor sees anything until the developer claims it. `--dry-run` shows all of it without doing it, and `--keys-only` leaves the code alone. The second sends a test request and removes it again. Then give the developer the claim link `init` printed: they open it and sign in, and the app is live for free.
+The first makes a free test app (no account, email or card), saves its keys and adds the widget in the colour of the main button: a provider around a React or Next.js app (which also recognises people signed in with Supabase, Clerk, Better Auth or Auth.js), a call in the starting file of other JavaScript apps, or one script tag in the page the others are built from. In Swift and Kotlin projects it prints the steps with the key filled in. It sends us the app's name, the kind of project and which tool ran it, and nothing about the code. The test app answers on localhost and in development builds only, so no visitor sees anything until the developer claims it. `--dry-run` shows all of it without doing it, and `--keys-only` leaves the code alone. The second sends a test request and removes it again. Then give the developer the claim link `init` printed: they open it and sign in, and the app is live for free.
 
 No terminal (ChatGPT, Claude on the web or a phone)? Connect the hosted MCP server, https://api.youasked.dev/mcp, or its entry in Claude's or ChatGPT's directory (links below). `create_app` makes the app in the person's own account and returns its publishable key with the code to paste, and `check_setup` says whether it's working.
+
+By hand, on any website, one tag before `</body>` is enough (make the app at https://app.youasked.dev/start, or with `npx youasked init --keys-only`):
+
+```
+<script src="https://cdn.jsdelivr.net/npm/@youasked/js" data-app-key="ya_pub_…" data-label="Ask us" defer></script>
+```
+
+If people sign in and the server writes the page, add `data-user-id` and `data-signature` (hex HMAC-SHA256 of the id with the secret key). Ready-made code for Django, Rails, Laravel, Flask, Phoenix, Express and PHP: https://youasked.dev/docs/identity.md
 
 To look before creating anything, add `<YouAsked>` without a key: on localhost it shows sample requests and sends nothing.
 
 ## Docs for agents
-- [Install guide](https://youasked.dev/install) ([Markdown](https://youasked.dev/install.md)): step by step for every platform (React, Next.js, Vue, Svelte, Angular, plain HTML, React Native, Expo, Swift, Kotlin), entry points, signing users, theming.
+- [Install guide](https://youasked.dev/install) ([Markdown](https://youasked.dev/install.md)): step by step for every platform (React, Next.js, Vue, Svelte, Angular, Django, Rails, Laravel, plain HTML, React Native, Expo, Swift, Kotlin), entry points, signing users, theming.
 - [All docs in one file](https://youasked.dev/llms-full.txt): every docs page below as Markdown.
 - [Claude Code skill](https://youasked.dev/skill.md): drop into .claude/skills/youasked/SKILL.md.
 - Plugin for Claude Code (`/plugin marketplace add youasked/youasked`, then `/plugin install youasked@youasked`) and Codex (`codex plugin marketplace add youasked/youasked`, then `codex plugin add youasked@youasked`): the connector and the skills together.
@@ -37,7 +45,7 @@ Every docs page also has a Markdown twin: add `.md` to its URL (https://youasked
 - [React Native](https://youasked.dev/docs/react-native): bare React Native CLI.
 - [iOS (SwiftUI)](https://youasked.dev/docs/ios): Swift package, iOS 15+.
 - [Android (Jetpack Compose)](https://youasked.dev/docs/android): JitPack, Android 7 (API 24)+.
-- [Any website](https://youasked.dev/docs/web): script tag or `@youasked/js` for Vue, Nuxt, Svelte, Angular, Astro, plain HTML.
+- [Any website](https://youasked.dev/docs/web): one command or one script tag for Django, Rails, Laravel, PHP, WordPress and plain HTML; `@youasked/js` for Vue, Nuxt, Svelte, Angular, Astro.
 
 ## Guides and reference
 - [Test mode](https://youasked.dev/docs/test-mode): what works before an app is claimed, the 25-person cap, the 402 `test_mode` error.

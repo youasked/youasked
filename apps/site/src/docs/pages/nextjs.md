@@ -32,11 +32,13 @@ On shadcn/ui it follows your colours, corners, font and dark mode [on its own](/
 
 ## Add your keys {#keys}
 
-`npx youasked init --keys-only` makes the app and saves both here. If you made it in the dashboard, copy the publishable key from its Install page, and `npx youasked connect` saves the secret one:
+An app has two. `npx youasked init --keys-only` makes the app and saves both, or make it [in the dashboard](https://app.youasked.dev/start).
+
+- **The publishable key** (`ya_pub_…`) goes straight into the code below. It's made to be public, and there's then nothing to set on Vercel or wherever you deploy.
+- **The secret key** (`ya_sec_…`) is only for [signing people in](#identity), and stays on your server:
 
 ```env title=".env.local"
-NEXT_PUBLIC_YOUASKED_KEY=ya_pub_…   # publishable, safe in client code
-YOUASKED_SECRET_KEY=ya_sec_…        # server only, never ship it to the browser
+YOUASKED_SECRET_KEY=ya_sec_…
 ```
 
 Never give the secret key a `NEXT_PUBLIC_` prefix: Next.js would put it in the browser bundle.
@@ -51,7 +53,7 @@ import type { ReactNode } from "react";
 import { YouAsked } from "@youasked/react";
 
 export function FeatureRequests({ children }: { children: ReactNode }) {
-  return <YouAsked appKey={process.env.NEXT_PUBLIC_YOUASKED_KEY!}>{children}</YouAsked>;
+  return <YouAsked appKey="ya_pub_…">{children}</YouAsked>;
 }
 ```
 
@@ -213,7 +215,7 @@ export function FeatureRequests({ children }: { children: ReactNode }) {
 
   return (
     <YouAsked
-      appKey={process.env.NEXT_PUBLIC_YOUASKED_KEY!}
+      appKey="ya_pub_…"
       user={identity?.user}
       signature={identity?.signature}
       ready={identity !== undefined}
@@ -224,7 +226,7 @@ export function FeatureRequests({ children }: { children: ReactNode }) {
 }
 ```
 
-Signed-out visitors get a 401, `identity` becomes `null` and they carry on anonymously. Emails, other auth libraries and native apps are on the [identity](/docs/identity) page.
+Set `YOUASKED_SECRET_KEY` where you deploy too, or everyone stays anonymous there. Signed-out visitors get a 401, `identity` becomes `null` and they carry on anonymously. Emails, other auth libraries and native apps are on the [identity](/docs/identity) page.
 
 ## Next steps {#next}
 

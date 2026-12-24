@@ -19,7 +19,7 @@ export function TryIt({ title = "Try it in your app", live, children }: { title?
       </div>
       <div className="try-it-do">
         <p>
-          Or run this in your project. It makes a free test app and adds the widget to React, Next.js, Remix and Expo apps. iOS and Android get the steps to follow. No account needed, and <code>--dry-run</code> shows what it would change first.
+          Or run this in your project. It makes a free test app and adds the widget, in React, Next.js, Vue, Expo, Django, Rails, Laravel, plain HTML and more. iOS and Android get the steps to follow. No account needed, and <code>--dry-run</code> shows what it would change first.
         </p>
         <span className="try-it-cmd">
           <code>{INSTALL_CMD}</code>

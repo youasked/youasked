@@ -14,8 +14,8 @@ import { Callout } from "../Page";
 
 export type TocItem = { id: string; text: string; depth: 2 | 3 };
 
-const LANGS = new Set<Lang>(["tsx", "ts", "js", "jsx", "bash", "json", "html", "kotlin", "swift", "python", "go", "toml", "env", "text", "http"]);
-const LANG_ALIAS: Record<string, Lang> = { sh: "bash", shell: "bash", typescript: "ts", javascript: "js", kt: "kotlin", py: "python", dotenv: "env", vue: "html", svelte: "html" };
+const LANGS = new Set<Lang>(["tsx", "ts", "js", "jsx", "bash", "json", "html", "kotlin", "swift", "python", "ruby", "php", "elixir", "go", "toml", "env", "text", "http"]);
+const LANG_ALIAS: Record<string, Lang> = { sh: "bash", shell: "bash", typescript: "ts", javascript: "js", kt: "kotlin", py: "python", dotenv: "env", rb: "ruby", ex: "elixir", vue: "html", svelte: "html", erb: "html", blade: "html", heex: "html" };
 
 export const slugify = (s: string) =>
   s

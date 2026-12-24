@@ -6,14 +6,14 @@ run youasked init
 
 | Command | What it does |
 |---|---|
-| `youasked init` | Sets up this project: creates a free test app (or reuses your keys), saves the keys, installs the package and wires it in. Safe to run again. `--dry-run` shows what it would do first. |
+| `youasked init` | Sets up this project, [whatever it's made with](#per-project): creates a free test app (or reuses your keys), saves the keys and puts the widget in. Safe to run again. `--dry-run` shows what it would do first. |
 | `youasked watch` | When someone writes in, your coding agent finds the likely cause and drafts a reply for you to check. See [below](#watch). |
-| `youasked connect` | Saves the app's secret key in this project. Your browser opens, you tap **Connect**, and it lands in the env file. |
-| `youasked doctor` | Checks the keys, the install, the wiring and that the API accepts the keys. Says whether the app is live or in test mode. `--send` also sends a test request and removes it. Exits with 1 if something is wrong. |
+| `youasked connect` | Saves the app's secret key where this project keeps its keys. Your browser opens, you tap **Connect**, and it's there. |
+| `youasked doctor` | Checks the keys, that the widget is in your code, and that the API accepts the keys. Says whether the app is live or in test mode. `--send` also sends a test request and removes it. Exits with 1 if something is wrong. |
 | `youasked open` | Prints your dashboard address, `https://app.youasked.dev`. |
 | `youasked help` | Lists the commands and flags. |
 
-Node 18 or later. The CLI picks your package manager from `packageManager` in `package.json` or your lock file (pnpm, yarn, bun, npm).
+It runs on Node 18 or later, also when your project isn't JavaScript. In a JavaScript project it uses your package manager, going by `packageManager` in `package.json` or your lock file (pnpm, yarn, bun, npm).
 
 ## Let your agent draft replies {#watch}
 
@@ -47,10 +47,10 @@ It only runs while your computer is awake. Messages that arrive in between wait 
 
 | Flag | Meaning |
 |---|---|
-| `--yes`, `-y` | Take every default: the app name from `package.json`, the floating launcher, signed-in users if it recognises your auth library (anonymous otherwise), and the agent files. |
+| `--yes`, `-y` | Take every default: the app name from your project or its folder, the floating launcher, signed-in users if it recognises your auth library (anonymous otherwise), and the agent files. |
 | `--dry-run` | Show what it would send and change, line by line, and stop. Nothing is sent or written. |
-| `--keys-only` | Create the app and save its keys. Doesn't install anything or touch your code, and prints the colour to pass so the widget matches. |
-| `--name "My App"` | The app's name. The default comes from `package.json`. |
+| `--keys-only` | Create the app and save its keys, in any folder. Doesn't install anything or touch your code. It prints what to add yourself, and the colour that makes the widget match. |
+| `--name "My App"` | The app's name. The default comes from your project or its folder. |
 | `--no-install` | Don't install the package; print the command instead. |
 | `--key ya_pub_…` | Use an app you already have, instead of creating one. When the rest is done your browser opens once: tap **Connect** and its secret key is saved too, so nobody copies it anywhere. |
 | `--secret ya_sec_…` | Its secret key, if you'd rather pass it yourself. |
@@ -58,7 +58,7 @@ It only runs while your computer is awake. Messages that arrive in between wait 
 
 ## What init sends to YouAsked {#sends}
 
-One request, to `POST https://api.youasked.dev/v1/signup`, with three things: the app's name, the kind of project it found (`next-app`, `vite`, `expo`…) and which tool ran it (`claude-code`, `codex`, `person`…). Nothing about your code, your files or you, and it needs no account, email or card. Like any website, we see the network address the request came from. We use it to limit how many apps one address can make in a day, then delete it.
+One request, to `POST https://api.youasked.dev/v1/signup`, with three things: the app's name, the kind of project it found (`next-app`, `django`, `expo`…) and which tool ran it (`claude-code`, `codex`, `person`…). Nothing about your code, your files or you, and it needs no account, email or card. Like any website, we see the network address the request came from. We use it to limit how many apps one address can make in a day, then delete it.
 
 What comes back is a **test app**: a publishable key, a secret key and a claim link. It costs nothing and answers on `localhost` and in development builds only. Whoever opens the claim link and signs in owns it, and that turns it on for the people who use the app. An app nobody claims just stays a test app.
 
@@ -66,18 +66,28 @@ With `--key`, `init` uses that app and creates nothing. If nobody taps **Connect
 
 ## What init does per project {#per-project}
 
-| Project | Package | Env file and key | What it changes |
+| Project | Package | Keys saved in | What it changes |
 |---|---|---|---|
-| Next.js App Router | `@youasked/react` | `.env.local`, `NEXT_PUBLIC_YOUASKED_KEY` | Writes `components/feature-requests.tsx`, wraps `{children}` in `app/layout.tsx`; with sign-in, `app/api/youasked/identity/route.ts`, complete for Supabase, Clerk, Better Auth and Auth.js; optionally a `/feedback` page |
-| Next.js Pages Router | `@youasked/react` | `.env.local`, `NEXT_PUBLIC_YOUASKED_KEY` | Wraps `<Component />` in `pages/_app.tsx`; identity route `pages/api/youasked/identity.ts` |
-| Vite, Remix, React Router | `@youasked/react` | `.env.local` (`.env` in Remix and React Router), `VITE_YOUASKED_KEY` | Wraps `<App />` in `src/main.tsx` (Remix: `<Outlet />` in `app/root.tsx`) |
-| Create React App | `@youasked/react` | `.env.local`, `REACT_APP_YOUASKED_KEY` | Wraps `<App />` in `src/index` |
-| Expo, React Native | `@youasked/react-native` | `.env.local`, `EXPO_PUBLIC_YOUASKED_KEY` | Installs AsyncStorage and expo-haptics, writes `components/FeatureRequests.tsx`, prints the wrap for your root layout |
-| Vue, Nuxt, Svelte, Angular, Astro | `@youasked/js` | `.env`, `YOUASKED_KEY` | Prints where to call `init` for your framework |
-| Xcode project | Swift package | `.env`, `YOUASKED_KEY` | Creates the app and prints the steps |
-| Gradle project | JitPack | `.env`, `YOUASKED_KEY` | Creates the app and prints the steps |
+| Next.js App Router | `@youasked/react` | `.env.local` | Writes `components/feature-requests.tsx`, wraps `{children}` in `app/layout.tsx`; with sign-in, `app/api/youasked/identity/route.ts`, complete for Supabase, Clerk, Better Auth and Auth.js; optionally a `/feedback` page |
+| Next.js Pages Router | `@youasked/react` | `.env.local` | Wraps `<Component />` in `pages/_app.tsx`; identity route `pages/api/youasked/identity.ts` |
+| Vite, Remix, React Router | `@youasked/react` | `.env.local` (`.env` in Remix and React Router) | Wraps `<App />` in `src/main.tsx` (Remix: `<Outlet />` in `app/root.tsx`) |
+| Create React App | `@youasked/react` | `.env.local` | Wraps `<App />` in `src/index` |
+| Expo, React Native | `@youasked/react-native` | `.env.local` | Installs AsyncStorage and expo-haptics, writes `components/FeatureRequests.tsx`, prints the wrap for your root layout |
+| Vue, Svelte, Angular, plain Vite | `@youasked/js` | `.env` | Starts the widget at the end of the file that starts your app, like `src/main.ts` |
+| SvelteKit, Nuxt | `@youasked/js` | `.env` | Starts it in `src/hooks.client.ts`, or a client plugin |
+| Astro | `@youasked/js` | `.env` | A `<script>` in your base layout |
+| Django, Rails, Laravel, Phoenix, Symfony, ASP.NET, Flask, FastAPI, Express, Spring Boot, Go, Rust, PHP | None | `.env` | One script tag in the page the others are built from: `base.html`, `application.html.erb`, `app.blade.php` and so on |
+| Jekyll, Hugo, Eleventy | None | `.env` | One script tag in the base layout |
+| Plain HTML | None | `~/.config/youasked` | One script tag in every page, except error pages. Run it again after adding pages. |
+| WordPress theme | None | `~/.config/youasked` | One script tag in `footer.php` |
+| Xcode project, Swift package | Swift package | `.env` | Creates the app and prints the steps |
+| Android (Gradle) project | JitPack | `.env` | Creates the app and prints the steps |
 
-Every project's secret key goes in `YOUASKED_SECRET_KEY`. `init` never overwrites a value that is already set, and adds the env file to `.gitignore`. The widget comes out in the colour of your app's main button, wherever that's set: a Tailwind class, a CSS rule, or a MUI, Ant Design, Chakra or Expo theme. If your page names its main colour, as shadcn/ui does, there's nothing to write because the widget [reads it by itself](/docs/theming#auto).
+The keys are named `YOUASKED_SECRET_KEY` and `YOUASKED_KEY`, with `NEXT_PUBLIC_`, `VITE_`, `REACT_APP_` or `EXPO_PUBLIC_` in front of the second where a framework asks for it. The publishable one is also written into the code, so a deploy or an EAS build works without setting anything.
+
+`init` never overwrites a value that is already set, and adds the env file to `.gitignore`. In a plain HTML site or a WordPress theme, everything in the folder can be opened on the web, so the keys are kept in your home folder instead.
+
+When it can't be sure where something goes (two base templates, say, or an entry file that isn't in the usual place), it leaves the file alone and prints the exact code to paste. If your site has a [Content-Security-Policy](/docs/troubleshooting#csp), it says what to allow. The widget comes out in the colour of your app's main button, wherever that's set: a Tailwind class, a CSS rule, or a MUI, Ant Design, Chakra or Expo theme. If your page names its main colour, as shadcn/ui does, there's nothing to write because the widget [reads it by itself](/docs/theming#auto).
 
 `init` can also add a Claude Code skill (`.claude/skills/youasked/SKILL.md`) and a short YouAsked section in `AGENTS.md`, so your agent knows how the widget is set up.
 
@@ -86,10 +96,8 @@ A new app made by `init` starts in [test mode](/docs/test-mode). Claim it with t
 ## What doctor checks {#doctor}
 
 1. The publishable key is set (a failure) and the secret key is set (a warning: you only need it for signed-in users and for your agent; `youasked connect` saves it).
-2. The SDK package is in `package.json` and installed.
-3. `<YouAsked>` or `<FeatureRequests>` appears in `app`, `src`, `pages` or `components`. With `@youasked/js` it can't see your `init` call, so this is only a warning.
+2. In a JavaScript project: the SDK package is in `package.json` and installed.
+3. The widget is in your code, and which file it's in: `<YouAsked>` or `<FeatureRequests>`, a call to `init`, the script tag, or `YouAsked.configure` in Swift and Kotlin. The key it uses has to be the one you saved.
 4. The API accepts the publishable key, and whether the app is live or in test mode.
 5. The API accepts the secret key.
 6. With `--send`: a real request goes through. It sends one the way the widget does on `localhost`, reads it back with your secret key and removes it. The request is private, so it never shows on a public board. If you connected Telegram, Slack or Discord, you'll get the usual ping.
-
-`doctor` needs a `package.json`, so it doesn't check Swift or Kotlin projects.

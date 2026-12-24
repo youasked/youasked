@@ -26,15 +26,19 @@ run shadcn@latest add https://youasked.dev/r/feature-requests.json
 
 ## Add your key {#keys}
 
-The variable name depends on your build tool, so the key reaches client code:
+`npx youasked init --keys-only` makes the app and saves its keys, or make it [in the dashboard](https://app.youasked.dev/start). The publishable key (`ya_pub_…`) goes straight into the code below. It's made to be public, and there's then nothing to set where you deploy.
 
-| Build tool | File | Variable | Read it with |
-|---|---|---|---|
-| Vite | `.env.local` | `VITE_YOUASKED_KEY` | `import.meta.env.VITE_YOUASKED_KEY` |
-| Remix, React Router | `.env` | `VITE_YOUASKED_KEY` | `import.meta.env.VITE_YOUASKED_KEY` |
-| Create React App | `.env.local` | `REACT_APP_YOUASKED_KEY` | `process.env.REACT_APP_YOUASKED_KEY` |
+The secret key (`YOUASKED_SECRET_KEY`) belongs on your server only.
 
-The secret key (`YOUASKED_SECRET_KEY`) belongs on your server only. Never give it one of these prefixes.
+**A different app for staging?** Read the key from a variable that reaches the browser:
+
+| Build tool | File | Read it with |
+|---|---|---|
+| Vite | `.env.local` | `import.meta.env.VITE_YOUASKED_KEY` |
+| Remix, React Router | `.env` | `import.meta.env.VITE_YOUASKED_KEY` |
+| Create React App | `.env.local` | `process.env.REACT_APP_YOUASKED_KEY` |
+
+Set it on your host as well, because `.env.local` stays on your computer. Never give the secret key one of these prefixes.
 
 **No key yet?** Leave `appKey` out. On `localhost` you get sample requests to try, and nothing leaves the page. On a live site nothing shows until there's a key.
 
@@ -50,7 +54,7 @@ import App from "./App";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <YouAsked appKey={import.meta.env.VITE_YOUASKED_KEY}>
+    <YouAsked appKey="ya_pub_…">
       <App />
     </YouAsked>
   </StrictMode>,
@@ -98,7 +102,7 @@ Sign each user's id on your server with `signUser` from `@youasked/react/server`
 
 ```tsx
 <YouAsked
-  appKey={import.meta.env.VITE_YOUASKED_KEY}
+  appKey="ya_pub_…"
   user={identity?.user}
   signature={identity?.signature}
   ready={identity !== undefined}

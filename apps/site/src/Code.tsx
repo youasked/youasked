@@ -4,7 +4,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { noteCopied } from "./hit";
 
-export type Lang = "tsx" | "ts" | "js" | "jsx" | "bash" | "json" | "html" | "kotlin" | "swift" | "python" | "go" | "toml" | "env" | "text" | "http";
+export type Lang = "tsx" | "ts" | "js" | "jsx" | "bash" | "json" | "html" | "kotlin" | "swift" | "python" | "ruby" | "php" | "elixir" | "go" | "toml" | "env" | "text" | "http";
 
 const LANG_LABEL: Record<Lang, string> = {
   tsx: "TSX",
@@ -17,6 +17,9 @@ const LANG_LABEL: Record<Lang, string> = {
   kotlin: "Kotlin",
   swift: "Swift",
   python: "Python",
+  ruby: "Ruby",
+  php: "PHP",
+  elixir: "Elixir",
   go: "Go",
   toml: "TOML",
   env: "Env",
@@ -33,6 +36,9 @@ const JS_KW =
 const KT_KW = "import|package|val|var|fun|class|object|data|enum|override|private|public|internal|return|if|else|when|null|true|false|this|super|suspend|companion|is|in";
 const SW_KW = "import|let|var|func|struct|class|enum|extension|protocol|return|if|else|guard|nil|true|false|self|some|init|static|public|private|try|await|async|throws|case|in|@main";
 const PY_KW = "import|from|def|return|if|else|elif|not|and|or|None|True|False|for|in|with|as|class|try|except|raise|async|await|lambda";
+const RB_KW = "module|class|def|end|return|if|unless|else|elsif|nil|true|false|and|or|not|do|self|require|yield|then|case|when";
+const PHP_KW = "return|if|else|elseif|function|fn|new|null|true|false|use|namespace|class|public|private|static|foreach|as|echo|isset|empty";
+const EX_KW = "def|defp|defmodule|do|end|case|cond|when|in|nil|true|false|fn|use|import|alias|if|else|with";
 const GO_KW = "package|import|func|return|if|else|var|const|type|struct|nil|true|false|for|range|defer|go|err|map|string|int64|int|bool|byte";
 
 const common = (kw: string, comment: RegExp): Rule[] => [
@@ -50,6 +56,9 @@ const RULES: Partial<Record<Lang, Rule[]>> = {
   kotlin: common(KT_KW, /\/\/[^\n]*|\/\*[\s\S]*?\*\//y),
   swift: common(SW_KW, /\/\/[^\n]*|\/\*[\s\S]*?\*\//y),
   python: common(PY_KW, /#[^\n]*/y),
+  ruby: common(RB_KW, /#[^\n]*/y),
+  php: common(PHP_KW, /\/\/[^\n]*|\/\*[\s\S]*?\*\/|<\?php|<\?=|\?>/y),
+  elixir: common(EX_KW, /#[^\n]*/y),
   go: common(GO_KW, /\/\/[^\n]*/y),
   bash: [
     ["c", /#[^\n]*/y],
