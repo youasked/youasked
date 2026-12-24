@@ -5,13 +5,11 @@ import path from "node:path";
 import { addImport, editFile, mode, writeNew } from "./files.js";
 import { choosePages, findPages, scriptTag, tagPage, withTag } from "./pages.js";
 import { exists, isTheme, read, webEntry } from "./project.js";
-import { bold, dim, green, ok, say, warn } from "./ui.js";
+import { bold, dim, green, ok, say, some, warn } from "./ui.js";
 
 /** @typedef {import("./project.js").Project} Project */
 /** @typedef {import("./files.js").Changes} Changes */
 /** @typedef {{ key: string, accent: string | null, api: string, changes: Changes, manual: string[], wiring: import("./wiring.js").Wiring }} How `api` is "" for ours */
-
-const some = (/** @type {string[]} */ names, max = 5) => (names.length > max ? `${names.slice(0, max).join(", ")} and ${names.length - max} more` : names.join(", "));
 
 /** Where people of each framework keep the page the others are built from. @type {Record<string, string>} */
 const LAYOUT = {

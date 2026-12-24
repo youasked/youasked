@@ -10,7 +10,7 @@ import { findLook, sources } from "./look.js";
 import { nameOf } from "./name.js";
 import { scriptTag } from "./pages.js";
 import { quietCode } from "./quiet.js";
-import { appsBelow, detect, ensureIgnored, exists, firstExisting, HANDED_OUT, hasDependency, homeEnvFor, inGit, installCommand, isFlutter, pagesBeside, read, readEnv, rootLayouts, savedClaimLink, serverWithoutPages, shown, unrecognised, upsertEnv } from "./project.js";
+import { appsBelow, detect, ensureIgnored, exists, firstExisting, forFolder, HANDED_OUT, hasDependency, homeEnvFor, inGit, installCommand, isFlutter, nextFolder, pagesBeside, read, readEnv, rootLayouts, savedClaimLink, serverWithoutPages, shown, unrecognised, upsertEnv } from "./project.js";
 import {
   AGENTS_MARKER,
   agentsSection,
@@ -23,10 +23,10 @@ import {
   pagesAppFile,
   skillMd,
 } from "./templates.js";
-import { bold, bad, codeBlock, cyan, dim, green, makePrompter, ok, say, showDiff, showKey, step, warn, yellow } from "./ui.js";
+import { bold, bad, codeBlock, cyan, dim, green, makePrompter, ok, say, showDiff, showKey, some, step, warn, yellow } from "./ui.js";
 import { addToSite, sayPolicy, wireWeb } from "./wire.js";
 import { envFileOf, findWiring } from "./wiring.js";
-import { addToXcode, alsoOn, isUIKit, packageSteps, startInApp, xcodeApps } from "./xcode.js";
+import { addToXcode, alsoOn, isUIKit, packageSteps, sharedStart, startInApp, xcodeApps } from "./xcode.js";
 
 /** @typedef {import("./project.js").Project} Project */
 /** @typedef {"floating" | "askbar" | "card" | "settings" | "page"} Entry */
@@ -91,7 +91,7 @@ export async function init({ flags, cwd }) {
     // ------------------------------------------------------------ keys
     next("Your app");
     const wiring = findWiring(project);
-    project.envFile = envFileOf(project, wiring);
+    project.envFile = envFileOf(project, wiring, typeof flags.key === "string" ? flags.key : "");
     let { publicKey, secretKey, from } = setupKeys(project, flags, api, wiring.keys);
     let dashboardUrl = "https://app.youasked.dev";
     let claimUrl = "";
@@ -157,7 +157,7 @@ export async function init({ flags, cwd }) {
       }
       try {
         if (outside) fs.mkdirSync(path.dirname(envPath), { recursive: true, mode: 0o700 });
-        const { added, kept } = upsertEnv(envPath, vars, outside ? `${claimNote || "YouAsked"}\n# These keys belong to ${cwd}` : claimNote);
+        const { added, kept } = upsertEnv(envPath, vars, outside ? `${claimNote || "YouAsked"}\n# ${forFolder(cwd)}` : claimNote);
         if (added.length) {
           changes.push({ rel: envFile, status: envExisted ? "modified" : "created" });
           ok(`Wrote ${added.join(", ")} to ${bold(envFile)}${outside ? `, ${why}` : ""}`);
@@ -312,8 +312,9 @@ export async function init({ flags, cwd }) {
         ["floating"],
       );
       say(`  ${entries.length ? "Adding: " + entries.map((e) => ({ floating: "floating launcher", askbar: "ask bar", card: "feature card", settings: "settings row", page: "embedded page" })[e]).join(", ") : "No entry points. Just the provider, so you can use useYouAsked().open()."}`);
-      const nextish = project.kind === "next-app" || project.kind === "next-pages";
-      const auth = detectAuth(project);
+      // Packed into an app, there's no server of its own to sign anybody on.
+      const nextish = !project.open && (project.kind === "next-app" || project.kind === "next-pages");
+      const auth = nextish ? detectAuth(project) : null;
       let identity = false;
       if (auth) {
         identity = await ask.confirm(`Your users sign in with ${auth.name}. Recognise them, so nobody can vote as someone else?`, true);
@@ -595,9 +596,26 @@ function alreadyIn(/** @type {import("./wiring.js").Wiring} */ { own, used, idle
   return true;
 }
 
-/** `pages/_app`, which every page of the pages router goes through. */
-const pagesApp = (/** @type {string} */ cwd) => firstExisting(cwd, ["pages/_app.tsx", "pages/_app.jsx", "pages/_app.js", "src/pages/_app.tsx", "src/pages/_app.jsx", "src/pages/_app.js"]);
-const PAGES = { targets: [/<Component\s+\{\.\.\.pageProps\}\s*\/>/g], what: "<Component {...pageProps} />", hostHint: "pages/_app.tsx" };
+const ONE_PAGE = "<Component {...pageProps} />";
+
+/** Every page of Next.js's pages router goes through `pages/_app`, or `pages/_app.page` in a project with endings of its own. */
+function pagesPlan(/** @type {string} */ cwd) {
+  const dir = nextFolder(cwd, "pages");
+  const found = dir ? fs.readdirSync(path.join(cwd, dir)).filter((n) => /^_app\.((?!test|spec|stories)\w+\.)?(tsx|jsx|js)$/.test(n)).sort((a, b) => a.length - b.length)[0] : "";
+  return { host: found ? `${dir}/${found}` : null, targets: [/<Component\b[^<>]*\/>/g], what: ONE_PAGE, hostHint: `${dir || "pages"}/_app.tsx` };
+}
+
+/** Where a new `_app` goes. Next.js can be told to take only files that end in something like `.page.tsx`. "" when we can't tell, or there is one. */
+function newPagesApp(/** @type {string} */ cwd, /** @type {string} */ ext) {
+  const dir = nextFolder(cwd, "pages");
+  if (!pagesBeside(cwd) || fs.readdirSync(path.join(cwd, dir)).some((n) => n.startsWith("_app."))) return "";
+  const config = firstExisting(cwd, ["ts", "mjs", "js", "cjs"].map((e) => `next.config.${e}`));
+  const own = config && /\bpageExtensions\b\s*:?\s*(\[[^\]]*\])?(\s*\.)?/.exec(quietCode(read(path.join(cwd, config)), { strings: true }));
+  if (!own) return `${dir}/_app.${ext}`;
+  const ends = own[2] ? [] : [...(own[1] ?? "").matchAll(/["']([\w.]+)["']/g)].map((m) => m[1]);
+  const end = ends.find((e) => e === ext) ?? ends.find((e) => e.endsWith(`.${ext}`));
+  return end ? `${dir}/_app.${end}` : "";
+}
 
 /**
  * Creates the provider component and wraps the app in it.
@@ -616,7 +634,7 @@ function wireProvider(/** @type {Project} */ p, { key, entries, identity, api, l
     plan = { host: others.length ? null : (host ?? null), dir: p.src ? "src/components" : "components", targets: [children], what: "{children}", hostHint: host ?? "app/layout.tsx" };
     if (others.length) say(`  ${dim(`This app has ${others.length + 1} root layouts: ${[host, ...others].join(", ")}.`)}`);
   } else if (kind === "next-pages") {
-    plan = { host: pagesApp(cwd), dir: p.src ? "src/components" : "components", ...PAGES };
+    plan = { dir: p.src ? "src/components" : "components", ...pagesPlan(cwd) };
   } else if (kind === "remix") {
     plan = {
       host: firstExisting(cwd, ["app/root.tsx", "app/root.jsx", "app/root.js"]),
@@ -662,8 +680,8 @@ function wireProvider(/** @type {Project} */ p, { key, entries, identity, api, l
   const specifierFor = (/** @type {string} */ host) => specifier(cwd, path.join(cwd, host), compRel.replace(/\.\w+$/, ""));
   const wrap = (/** @type {Pick<typeof plan, "host" | "targets" | "what" | "hostHint">} */ { host, targets, what, hostHint }) => {
     // Next.js works without a pages/_app, and this one only adds the widget to what it does by itself.
-    if (!host && what === PAGES.what && pagesBeside(cwd) && !["pages", "src/pages"].some((d) => exists(path.join(cwd, d)) && fs.readdirSync(path.join(cwd, d)).some((n) => n.startsWith("_app.")))) {
-      const made = `${exists(path.join(cwd, "src/pages")) ? "src/" : ""}pages/_app.${ext}`;
+    const made = !host && what === ONE_PAGE && newPagesApp(cwd, ext);
+    if (made) {
       writeNew(cwd, made, pagesAppFile(specifierFor(made), ext === "tsx"), changes);
       return;
     }
@@ -682,7 +700,7 @@ function wireProvider(/** @type {Project} */ p, { key, entries, identity, api, l
   };
   wrap(plan);
   // An app halfway between Next's two routers has pages in both, and neither shows what wraps the other.
-  if (kind === "next-app" && pagesBeside(cwd)) wrap({ ...PAGES, host: pagesApp(cwd) });
+  if (kind === "next-app" && pagesBeside(cwd)) wrap(pagesPlan(cwd));
   return true;
 }
 
@@ -789,11 +807,18 @@ function printNative(/** @type {Project} */ p, /** @type {{ key: string, api: st
     const configure = `YouAsked.configure(appKey: "${key}"${api ? `, apiURL: URL(string: "${api}")!` : ""})`;
     if (wiring.own.length) ok(`It's already in ${bold(wiring.own[0])}`);
     else if (!packaged || !startInApp(p.cwd, configure, changes)) {
+      const shared = sharedStart(p.cwd);
+      const them = shared ? some(shared.names, 3) : "";
+      if (shared) say(`  ${bold(shared.rel)} is part of ${them} too, which ${shared.names.length > 1 ? "don't" : "doesn't"} have the package. So I haven't touched it.`);
       say(`  ${dim("These lines are for you. They're in the list at the end.")}`);
+      const plain = `import YouAsked\n\n@main struct MyApp: App {\n    init() { ${configure} }\n    var body: some Scene {\n        WindowGroup { ContentView().youAsked() }\n    }\n}`;
+      const root = "Configure once and add the modifier to your root view";
       manual.push(
         isUIKit(p.cwd)
           ? `Configure once in application(_:didFinishLaunchingWithOptions:), and open it from a button:\n\nimport SwiftUI\nimport YouAsked\n\n${configure}\n\n// in a view controller\npresent(UIHostingController(rootView: YAFeatureBoard()), animated: true)`
-          : `Configure once and add the modifier to your root view:\n\n${alsoOn(p.cwd).length ? IOS_ONLY(configure) : `import YouAsked\n\n@main struct MyApp: App {\n    init() { ${configure} }\n    var body: some Scene {\n        WindowGroup { ContentView().youAsked() }\n    }\n}`}`,
+          : shared && !shared.apps
+            ? `${root}. These lines have to stay out of ${them}: put them between #if and #endif with a condition of your own, or in a file that only your app has.\n\n${plain}`
+            : `${root}${shared ? `. The #if keeps it out of ${them}` : ""}:\n\n${shared || alsoOn(p.cwd).length ? IOS_ONLY(configure) : plain}`,
       );
     }
     manual.push(

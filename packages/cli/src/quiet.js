@@ -3,8 +3,8 @@
 
 const blank = (/** @type {string} */ s) => s.replace(/[^\r\n]/g, " ");
 
-/** Comments, strings and templates. An apostrophe in JSX text (don't) opens no string: it follows a letter. */
-const JS = /"(?:\\.|[^"\\\r\n])*"|(?<!\w)'(?:\\.|[^'\\\r\n])*'|`(?:\\[\s\S]|[^`\\])*`|\/\*[\s\S]*?\*\/|(?<![:\\])\/\/[^\r\n]*/g;
+/** Comments, strings and templates. An apostrophe in JSX text (don't, {name}'s, </b>'s) opens no string: it's stuck to what it follows. */
+const JS = /"(?:\\.|[^"\\\r\n])*"|(?<![\w)\]}]|[^=]>)'(?:\\.|[^'\\\r\n])*'|`(?:\\[\s\S]|[^`\\])*`|\/\*[\s\S]*?\*\/|(?<![:\\])\/\/[^\r\n]*/g;
 
 /** JavaScript, TypeScript or JSX without what its comments, templates and strings say. `strings: true` keeps "…" and '…' readable. */
 export const quietCode = (/** @type {string} */ code, { strings = false } = {}) =>

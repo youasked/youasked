@@ -22,8 +22,8 @@ export const SKIP =
 
 /** Pages people don't browse: errors, and the files search engines ask for. */
 const NOT_A_PAGE = /^(4\d\d|5\d\d|errors?|offline|maintenance|google[0-9a-f]{8,}|yandex_\w+|bingsiteauth)\b/i;
-/** A name like order_email.html, email-confirm.html or VerifyEmail.html. */
-const MAIL = /(^|[-_. ])([Ee]?[Mm]ails?|[Mm]ailers?)(?=[-_. A-Z])|[Ee]mail(?=[A-Z.])/;
+/** A name like order_email.html, email-confirm.html, VerifyEmail.html, welcomeMail.html or EMAIL.html. */
+const MAIL = /(^|[-_. ])([Ee]?[Mm]ail(er)?s?|E?MAIL(ER)?S?)(?=[-_. A-Z])|[Ee]mail(?=[A-Z.])|(?<=[a-z\d])Mail(er)?s?(?=[-_. A-Z])/;
 /** Mail programs run no scripts and load no styles, bar a font. So with one of those, it's a page about email. */
 const BROWSED = /<script\b(?![^>]*ld\+json)|<link\b(?=[^>]*\bstylesheet\b)(?![^>]*\bfonts?\.)|<\?[^?]*\b(include|require)(_once)?\b/i;
 /** Templates that end up on paper or in an inbox. On a site of finished pages, a name like this is just a page. */
@@ -143,11 +143,11 @@ export function findPages(cwd, skip = () => false, kind = PAGE) {
 /** What frameworks and people call the page that all others are built from, most telling first. */
 const LAYOUTS = ["base", "baseof", "layout", "application", "root", "app", "master", "default", "main", "site", "theme", "shell", "skeleton", "wrapper", "footer"];
 
-/** How many pages end with this footer. */
+/** How many pages end with this footer. A controller that puts pages together itself names it once for each. */
 const endWith = (/** @type {Page} */ footer, /** @type {Page[]} */ pages) => {
   const name = path.posix.basename(footer.rel).split(".")[0].replace(/^_+|[^\w-]/g, "");
-  const brings = new RegExp(`(?:\\binclude\\w*|\\bpartial|\\btemplate|\\brender|\\brequire|\\bparse|\\{\\{\\{?>)[^\\r\\n]*?(?<!\\w)_*${name}(?!\\w)`, "i");
-  return pages.filter((p) => !p.closes && brings.test(fs.readFileSync(p.abs, "latin1"))).length;
+  const brings = new RegExp(`(?:\\binclude\\w*|\\bpartial|\\btemplate|\\bviews?\\b|\\brender|\\brequire|\\bparse|\\{\\{\\{?>)[^\\r\\n]*?(?<!\\w)_*${name}(?!\\w)`, "gi");
+  return pages.filter((p) => !p.closes).reduce((n, p) => n + (fs.readFileSync(p.abs, "latin1").match(brings)?.length ?? 0), 0);
 };
 
 /**

@@ -7,11 +7,12 @@ import path from "node:path";
 import { editFile, mode } from "./files.js";
 import { exists, read } from "./project.js";
 import { closing, quietSwift } from "./quiet.js";
-import { bold, dim, ok, say } from "./ui.js";
+import { bold, dim, ok, say, some } from "./ui.js";
 
 export const PACKAGE_URL = "https://github.com/youasked/youasked";
 const FROM = "0.1.0";
 const OLDEST = 15; // the iOS the package needs
+const APPLICATION = "com.apple.product-type.application";
 
 // ---------------------------------------------------------------- the project file
 
@@ -56,7 +57,7 @@ export function appsIn(/** @type {string} */ text) {
   const settings = (/** @type {any} */ owner) => (all[owner?.buildConfigurationList]?.buildConfigurations ?? []).map((/** @type {string} */ id) => ({ name: all[id]?.name, ...all[id]?.buildSettings }));
   const shared = settings(Object.values(all).find((o) => o.isa === "PBXProject"));
   return Object.entries(all)
-    .filter(([, o]) => o.isa === "PBXNativeTarget" && o.productType === "com.apple.product-type.application")
+    .filter(([, o]) => o.isa === "PBXNativeTarget" && o.productType === APPLICATION)
     .map(([id, o]) => {
       const each = settings(o).map((/** @type {any} */ own) => ({ ...shared.find((/** @type {any} */ s) => s.name === own.name), ...own }));
       const sdks = each.map((/** @type {any} */ s) => String(s.SUPPORTED_PLATFORMS ?? s.SDKROOT ?? "").split(/[\s,]+/).map((sdk) => PLATFORMS[sdk]));
@@ -279,7 +280,7 @@ function inInit(/** @type {string} */ code, /** @type {string} */ plain, /** @ty
 
 /** Does the iPhone app start from an app delegate instead of a SwiftUI App? A watch app next to it says nothing about that. */
 export function isUIKit(/** @type {string} */ cwd) {
-  const files = phoneFiles(cwd) ?? swiftFiles(cwd);
+  const files = phoneCode(cwd)?.own ?? swiftFiles(cwd);
   return files.some((f) => /\bUIApplicationDelegate\b/.test(quietSwift(f.code))) && !files.some((f) => /:\s*App\s*\{/.test(quietSwift(f.code)));
 }
 
@@ -340,15 +341,29 @@ export function addToXcode(/** @type {string} */ cwd, /** @type {import("./files
   return true;
 }
 
-/** The Swift files of the one iPhone app in this folder, and who else compiles each. Null when that can't be told. */
-export function phoneFiles(/** @type {string} */ cwd) {
+/**
+ * The Swift code of the one iPhone app in this folder: `own` are the files it compiles, each with the other targets that
+ * compile it too, and `packed` those of packages in this folder, which no target lists. Null when that can't be told.
+ */
+function phoneCode(/** @type {string} */ cwd) {
   const project = projectFile(cwd);
   const text = project && read(path.join(cwd, project));
   const phone = text ? phoneApp(text) : null;
   if (!phone) return null;
   const targets = targetsOf(text);
-  const files = swiftFiles(cwd).map((f) => ({ ...f, targets: targets(f.rel) })).filter((f) => f.targets.includes(phone.id));
-  return files.length ? files.map((f) => ({ rel: f.rel, code: f.code, shared: f.targets.length > 1 })) : null;
+  const all = objects(text) ?? {};
+  const files = swiftFiles(cwd).map((f) => ({ ...f, targets: targets(f.rel) }));
+  const own = files.filter((f) => f.targets.includes(phone.id)).map((f) => ({ rel: f.rel, code: f.code, others: f.targets.filter((id) => id !== phone.id).map((id) => ({ name: String(all[id].name ?? ""), app: all[id].productType === APPLICATION })) }));
+  const packages = files.filter((f) => path.basename(f.rel) === "Package.swift").map((f) => path.dirname(f.rel) + path.sep);
+  return own.length ? { own, packed: files.filter((f) => !f.targets.length && packages.some((dir) => f.rel.startsWith(dir))) } : null;
+}
+
+/** The app's own file when other targets compile it too: their names, and whether each is an app, for another device then. */
+export function sharedStart(/** @type {string} */ cwd) {
+  const files = phoneCode(cwd)?.own ?? [];
+  const app = appFile(files);
+  const others = files.find((f) => f.rel === app?.rel)?.others ?? [];
+  return app && others.length ? { rel: app.rel, names: others.map((o) => o.name), apps: others.every((o) => o.app) } : null;
 }
 
 /**
@@ -357,13 +372,13 @@ export function phoneFiles(/** @type {string} */ cwd) {
  * @returns {boolean} whether it starts there now
  */
 export function startInApp(/** @type {string} */ cwd, /** @type {string} */ configure, /** @type {import("./files.js").Changes} */ changes) {
-  const files = phoneFiles(cwd) ?? [];
-  const app = appFile(files);
-  if (!app || files.find((f) => f.rel === app.rel)?.shared) return false;
+  const { own, packed } = phoneCode(cwd) ?? { own: [], packed: [] };
+  const app = appFile(own);
+  if (!app || own.find((f) => f.rel === app.rel)?.others.length) return false;
   const setup = [configure];
   if (ownAccent(cwd, path.dirname(app.rel))) setup.push('YouAsked.appearance = Appearance(accent: Color("AccentColor"))');
   // The tabs at the bottom would sit under the button, unless they're the pages of a carousel.
-  const tabs = files.some(({ code }) => /\bTabView\b/.test(quietSwift(code)) && !/\bPageTabViewStyle\b|\.tabViewStyle\(\s*\.page/.test(code));
+  const tabs = [...own, ...packed].some(({ code }) => /\bTabView\b/.test(quietSwift(code)) && !/\bPageTabViewStyle\b|\.tabViewStyle\(\s*\.page/.test(code));
   return editFile(cwd, app.rel, (code) => startApp(code, { setup, modifier: tabs ? ".youAsked(offset: 60)" : ".youAsked()" }), changes);
 }
 
@@ -393,6 +408,19 @@ const textOf = (/** @type {string} */ file) => (exists(file) ? read(file) : "");
 
 const SHOWS = /\.youAsked\s*\(|\bYouAskedHostView\b|\bYA(?:AskBar|FeatureCard|RequestButton|AskAbout|AskForIt|FeatureBoard)\b|\bYouAsked\.open\s*\(/;
 
+const IMPORT = /^[ \t]*(?:@\w+(?:\([^)]*\))?[ \t]+|(?:public|package|internal|fileprivate|private)[ \t]+)*import[ \t]+YouAsked\b/m;
+
+/** The lines of a Swift file that are compiled everywhere, so none between #if and #endif. */
+function outsideIf(/** @type {string} */ code) {
+  let depth = 0;
+  return code.split("\n").filter((line) => {
+    if (/^\s*#if\b/.test(line)) depth++;
+    const outside = !depth;
+    if (/^\s*#endif\b/.test(line)) depth--;
+    return outside;
+  }).join("\n");
+}
+
 /** What an iPhone app that starts YouAsked still needs before anybody sees it. The key in the code says nothing about that. */
 export function missingInSwift(/** @type {string} */ cwd) {
   const files = swiftFiles(cwd).map((f) => ({ rel: f.rel, code: quietSwift(f.code), raw: f.code }));
@@ -408,8 +436,18 @@ export function missingInSwift(/** @type {string} */ cwd) {
     if (!added) out.push(`The YouAsked package isn't in ${names[0]} yet. ${packageSteps(cwd).split("\n")[0]}`);
     else if (all.length && !linked) out.push(`The YouAsked package is in ${names[0]}, but none of its targets has it. In Xcode, add YouAsked to your app under General > Frameworks, Libraries, and Embedded Content.`);
   }
-  const imports = (/** @type {string} */ code) => /^[ \t]*(?:@\w+[ \t]+|public[ \t]+|internal[ \t]+)*import[ \t]+YouAsked\b/m.test(code);
-  const without = files.find((f) => /\bYouAsked\.\w/.test(f.code) && !imports(f.code));
+  // A file that a Mac app or an extension compiles as well, with nothing around the import that keeps it out of there.
+  for (const text of projects) {
+    const all = objects(text) ?? {};
+    const has = (/** @type {string} */ id) => (all[id].packageProductDependencies ?? []).some((/** @type {string} */ dep) => all[dep]?.productName === "YouAsked");
+    if (!Object.keys(all).some(has)) continue;
+    const targets = targetsOf(text);
+    for (const f of files.filter((x) => IMPORT.test(outsideIf(x.code)))) {
+      const lacking = targets(f.rel).filter((id) => !has(id) && !/-test/.test(all[id].productType ?? "")).map((id) => all[id].name);
+      if (lacking.length) out.push(`${f.rel} is part of ${some(lacking, 3)} too, which ${lacking.length > 1 ? "don't" : "doesn't"} have the package, so that won't build. If it's for another device, put what's about YouAsked between #if os(iOS) and #endif. If not, use a condition of your own.`);
+    }
+  }
+  const without = files.find((f) => /\bYouAsked\.\w/.test(f.code) && !IMPORT.test(f.code));
   if (without && !files.some((f) => /@_exported[ \t]+import[ \t]+YouAsked\b/.test(f.code))) out.push(`${without.rel} uses YouAsked without import YouAsked at its top, so it won't build.`);
   if (!files.some((f) => SHOWS.test(f.code))) out.push("Nothing opens the widget yet. Add .youAsked() to your first screen for the round button, or YARequestButton(.row) to your settings.");
   return out;

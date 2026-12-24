@@ -74,7 +74,7 @@ With `--key`, `init` uses that app and creates nothing. If nobody taps **Connect
 | TanStack Start | `@youasked/react` | `.env.local` | Wraps `{children}` in `src/routes/__root.tsx` |
 | Remix, React Router | `@youasked/react` | `.env` | Wraps `<Outlet />` in `app/root.tsx` |
 | Create React App | `@youasked/react` | `.env.local` | Wraps `<App />` in `src/index` |
-| React 16 or 17 | `@youasked/js` | `.env` | Starts the widget at the end of the file that starts your app. This build brings its own renderer, so your React version doesn't matter |
+| React 16 or 17 | `@youasked/js` | As above | Starts the widget at the end of the file that starts your app. This build brings its own renderer, so your React version doesn't matter |
 | Expo, React Native | `@youasked/react-native` | `.env.local` | Installs AsyncStorage and expo-haptics, writes `components/FeatureRequests.tsx` and wraps what `app/_layout.tsx` (or `App.tsx`) returns in it |
 | Vue, Svelte, Angular, plain Vite | `@youasked/js` | `.env` | Starts the widget at the end of the file that starts your app, like `src/main.ts` |
 | SvelteKit, Nuxt | `@youasked/js` | `.env` | Starts it in `src/hooks.client.ts`, or a client plugin |
@@ -90,7 +90,7 @@ With `--key`, `init` uses that app and creates nothing. If nobody taps **Connect
 
 The keys are named `YOUASKED_SECRET_KEY` and `YOUASKED_KEY`, with `NEXT_PUBLIC_`, `VITE_`, `REACT_APP_` or `EXPO_PUBLIC_` in front of the second where a framework asks for it. The publishable one is also written into the code, so a deploy or an EAS build works without setting anything.
 
-`init` never overwrites a value that is already set, and adds the env file to `.gitignore`. After a fresh clone it finds the publishable key in the code and stays with that app, and a widget you've moved somewhere else stays where you put it. A secret key never goes in a file that git has: if your project has its `.env` in git, as Symfony does, the keys go in `.env.local`. Some folders get handed out as they are. Anyone can open the files of a plain HTML site, a WordPress theme or a PHP site without a `public` folder, and Electron and Flutter can pack the whole folder into your app. There the keys are kept in your home folder instead.
+`init` never overwrites a value that is already set, and adds the env file to `.gitignore`. After a fresh clone it finds the publishable key in the code and stays with that app, and a widget you've moved somewhere else stays where you put it. A secret key never goes in a file that git has: if your project has its `.env` in git, as Symfony does, the keys go in `.env.local`. Some folders get handed out as they are. Anyone can open the files of a plain HTML site, a WordPress theme, a PHP site without a `public` folder, or a server project with its `index.html` right at the top. Electron and Flutter can pack the whole folder into your app. There the keys are kept in your home folder instead.
 
 If the package can't be installed, `init` stops before it touches your code, and the next run goes on with the same app. Does your project already have a component called `FeatureRequests`? Then it leaves your code alone and prints what to add, under another name. There's no widget for Flutter or Mac apps yet, and it says so before making anything.
 
@@ -104,7 +104,7 @@ A new app made by `init` starts in [test mode](/docs/test-mode). Claim it with t
 
 1. The publishable key is set (a failure) and the secret key is set (a warning: you only need it for signed-in users and for your agent; `youasked connect` saves it).
 2. In a JavaScript project: the SDK package is in `package.json` and installed.
-3. The widget is in your code, and which file it's in: `<YouAsked>` or `<FeatureRequests>`, a call to `init`, the script tag, or `YouAsked.configure` in Swift and Kotlin. If `init` wrote a component and nothing uses it yet, it says so. The key it uses has to be the one you saved. For an iPhone or Android app it also checks that the package is in your project and that something opens the widget.
+3. The widget is in your code, and which file it's in: `<YouAsked>` or `<FeatureRequests>`, a call to `init`, the script tag, or `YouAsked.configure` in Swift and Kotlin. If `init` wrote a component and nothing uses it yet, it says so. The key it uses has to be the one you saved. In a Next.js app with pages in both `app` and `pages`, it tells you if only one of them has it. For an iPhone or Android app it also checks that the package is in your project, that something opens the widget, and that a file you share with a Mac app or an extension still builds there.
 4. The API accepts the publishable key, and whether the app is live or in test mode.
 5. The API accepts the secret key.
 6. With `--send`: a real request goes through. It sends one the way the widget does on `localhost`, reads it back with your secret key and removes it. The request is private, so it never shows on a public board. If you connected Telegram, Slack or Discord, you'll get the usual ping.

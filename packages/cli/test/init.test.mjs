@@ -9,7 +9,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { runBy } from "../src/api.js";
 import { detectAuth } from "../src/auth.js";
-import { canConnect } from "../src/connect.js";
+import { canConnect, connect } from "../src/connect.js";
 import { addImport, wrapRoot } from "../src/files.js";
 import { parseJsonc, wrapOnce } from "../src/init.js";
 import { findLook } from "../src/look.js";
@@ -33,7 +33,10 @@ const server = http.createServer(async (req, res) => {
   if (req.url === "/v1/config") return send(200, { mode: "test" });
   if (req.url === "/v1/admin/app") return send(200, { name: "Plantpal", claimUrl: "https://app.youasked.dev/claim?token=claim_again" });
   if (req.url === "/v1/cli") return send(200, { dashboard: "https://app.youasked.dev" });
-  if (req.url === "/v1/cli/token") return send(200, { app: { id: "app_1", name: "Plantpal", publicKey: calls.at(-1)?.body.code === "other" ? "ya_pub_other" : "ya_pub_mine" }, secretKey: "ya_sec_mine" });
+  if (req.url === "/v1/cli/token") {
+    const code = calls.at(-1)?.body.code;
+    return send(200, { app: { id: "app_1", name: "Plantpal", publicKey: code === "old" ? undefined : code === "other" ? "ya_pub_other" : "ya_pub_mine" }, secretKey: "ya_sec_mine" });
+  }
   if (req.url === "/v1/requests") return send(201, { request: { id: "req_1", number: 1 } });
   if (req.url === "/v1/admin/requests/req_1") return send(200, { ok: true });
   send(404, { error: "not_found" });
@@ -390,7 +393,11 @@ test("nothing secret goes in a folder that gets handed out: a website's, or one 
     "php-root": [{ "public/index.php": doc(), "src/db.php": "<?php" }, true, /to \.env/],
     "html-python": [{ "index.html": doc(), "requirements.txt": "requests\n" }, false, /can end up on your website/],
     "html-go": [{ "home.html": doc(), "go.mod": "module x\n" }, false, /can end up on your website/],
-    "flask-root": [{ "index.html": doc(), "requirements.txt": "flask\n" }, true, /to \.env/],
+    "flask-root": [{ "index.html": doc(), "app.py": "from flask import Flask\n" }, false, /can end up on your website/],
+    "flask-templates": [{ "templates/index.html": doc(), "requirements.txt": "flask\n" }, true, /to \.env/],
+    "express-root": [{ "package.json": { dependencies: { express: "5" } }, "index.html": doc() }, true, /to \.env/],
+    "php-react": [{ "package.json": { dependencies: { react: "19", "react-dom": "19" } }, "index.php": doc(), "src/index.jsx": "createRoot(el).render(<App />);\n" }, false, /can end up on your website/],
+    "php-theme": [{ "home.php": doc(), "html/index.html": doc() }, false, /can end up on your website/],
     forge: [{ "package.json": { devDependencies: { electron: "38" } }, "src/index.html": doc(), "src/index.js": "" }, false, /Found an Electron app[\s\S]*because anything in this folder can end up inside your app/],
     electron: [{ "package.json": { devDependencies: { electron: "38" } }, "index.html": doc(), "main.js": "" }, false, /Found an Electron app[\s\S]*can end up inside your app/],
     "electron-vite": [{ "package.json": vite, ...main }, false, /can end up inside your app/],
@@ -422,7 +429,36 @@ test("nothing secret goes in a folder that gets handed out: a website's, or one 
   assert.match(asked.out, /Connected to Plantpal\. The key is in .*mine\.env, outside this folder/);
   assert.ok(!Object.values(snapshot(web)).some((text) => text.includes("ya_sec_")));
   assert.match((await run(web, ["doctor"])).out, /YOUASKED_SECRET_KEY is set/);
+  // Connected before there's a widget, which is what `watch` does: both keys are kept, and `init` goes on with them. A
+  // server that doesn't say which app it is gives no name to the file, and the secret key never does.
+  for (const [code, file, kept] of [["one-time", /^mine\.env$/, "YOUASKED_KEY=ya_pub_mine\nYOUASKED_SECRET_KEY=ya_sec_mine\n"], ["old", /^folder-\w{12}\.env$/, "YOUASKED_SECRET_KEY=ya_sec_mine\n"]]) {
+    const site = project(`open-first-${code}`, { "index.html": doc() });
+    const env = { XDG_CONFIG_HOME: path.join(root, `home-first-${code}`), YOUASKED_NO_BROWSER: "1" };
+    const was = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+    const log = console.log;
+    Object.assign(process.env, env);
+    console.log = (/** @type {string} */ said) => {
+      const link = /https:\/\/\S+\/connect-cli\?\S+/.exec(said)?.[0];
+      const q = link && new URL(link).searchParams;
+      if (q) fetch(`http://127.0.0.1:${q.get("port")}/done?${new URLSearchParams({ state: q.get("state") ?? "", code: String(code) })}`, { redirect: "manual" });
+    };
+    try {
+      await connect({ api, dashboard: "https://app.youasked.dev", cwd: site, file: "" });
+    } finally {
+      console.log = log;
+      for (const [k, v] of Object.entries(was)) v === undefined ? delete process.env[k] : (process.env[k] = v);
+    }
+    const [name] = fs.readdirSync(path.join(env.XDG_CONFIG_HOME, "youasked"));
+    assert.match(name, /** @type {RegExp} */ (file));
+    assert.equal(fs.readFileSync(path.join(env.XDG_CONFIG_HOME, "youasked", name), "utf8"), `# These keys belong to ${site}\n${kept}`);
+    if (code === "one-time") {
+      assert.match((await run(site, ["init", "--yes"], { env })).out, /Using your existing app/);
+      assert.match(snapshot(site)["index.html"], /ya_pub_mine/);
+    }
+  }
 
+  const work = project("open-dart", { "pubspec.yaml": "name: _\nenvironment:\n  flutter: 3.40.0\nworkspace:\n  - apps/mobile\n", "apps/mobile/pubspec.yaml": "dependencies:\n  flutter:\n    sdk: flutter\n", "apps/web/package.json": { dependencies: { next: "16" } } });
+  assert.match((await run(work, ["init", "--yes"])).out, /cd apps\/web && npx youasked init/);
   const flutter = project("open-flutter", { "pubspec.yaml": "dependencies:\n  flutter:\n    sdk: flutter\nflutter:\n  assets:\n    - .env\n", "web/index.html": doc(), "ios/Runner.xcodeproj/project.pbxproj": "" });
   const none = await run(flutter, ["init", "--yes"]);
   assert.deepEqual([none.code, calls.length], [1, 0]);
@@ -516,6 +552,9 @@ test("emails and exports are left alone, whatever they're called, and a page abo
     "email-marketing.html": doc().replace("</head>", '<link rel="stylesheet" href="style.css"></head>'),
     "orders.php": `<?php if (isset($_POST["export"])) { header('Content-Disposition: attachment; filename="a.xls"'); exit; } // } ?>\n${doc()}`,
     "email_confirm.html": doc(),
+    "welcomeMail.html": doc(),
+    "passwordResetMailer.html": doc(),
+    "EMAIL.html": doc(),
     "VerifyEmail.html": doc().replace("</head>", '<link href="https://fonts.googleapis.com/css?family=Inter" rel="stylesheet"></head>'),
     "email_templates/welcome.html": doc(),
     "emailTemplates/reset.html": doc(),
@@ -538,6 +577,11 @@ test("a footer only counts when most pages end with it", async () => {
   const most = project("foot-most", { ...pages, "views/about.ejs": doc(), ...Object.fromEntries(["a", "b"].map((n) => [`views/${n}.ejs`, "<body>\n<%- include('partials/footer') %>\n"])) });
   await run(most, ["init", "--yes"]);
   assert.deepEqual(has(most), ["views/partials/footer.ejs"]);
+  // CodeIgniter's controllers put the pages together, so the footer is named there.
+  const show = ["home", "shop", "cart"].map((n) => `  function ${n}() {\n    $this->load->view('header');\n    $this->load->view('${n}');\n    $this->load->view('footer');\n  }\n`).join("");
+  const mvc = project("foot-mvc", { "composer.json": "{}", "application/controllers/Shop.php": `<?php class Shop extends CI_Controller {\n${show}}\n`, "application/views/footer.php": "</main>\n</body>\n</html>\n", "application/views/login.php": doc(), "application/views/print.php": doc() });
+  await run(mvc, ["init", "--yes"]);
+  assert.deepEqual(has(mvc), ["application/views/footer.php"]);
 });
 
 test("JSF templates stay valid XML, and Dropbox's button isn't ours", async () => {
@@ -597,6 +641,20 @@ test("when the package can't be installed, the code stays as it was, and the nex
   assert.ok(!calls.some((c) => c.url === "/v1/signup"));
   assert.match(snapshot(dir)["app/layout.tsx"], /<FeatureRequests>/);
   assert.match(fine.out, /claim\?token=claim_xyz/, "the link is there again while nobody has claimed it");
+  // Where the keys can't be in the folder, they're found by its name: Electron, Flutter, and PHP that shows no whole page.
+  fs.writeFileSync(path.join(bin, "npm"), "#!/bin/sh\nexit 1\n");
+  const electron = project("no-install-electron", { "package.json": { dependencies: { react: "19" }, devDependencies: { vite: "7", electron: "38" } }, "src/main.jsx": 'import App from "./App";\ncreateRoot(el).render(<App />);\n' });
+  const flutter = project("no-install-flutter", { "pubspec.yaml": "dependencies:\n  flutter:\n    sdk: flutter\n" });
+  const php = project("no-install-php", { "index.php": "<?php require 'boot.php';\n", "a.php": doc() + doc(), "app.py": "" });
+  for (const [where, args] of /** @type {[string, string[]][]} */ ([[electron, []], [flutter, ["--keys-only"]], [php, ["--keys-only"]]])) {
+    calls.length = 0;
+    await run(where, ["init", "--yes", ...args], { env });
+    assert.equal(calls.filter((c) => c.url === "/v1/signup").length, 1, where);
+    const second = await run(where, ["init", "--yes", ...args], { env });
+    assert.match(second.out, /Using your existing app/, where);
+    assert.ok(!calls.some((c) => c.url === "/v1/signup"), where);
+    assert.doesNotMatch((await run(where, ["doctor"], { env })).out, /Run npx youasked init/, where);
+  }
 });
 
 test("an older React gets the build that brings its own, because our package needs 18", async () => {
@@ -609,6 +667,13 @@ test("an older React gets the build that brings its own, because our package nee
   const old = project("next-12", { "package.json": { dependencies: { next: "12", react: "17.0.2", "react-dom": "17.0.2" } }, "pages/_app.js": "export default function App({ Component, pageProps }) {\n  return <Component {...pageProps} />;\n}\n", "public/google123.html": doc() });
   const said = await run(old, ["init", "--yes", "--no-install"]);
   assert.match(said.out, /Found Next\.js with React 17[\s\S]*pages\/_app[\s\S]*useEffect\(\(\) => \{\s+(?:│ )?\s*import\("@youasked\/js"\)/);
+  // One that an earlier version set up goes on with the keys it has.
+  const before = project("react-17-before", { "package.json": { dependencies: { react: "17.0.2", "react-dom": "17.0.2", "react-scripts": "4", "@youasked/js": "0.7.2" } }, "src/index.js": start, ".gitignore": ".env.local\n", ".env.local": "REACT_APP_YOUASKED_KEY=ya_pub_abc\nYOUASKED_SECRET_KEY=ya_sec_def\n" });
+  const on = await run(before, ["init", "--yes"]);
+  assert.equal(on.code, 0, on.out);
+  assert.match(on.out, /Using your existing app/);
+  assert.match(snapshot(before)["src/index.js"], /youasked\.init\(\{ appKey: "ya_pub_abc"/);
+  assert.equal(snapshot(before)[".env"], undefined);
   assert.equal(detectProject(project("react-both", { "package.json": { dependencies: { react: "^16.8 || ^17 || ^18", vite: "5" } } }))?.kind, "vite");
 });
 
@@ -632,7 +697,19 @@ test("a FeatureRequests of the project's own isn't taken for ours", async () => 
   assert.equal(snapshot(expo)["components/FeatureRequests.tsx"], undefined);
   const both = project("own-both", next({ "app/layout.tsx": `import { FeatureRequests } from "../lib/feature-requests";\n${LAYOUT.replace("{children}", "<FeatureRequests>{children}</FeatureRequests>")}`, "lib/feature-requests.tsx": 'export function FeatureRequests({ children }) {\n  return <YouAsked appKey="ya_pub_abc">{children}</YouAsked>;\n}\n', "components/feature-requests.tsx": own, "app/roadmap/page.tsx": page }));
   const wiring = findWiring(/** @type {any} */ (detect(both)));
-  assert.deepEqual([wiring.used, wiring.theirs, wiring.idle], [["app/layout.tsx"], ["components/feature-requests.tsx"], false]);
+  assert.deepEqual([wiring.used, wiring.theirs, wiring.idle], [["app/layout.tsx"], [], false]);
+  // A page of theirs that comes later changes nothing, and neither does loading ours only when it's needed.
+  const later = project("own-later", next());
+  await run(later, ["init", "--yes", "--no-install"]);
+  fs.mkdirSync(path.join(later, "app/admin"));
+  fs.writeFileSync(path.join(later, "app/admin/page.tsx"), "export default function FeatureRequests() {\n  return <table />;\n}\n");
+  const again = await run(later, ["init", "--yes", "--no-install"]);
+  assert.doesNotMatch(again.out, /of its own|YouAskedWidget/);
+  assert.match((await run(later, ["doctor"])).out, /The widget is in components\/feature-requests\.tsx/);
+  for (const load of ['dynamic(() => import("@/components/feature-requests").then((m) => m.FeatureRequests), { ssr: false })', 'React.lazy(async () => ({ default: (await import("../components/feature-requests")).FeatureRequests }))']) {
+    fs.writeFileSync(path.join(later, "app/layout.tsx"), `const FeatureRequests = ${load};\n${LAYOUT.replace("{children}", "<FeatureRequests>{children}</FeatureRequests>")}`);
+    assert.deepEqual(findWiring(/** @type {any} */ (detect(later))).used, ["app/layout.tsx"], load);
+  }
 });
 
 test("Next.js halfway between its two routers: the widget is in both", async () => {
@@ -651,6 +728,31 @@ test("Next.js halfway between its two routers: the widget is in both", async () 
   const left = project("next-left", next({ "pages/_error.tsx": "", "pages/api/hi.js": "" }));
   await run(left, ["init", "--yes", "--no-install"]);
   assert.equal(snapshot(left)["pages/_app.tsx"], undefined);
+  // Two layouts, and it's not for us to pick one: doctor doesn't call that done. An _app with more on its line is fine.
+  const html = '<html><body>{children}</body></html>';
+  const layouts = project("next-two", next({ "app/layout.tsx": undefined, "app/(a)/layout.tsx": LAYOUT, "app/(b)/layout.tsx": LAYOUT, "pages/old.tsx": "", "pages/_app.tsx": APP.replace("{...pageProps}", "{...pageProps} key={router.asPath}") }));
+  assert.ok(LAYOUT.includes(html.slice(0, 5)));
+  await run(layouts, ["init", "--yes", "--no-install"]);
+  assert.match(snapshot(layouts)["pages/_app.tsx"], /<FeatureRequests><Component \{\.\.\.pageProps\} key=\{router\.asPath\} \/><\/FeatureRequests>/);
+  const half = await run(layouts, ["doctor"]);
+  assert.match(half.out, /Your pages in app\/ don't have it yet\. Put <FeatureRequests> around \{children\} in your root layout[\s\S]*Works, but not on every page yet/);
+  // The _app goes where Next.js looks for it, under the name it wants.
+  const src = project("next-src", next({ "src/pages/nothing.txt": "", "pages/about.tsx": "" }));
+  await run(src, ["init", "--yes", "--no-install"]);
+  assert.deepEqual(Object.keys(snapshot(src)).filter((f) => f.includes("_app")), ["pages/_app.tsx"]);
+  const ended = project("next-ended", next({ "pages/about.page.tsx": "", "pages/_app.page.tsx": APP, "pages/_app.test.tsx": "" }));
+  await run(ended, ["init", "--yes", "--no-install"]);
+  assert.match(snapshot(ended)["pages/_app.page.tsx"], /<FeatureRequests><Component/);
+  for (const [ends, file] of [['["page.tsx", "page.ts"]', "pages/_app.page.tsx"], ['["mdx", "tsx"]', "pages/_app.tsx"], ['["tsx", "ts"].map((e) => `page.${e}`)', undefined]]) {
+    const named = project("next-ends", next({ "pages/about.page.tsx": "", "next.config.ts": `export default { pageExtensions: ${ends} };\n` }));
+    await run(named, ["init", "--yes", "--no-install"]);
+    assert.deepEqual(Object.keys(snapshot(named)).filter((f) => f.includes("_app")), [file].filter(Boolean), ends);
+    fs.rmSync(named, { recursive: true });
+  }
+  // In an Electron app there's no server to sign anybody on, so no route that would wait for a key.
+  const desk = project("next-electron", next({ "package.json": { dependencies: { next: "16", react: "19", "@clerk/nextjs": "6" }, devDependencies: { electron: "38" } } }));
+  await run(desk, ["init", "--yes", "--no-install"]);
+  assert.ok(!Object.keys(snapshot(desk)).some((f) => f.includes("identity")));
   // Only an API or a sitemap in app/, and every page in pages/.
   assert.equal(detectProject(project("next-api", { "package.json": { dependencies: { next: "16" } }, "app/api/hi/route.js": "", "pages/index.tsx": "" }))?.kind, "next-pages");
 });
@@ -780,6 +882,8 @@ test("phone apps: the steps carry the key, and doctor finds it in the code", asy
   const checked = await run(ios, ["doctor", "--send"]);
   assert.equal(checked.code, 0, checked.out);
   assert.match(checked.out, /The widget starts in Ember\/EmberApp\.swift/);
+  fs.writeFileSync(path.join(ios, "Ember/EmberApp.swift"), swift.replace("import", "@preconcurrency private import"));
+  assert.match((await run(ios, ["doctor"])).out, /All good/);
   // The key in the code is one thing. Without the import, the package or anything that opens it, nobody sees a widget.
   for (const [code, project, says] of /** @type {[string, string, RegExp][]} */ ([
     [swift.replace("import YouAsked\n", ""), "", /Ember\/EmberApp\.swift uses YouAsked without import YouAsked/],
@@ -805,6 +909,13 @@ test("phone apps: the steps carry the key, and doctor finds it in the code", asy
   fs.appendFileSync(start, "setContent { YouAskedHost { AppContent() } }\n");
   fs.writeFileSync(path.join(android, "app/build.gradle.kts"), 'implementation("com.github.youasked:youasked:0.1.0")');
   assert.match((await run(android, ["doctor"])).out, /The widget starts in app\/src\/main\/java\/App\.kt\n[\s\S]*All good/);
+  for (const list of ["gradle/dependencies.gradle", "buildSrc/src/main/kotlin/Libs.kt"]) {
+    fs.writeFileSync(path.join(android, "app/build.gradle.kts"), "implementation(Libs.youasked)\n".replace("youasked", "asks"));
+    fs.mkdirSync(path.dirname(path.join(android, list)), { recursive: true });
+    fs.writeFileSync(path.join(android, list), 'const val asks = "com.github.youasked:youasked:0.1.0"\n');
+    assert.match((await run(android, ["doctor"])).out, /All good/, list);
+    fs.rmSync(path.join(android, list));
+  }
 });
 
 /** An id in that file. */
@@ -958,12 +1069,18 @@ test("an Xcode project gets the package and the code, and the steps when that's 
   assert.match(snapshot(wrist)["Ember/EmberApp.swift"], /YouAsked\.configure[\s\S]*\.youAsked\(\)\n/);
   assert.doesNotMatch(snapshot(wrist)["Watch/WatchApp.swift"], /YouAsked/);
 
+  // Its screens can sit in a package of its own, tabs and all.
+  const apiece = project("ember-packed", { ...files, "Ember/RootView.swift": "", "Kit/Package.swift": "", "Kit/Sources/Kit/Tabs.swift": files["Ember/RootView.swift"] });
+  await run(apiece, ["init", "--yes"]);
+  assert.match(snapshot(apiece)["Ember/EmberApp.swift"], /\.youAsked\(offset: 60\)/);
+
   // Two apps in one project, one that XcodeGen makes, a UIKit app, one whose first screen depends on something, one
   // for the Mac too, and one for an iOS we don't support.
   const steps = /In Xcode, choose File > Add Package Dependencies…, paste https:\/\/github\.com\/youasked\/youasked/;
   const two = project("ember-two", { ...files, "Ember.xcodeproj/project.pbxproj": xcode(["Ember", "Other"]) });
   // The app's start is compiled into a share sheet too, or not into the app at all.
   const shared = project("ember-shared", { ...files, "Ember.xcodeproj/project.pbxproj": xcode(["Ember", "ShareExtension"], undefined, t("A", 1)) });
+  const wrists = project("ember-wrists", { ...files, "Ember.xcodeproj/project.pbxproj": xcode(["Ember", "Watch"], undefined, t("A", 1)) });
   const apart = project("ember-apart", { ...files, "Ember.xcodeproj/project.pbxproj": xcode(["Ember"], undefined, t("A", 0)) });
   const gen = project("ember-gen", { ...files, "project.yml": "targets:\n  Ember: {}\n" });
   const uikit = project("ember-uikit", { "Ember.xcodeproj/project.pbxproj": xcode(), "Ember/AppDelegate.swift": "@main class AppDelegate: UIResponder, UIApplicationDelegate {}" });
@@ -975,7 +1092,8 @@ test("an Xcode project gets the package and the code, and the steps when that's 
     [gen, false, /project\.yml and run it again:\n[\s\S]*- package: YouAsked/],
     [uikit, true, /didFinishLaunchingWithOptions[\s\S]*UIHostingController\(rootView: YAFeatureBoard\(\)\)/],
     [either, true, /Configure once and add the modifier to your root view/],
-    [shared, true, /Configure once and add the modifier to your root view/],
+    [shared, true, /Ember\/EmberApp\.swift is part of ShareExtension too, which doesn't have the package\. So I haven't touched it[\s\S]*These lines have to stay out of ShareExtension: put them between #if and #endif/],
+    [wrists, true, /Ember\/EmberApp\.swift is part of Watch too[\s\S]*The #if keeps it out of Watch:\s+(?:│ )?#if os\(iOS\)/],
     [apart, true, /Configure once and add the modifier to your root view/],
     [both, false, /your app runs on the Mac too: under General[\s\S]*#if os\(iOS\)\s+(?:│ )?import YouAsked/],
     [old, false, /It needs iOS 15, and Ember still supports iOS 14/],
@@ -989,6 +1107,13 @@ test("an Xcode project gets the package and the code, and the steps when that's 
     for (const f of Object.keys(before)) if (f.endsWith(".swift")) assert.equal(after[f], before[f]);
   }
   assert.equal(addPackage("{ objects = { }; }"), null);
+  // Done by hand all the same, or by an earlier version: doctor sees that it can't build, and not when an #if is there.
+  const start = path.join(wrists, "Ember/EmberApp.swift");
+  fs.writeFileSync(start, snapshot(dir)["Ember/EmberApp.swift"]);
+  const broken = await run(wrists, ["doctor"]);
+  assert.match(broken.out, /Ember\/EmberApp\.swift is part of Watch too, which doesn't have the package, so that won't build[\s\S]*1 problem found/);
+  fs.writeFileSync(start, snapshot(dir)["Ember/EmberApp.swift"].replace("import YouAsked\n", "#if os(iOS)\nimport YouAsked\n#endif\n"));
+  assert.match((await run(wrists, ["doctor"])).out, /All good/);
 
   // The Mac on its own has no widget, so nothing is made.
   calls.length = 0;
@@ -1170,8 +1295,7 @@ test("React code that only looks finished isn't wrapped halfway", () => {
   const root = (/** @type {string} */ last, inner = "<Main />") => `export default function App() {\n  return (\n    <Nav>\n      ${inner}\n    </Nav>${last}\n  );\n}\n`;
   const inside = (/** @type {string} */ last, inner = "<Main />") => `export default function App() {\n  return (\n    <FeatureRequests>\n      <Nav>\n        ${inner}\n      </Nav>\n    </FeatureRequests>${last}\n  );\n}\n`;
   assert.equal(wrapRoot(root(" // not <Main>")), inside(" // not <Main>"));
-  const said = "<Text>Don't</Text><Text style={{ a: 'x' }}>{f('(')}</Text>";
-  assert.equal(wrapRoot(root("", said)), inside("", said));
+  for (const said of ["<Text>Don't</Text><Text style={{ a: 'x' }}>{f('(')}</Text>", "<Text>{user.name}'s plants, <B>Mia</B>'s too</Text>{ready ? <Ok say='(' /> : <Spinner />}"]) assert.equal(wrapRoot(root("", said)), inside("", said));
 });
 
 test("React apps that start with a router, TanStack Start's root, or a component of any name get the widget too", async () => {

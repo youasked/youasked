@@ -4,7 +4,7 @@ import { DEFAULT_API, checkMode, checkSecretKey, roundTrip } from "./api.js";
 import { detect, exists, HANDED_OUT, hasDependency, inGit, readEnv, savedClaimLink, shown, unrecognised } from "./project.js";
 import { bad, bold, cyan, dim, ok, say, warn } from "./ui.js";
 import { findPolicy } from "./wire.js";
-import { envFileOf, findWiring, missingInKotlin } from "./wiring.js";
+import { envFileOf, findWiring, halfWithout, missingInKotlin } from "./wiring.js";
 import { missingInSwift } from "./xcode.js";
 
 /** Env values from the project's env files, then the real environment. A site carries its publishable key in its pages. */
@@ -60,10 +60,12 @@ export async function doctor({ flags, cwd }) {
 
   const more = p.site ? wiring.own.length - 1 : 0;
   const missing = !wired ? [] : p.kind === "ios" ? missingInSwift(cwd) : p.kind === "android" ? missingInKotlin(cwd) : [];
+  const half = halfWithout(p, wiring);
   if (wiring.idle) fail(`${wiring.own[0]} isn't used anywhere yet, so nobody sees the widget. Put <FeatureRequests> from it around your app, where the app starts.`);
   else if (wired) {
     ok(`The widget ${p.kind === "ios" || p.kind === "android" ? "starts" : "is"} in ${wired.file}${more ? ` and ${more} more` : ""}`);
     missing.forEach(fail);
+    if (half) warn(`Your pages in ${half}/ don't have it yet. Put <FeatureRequests> around ${half.endsWith("app") ? "{children} in your root layout" : `<Component {...pageProps} /> in ${half}/_app`}.`);
   }
   else {
     unseen = true;
@@ -103,7 +105,7 @@ export async function doctor({ flags, cwd }) {
     }
   } else if (!failures) say(`  ${dim("Add --send to send a real test request and remove it again.")}`);
 
-  say(failures ? `\n  ${failures} problem${failures === 1 ? "" : "s"} found.\n` : unseen ? `\n  Your keys work. Whether the widget shows is something I couldn't see from here.\n` : `\n  All good.\n`);
+  say(failures ? `\n  ${failures} problem${failures === 1 ? "" : "s"} found.\n` : unseen ? `\n  Your keys work. Whether the widget shows is something I couldn't see from here.\n` : half ? `\n  Works, but not on every page yet: see the ! above.\n` : `\n  All good.\n`);
   if (failures) process.exitCode = 1;
 }
 

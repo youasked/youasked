@@ -5,7 +5,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { DEFAULT_API } from "./api.js";
-import { detect, ensureIgnored, homeEnvFor, inGit, readEnv, shown, upsertEnv } from "./project.js";
+import { detect, ensureIgnored, forFolder, homeEnvFor, inGit, readEnv, shown, upsertEnv } from "./project.js";
 import { bad, bold, cyan, dim, ok, say, warn } from "./ui.js";
 import { envFileOf, findWiring } from "./wiring.js";
 
@@ -42,12 +42,12 @@ const page = (/** @type {string} */ title, /** @type {string} */ text) =>
   `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><body style="font:16px/1.5 system-ui;display:grid;place-content:center;min-height:90vh;text-align:center;padding:24px"><h1 style="font-size:22px;margin:0 0 6px">${title}</h1><p style="margin:0;color:#667">${text}</p>`;
 
 /**
- * @param {{ api: string, dashboard: string, cwd: string, file?: string, publicKey?: string, only?: boolean, signal?: AbortSignal, from?: "watch" | "init" }} opts
+ * @param {{ api: string, dashboard: string, cwd: string, file?: string, publicKey?: string, keyVar?: string, only?: boolean, signal?: AbortSignal, from?: "watch" | "init" }} opts
  *   only: it has to be the app `publicKey` belongs to, because this project already uses that key. file: "" for a file in
- *   the home folder, named after the app that gets picked.
+ *   the home folder, named after the app that gets picked. The publishable key goes in there too, as `keyVar`.
  * @returns {Promise<string>} the secret key
  */
-export async function connect({ api, dashboard, cwd, file = ".env.local", publicKey, only = false, signal, from = "watch" }) {
+export async function connect({ api, dashboard, cwd, file = ".env.local", publicKey = "", keyVar = "YOUASKED_KEY", only = false, signal, from = "watch" }) {
   if (inGit(cwd, file)) {
     throw new Error(`${file} is committed to git here, so I won't save a key in it. Put ${SECRET} in an env file that git ignores.`);
   }
@@ -101,11 +101,14 @@ export async function connect({ api, dashboard, cwd, file = ".env.local", public
   signal?.addEventListener("abort", quit, { once: true });
   try {
     const { key, name, app } = await result;
-    const to = file || homeEnvFor(app || publicKey || key.replace("ya_sec_", ""));
-    if (path.isAbsolute(to)) fs.mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
+    const pub = app || publicKey;
+    // A server of an earlier version doesn't say which app it is. Then the file is named after the folder.
+    const to = file || homeEnvFor(pub || `folder-${crypto.createHash("sha256").update(cwd).digest("hex").slice(0, 12)}`);
+    const outside = path.isAbsolute(to);
+    if (outside) fs.mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
     else ensureIgnored(cwd, to);
-    upsertEnv(path.resolve(cwd, to), { [SECRET]: key });
-    ok(`Connected to ${name}. The key is in ${shown(to)}, ${path.isAbsolute(to) ? "outside this folder" : "which git ignores"}.\n`);
+    upsertEnv(path.resolve(cwd, to), { ...(outside && pub ? { [keyVar]: pub } : {}), [SECRET]: key }, outside ? forFolder(cwd) : "");
+    ok(`Connected to ${name}. The key is in ${shown(to)}, ${outside ? "outside this folder" : "which git ignores"}.\n`);
     return key;
   } finally {
     clearTimeout(timer);
@@ -127,7 +130,7 @@ export async function connectCommand({ flags, cwd }) {
     const dashboard = await dashboardOf(api);
     if (!dashboard) throw new Error(`Couldn't reach ${api}. Check your connection and try again.`);
     const publicKey = findPublicKey([cwd], ENV_FILES);
-    await connect({ api, dashboard, cwd, file, publicKey, only: Boolean(publicKey), from: "init" });
+    await connect({ api, dashboard, cwd, file, publicKey, keyVar: project?.keyVar, only: Boolean(publicKey), from: "init" });
   } catch (err) {
     bad(err instanceof Error ? err.message : String(err));
     process.exitCode = 1;
@@ -195,5 +198,5 @@ export async function projectKey({ api, cwd, root, signal }) {
   if (!dashboard) throw new Error(`Couldn't reach ${api}. Check your connection and try again.`);
   const p = detect(cwd);
   const file = p?.open ? envFileOf(p) : ".env.local";
-  return { key: await connect({ api, dashboard, cwd, file, publicKey: findPublicKey([cwd, root], ENV_FILES), signal }), dashboard };
+  return { key: await connect({ api, dashboard, cwd, file, publicKey: findPublicKey([cwd, root], ENV_FILES), keyVar: p?.keyVar, signal }), dashboard };
 }

@@ -22,6 +22,9 @@ export const warn = (/** @type {string} */ s) => say(`  ${yellow("!")} ${s}`);
 export const bad = (/** @type {string} */ s) => say(`  ${red("✗")} ${s}`);
 export const step = (/** @type {string} */ s) => say(`\n${bold(s)}`);
 
+/** A list of names, cut short when it's a long one. */
+export const some = (/** @type {string[]} */ names, max = 5) => (names.length > max ? `${names.slice(0, max).join(", ")} and ${names.length - max} more` : names.join(", "));
+
 /** Prints a block of code the user should paste somewhere, indented and dimmed in the margin. */
 export function codeBlock(/** @type {string} */ code) {
   for (const line of code.replace(/\n$/, "").split("\n")) say(`    ${dim("│")} ${line}`);
