@@ -128,7 +128,9 @@ The first command saves the answer in your home folder, not in your project, bec
 - **`publicKey`** goes in your code, in [step 4](#install) and [step 5](#provider).
 - **`claimUrl`** turns the app on for your users. Give it to the developer, because nobody else has it.
 
-`secretKey` is only for a server that [signs people in](#identity). If it says `too_many_apps`, too many came from your network today: make the app [in the dashboard](https://app.youasked.dev/start) instead.
+`secretKey` is only for a server that [signs people in](#identity).
+
+If you see `too_many_apps` instead, too many test apps were made from your network today. Make yours [in the dashboard](https://app.youasked.dev/start).
 
 ## 4. Install the package {#install}
 
