@@ -55,6 +55,36 @@ export async function checkMode(/** @type {string} */ api, /** @type {string} */
   }
 }
 
+/**
+ * The whole way round, without a browser: sends a request the way the widget does on localhost, reads it back as the
+ * team, and removes it. It's private, so nobody sees it on a public board, and always from the same test person.
+ * @returns {Promise<{ ok: true, number: number } | { ok: false, step: "send" | "read" | "remove", why: string }>}
+ */
+export async function roundTrip(/** @type {string} */ api, /** @type {string} */ pub, /** @type {string} */ sec) {
+  const team = { authorization: `Bearer ${sec}` };
+  const call = async (/** @type {string} */ path, /** @type {RequestInit} */ init) => {
+    try {
+      const res = await fetch(`${api}${path}`, { ...init, signal: AbortSignal.timeout(20_000) });
+      const body = /** @type {any} */ (await res.json().catch(() => ({})));
+      return res.ok ? { body } : { why: `${res.status} ${body.message ?? body.error ?? ""}`.trim() };
+    } catch (err) {
+      return { why: err instanceof Error ? err.message : String(err) };
+    }
+  };
+  const sent = await call("/v1/requests", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-youasked-key": pub, "x-youasked-anon": "youasked-doctor", "x-youasked-dev": "1" },
+    body: JSON.stringify({ title: "Test request from npx youasked doctor", body: "Sent to check the setup. It removes itself.", private: true }),
+  });
+  const made = sent.body?.request;
+  if (!made?.id) return { ok: false, step: "send", why: sent.why ?? "no request came back" };
+  const seen = await call(`/v1/admin/requests/${made.id}`, { headers: team });
+  const gone = await call(`/v1/admin/requests/${made.id}`, { method: "DELETE", headers: team });
+  if (seen.why) return { ok: false, step: "read", why: seen.why };
+  if (gone.why) return { ok: false, step: "remove", why: gone.why };
+  return { ok: true, number: made.number };
+}
+
 /** true = valid, false = rejected, null = couldn't reach the API. */
 export async function checkPublicKey(/** @type {string} */ api, /** @type {string} */ key) {
   const mode = await checkMode(api, key);

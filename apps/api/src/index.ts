@@ -36,7 +36,7 @@ import { count } from "./counts";
 import build from "./build";
 import listening, { runListening } from "./listening";
 import { telegramConnect } from "./telegram-bot";
-import signup from "./signup";
+import signup, { forgetAddresses } from "./signup";
 import hooks, { sendDigests } from "./hooks";
 import { appUserId, cleanText, decodeBase64Url, newId, replierName, safeEqual, similarity, verifySignature } from "./lib";
 import { deliver, handleEmail, inboundProof, inboxAddress, inboxDomain, logAddress, newInboxToken, type SetupMessage } from "./inbox";
@@ -1609,7 +1609,7 @@ async function sweepUploads(env: Env): Promise<void> {
 
 async function tick(env: Env, at: Date) {
   const daily = at.getUTCHours() === 2 && at.getUTCMinutes() >= 30 && at.getUTCMinutes() < 40;
-  await Promise.all([sweepDeliveries(env, daily), sealTelegramTokens(env), wakeDue(env), ...(daily ? [runListening(env), sweepUploads(env)] : [])]);
+  await Promise.all([sweepDeliveries(env, daily), sealTelegramTokens(env), wakeDue(env), ...(daily ? [runListening(env), sweepUploads(env), forgetAddresses(env)] : [])]);
 }
 
 /**

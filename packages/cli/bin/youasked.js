@@ -15,11 +15,14 @@ ${bold("Usage")}
   npx youasked ${cyan("init")}      add YouAsked to this project
   npx youasked ${cyan("watch")}     when someone writes in, your coding agent drafts a reply for you to check
   npx youasked ${cyan("wake")}      the same with your computer off: starts your Claude agent in the cloud (--off to stop)
-  npx youasked ${cyan("doctor")}    check keys, install and API connection
+  npx youasked ${cyan("doctor")}    check keys, install and API connection (--send also sends a test request and removes it)
   npx youasked ${cyan("open")}      print your dashboard URL
 
 ${bold("Options for init")}
-  --yes, -y          answer every question with its default (floating launcher, anonymous users)
+  --yes, -y          answer every question with its default (floating launcher; signed-in users if we recognise your auth)
+  --dry-run          show what it would send and change, and stop there
+  --keys-only        create the app and save its keys, without touching your code
+  --name "My App"    the app's name (default: from package.json)
   --no-install       don't install @youasked/react
   --key ya_pub_…     reuse an existing app instead of creating one
   --secret ya_sec_…  its secret key
@@ -29,6 +32,9 @@ ${bold("Options for watch")}
   --agent codex      use Codex (the default is Claude Code)
   --since 3d         also look at messages from the last 3 days (default 24h)
   --once             handle what is waiting, then stop
+
+${dim("init makes a free test app: no account, email or card. It sends the app's name, the kind of project and which tool ran it,")}
+${dim("and nothing about your code. The app answers on localhost only until somebody claims it. Guide: https://youasked.dev/install")}
 `;
 
 /** @returns {{ command: string | undefined, flags: Record<string, string | boolean> }} */
@@ -37,7 +43,7 @@ function parse(/** @type {string[]} */ argv) {
   const flags = {};
   /** @type {string[]} */
   const rest = [];
-  const valued = new Set(["key", "secret", "api", "agent", "since"]);
+  const valued = new Set(["key", "secret", "api", "agent", "since", "name"]);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "-y") flags.yes = true;

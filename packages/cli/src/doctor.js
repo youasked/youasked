@@ -1,8 +1,8 @@
 // `youasked doctor` and `youasked open`.
 import fs from "node:fs";
 import path from "node:path";
-import { DEFAULT_API, checkMode, checkSecretKey } from "./api.js";
-import { detectProject, exists, hasDependency, read, readEnv } from "./project.js";
+import { DEFAULT_API, checkMode, checkSecretKey, roundTrip } from "./api.js";
+import { detectProject, exists, hasDependency, read, readEnv, savedClaimLink } from "./project.js";
 import { bad, bold, cyan, dim, ok, say, warn } from "./ui.js";
 
 /** Env values from the project's env files, then the real environment. */
@@ -22,6 +22,7 @@ export async function doctor({ flags, cwd }) {
     return;
   }
   let failures = 0;
+  let sendable = false;
   const fail = (/** @type {string} */ m) => (failures++, bad(m));
 
   const { get } = loadKeys(p);
@@ -51,16 +52,30 @@ export async function doctor({ flags, cwd }) {
     if (mode === "live") ok(`${target} accepts your publishable key. The app is ${bold("live")}.`);
     else if (mode === "test") {
       ok(`${target} accepts your publishable key.`);
-      warn(`The app is in ${bold("test mode")}: it works on localhost and in dev builds only. To go live, claim it at https://app.youasked.dev. Your first live app is free`);
+      const claim = savedClaimLink(cwd);
+      warn(`The app is in ${bold("test mode")}: it works on localhost and in dev builds only. To go live, ${claim ? "open this link and sign in" : "claim it at https://app.youasked.dev/claim"} (your first live app is free).`);
+      if (claim) say(`    ${cyan(claim)}`);
     } else if (mode === "invalid") fail(`${target} rejected your publishable key. Is it from a different server?`);
     else fail(`Couldn't reach ${target}.`);
   }
   if (sec) {
     const name = await checkSecretKey(target, sec);
-    if (name) ok(`Secret key works (app: ${name})`);
-    else if (name === false) fail(`${target} rejected your secret key.`);
+    if (name) {
+      ok(`Secret key works (app: ${name})`);
+      sendable = true;
+    } else if (name === false) fail(`${target} rejected your secret key.`);
     else fail(`Couldn't reach ${target} to check the secret key.`);
   }
+
+  if (flags.send) {
+    if (!pub || !sendable) fail("Can't send a test request until both keys work.");
+    else {
+      const r = await roundTrip(target, pub, sec);
+      if (r.ok) ok("A test request went through, reached your inbox and was removed again.");
+      else if (r.step === "send") fail(`The test request was refused: ${r.why}`);
+      else fail(`The test request arrived, but couldn't be ${r.step === "read" ? "read back" : "removed"}: ${r.why}`);
+    }
+  } else if (!failures) say(`  ${dim("Add --send to send a real test request and remove it again.")}`);
 
   say(failures ? `\n  ${failures} problem${failures === 1 ? "" : "s"} found.\n` : `\n  All good.\n`);
   if (failures) process.exitCode = 1;

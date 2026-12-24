@@ -3,6 +3,8 @@
 import worker from "../src/index";
 import type { Env } from "../src/types";
 
+export { Counter } from "../src/index";
+
 const REQUEST_WORDS = /\b(wish|please add|i need|i'd also love|would love|would pay|no home screen|needs a|should have|missing)\b/i;
 const ON_TOPIC = /\b(habit|streak|tracker|widget|offline|export|csv|check-in)\b/i;
 const OFF_TOPIC = /\b(weather|brokerage|options|stock|radar)\b/i;

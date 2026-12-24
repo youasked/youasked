@@ -55,24 +55,29 @@ export function providerComponent(o) {
 
 const USER_TYPE = ": Promise<{ id: string; email?: string; name?: string } | null>";
 
-/** Next.js app router: GET /api/youasked/identity → { user, signature } for whoever is signed in. */
-export function identityRouteApp(/** @type {boolean} */ ts) {
+/**
+ * Next.js app router: GET /api/youasked/identity → { user, signature } for whoever is signed in.
+ * With `auth` (see auth.js) it reads the app's own session. Reading a session makes the route run on every request, so
+ * it needs no `dynamic` setting, which apps with Cache Components refuse.
+ */
+export function identityRouteApp(/** @type {boolean} */ ts, /** @type {import("./auth.js").Auth | null} */ auth = null, /** @type {string} */ from = "") {
+  const session = auth
+    ? `/** Who is signed in, or null. Add email or name here only if your team should see them next to requests. */`
+    : `// Return the signed-in user (id is required; email and name are optional), or null when signed out.
+// TODO: replace this with however your app reads its session (NextAuth, Clerk, Supabase, …).`;
   const code = `import { signUser } from "@youasked/react/server";
-
-// Signed identities mean nobody can vote or post as someone else.
-// Return the signed-in user (id is required; email and name are optional), or null when signed out.
-// TODO: replace this with however your app reads its session (NextAuth, Clerk, Supabase, …).
+${auth ? auth.imports.map((l) => `${l.replace("FILE", from)}\n`).join("") : ""}
+${session}
 async function getCurrentUser(): Promise<{ id: string; email?: string; name?: string } | null> {
-  return null;
+${(auth?.body ?? ["return null;"]).map((l) => `  ${l}`).join("\n")}
 }
 
-export const dynamic = "force-dynamic";
-
+// The signature is made here, on your server, so nobody can vote or post as someone else.
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return Response.json(null, { status: 401 });
   const signature = await signUser(process.env.YOUASKED_SECRET_KEY!, user.id);
-  return Response.json({ user, signature });
+  return Response.json({ user, signature }, { headers: { "cache-control": "private, no-store" } });
 }
 `;
   return ts ? code : code.replace(USER_TYPE, "").replace(/!,/, ",");

@@ -24,6 +24,31 @@ export function codeBlock(/** @type {string} */ code) {
 }
 
 /**
+ * What was piped in, or "" when nobody is there. Coding agents often leave the pipe open and never write to it, so
+ * waiting for its end would hang for good.
+ */
+function readPiped(wait = 600) {
+  return new Promise((/** @type {(text: string) => void} */ done) => {
+    const { stdin } = process;
+    /** @type {Buffer[]} */
+    const chunks = [];
+    const end = () => {
+      clearTimeout(quiet);
+      stdin.removeAllListeners("data").removeAllListeners("end").removeAllListeners("error");
+      stdin.pause();
+      stdin.unref?.();
+      done(Buffer.concat(chunks).toString("utf8"));
+    };
+    const quiet = setTimeout(end, wait);
+    stdin.on("data", (c) => {
+      clearTimeout(quiet);
+      chunks.push(Buffer.from(c));
+    });
+    stdin.on("end", end).on("error", end);
+  });
+}
+
+/**
  * Prompts that fall back to their default with --yes (or when there is nobody to answer).
  * @param {{ yes: boolean }} opts
  */
@@ -36,11 +61,7 @@ export function makePrompter({ yes }) {
   const raw = async (q) => {
     // Piped input (scripts, CI): read every line up front, readline loses lines when stdin ends early.
     if (!process.stdin.isTTY) {
-      if (!piped) {
-        const chunks = [];
-        for await (const c of process.stdin) chunks.push(c);
-        piped = Buffer.concat(chunks).toString("utf8").split(/\r?\n/);
-      }
+      piped ??= (await readPiped()).split(/\r?\n/);
       const a = (piped.shift() ?? "").trim();
       say(`${q}${a}`);
       return a;

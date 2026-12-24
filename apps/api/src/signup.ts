@@ -61,4 +61,11 @@ signup.post("/signup", async (c) => {
   );
 });
 
+/** The address only serves the one-day limit above, so it goes once that day is over. */
+export async function forgetAddresses(env: Env) {
+  await env.DB.prepare("UPDATE signups SET ip = '' WHERE ip != '' AND created_at < ?")
+    .bind(Date.now() - DAY)
+    .run();
+}
+
 export default signup;

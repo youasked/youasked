@@ -1,7 +1,7 @@
 {
   "name": "youasked",
-  "version": "0.4.0",
-  "description": "Add in-app feature requests and voting to your app in one command: npx youasked init. Detects Next.js, React, Expo and web projects.",
+  "version": "0.5.0",
+  "description": "Add a feature request widget to your app in one command: npx youasked init. For Next.js, React, Expo and any website. Makes a free test app, no account needed.",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -17,7 +17,8 @@
     "node": ">=18"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
@@ -34,13 +35,22 @@
     "url": "https://github.com/youasked/youasked/issues"
   },
   "keywords": [
-    "cli",
+    "feature-request",
     "feature-requests",
+    "feature-request-widget",
+    "feedback",
+    "feedback-widget",
     "user-feedback",
+    "voting",
+    "cli",
+    "setup",
     "nextjs",
     "react",
     "expo",
-    "setup",
+    "react-native",
+    "vue",
+    "svelte",
+    "canny-alternative",
     "youasked"
   ],
   "publishConfig": {

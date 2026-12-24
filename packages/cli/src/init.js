@@ -2,8 +2,9 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { DEFAULT_API, signup, checkPublicKey } from "./api.js";
-import { detectProject, detectNative, ensureIgnored, exists, firstExisting, hasDependency, installCommand, read, readEnv, upsertEnv } from "./project.js";
+import { DEFAULT_API, runBy, signup, checkPublicKey } from "./api.js";
+import { detectAuth } from "./auth.js";
+import { appsBelow, detectProject, detectNative, ensureIgnored, exists, firstExisting, hasDependency, installCommand, read, readEnv, upsertEnv } from "./project.js";
 import {
   AGENTS_MARKER,
   agentsSection,
@@ -22,6 +23,9 @@ import { bold, bad, codeBlock, cyan, dim, green, makePrompter, ok, say, showDiff
 
 const posix = (/** @type {string} */ p) => p.split(path.sep).join("/");
 
+/** --dry-run: say what would happen, send nothing and write nothing. */
+let dry = false;
+
 /** Turns "my-cool_app" / "@scope/my-app" into "My Cool App". */
 function niceName(/** @type {string | undefined} */ raw) {
   const base = String(raw ?? "").replace(/^@[^/]+\//, "");
@@ -36,7 +40,9 @@ function niceName(/** @type {string | undefined} */ raw) {
  * @param {{ flags: Record<string, string | boolean>, cwd: string }} o
  */
 export async function init({ flags, cwd }) {
-  const yes = Boolean(flags.yes);
+  dry = Boolean(flags["dry-run"]);
+  const yes = Boolean(flags.yes) || dry;
+  const keysOnly = Boolean(flags["keys-only"]);
   const api = String(flags.api || process.env.YOUASKED_API_URL || DEFAULT_API).replace(/\/$/, "");
   const customApi = api !== DEFAULT_API;
   const ask = makePrompter({ yes });
@@ -49,7 +55,16 @@ export async function init({ flags, cwd }) {
     process.exitCode = 1;
     return;
   }
+  const apps = project.kind === "unknown" && !keysOnly ? appsBelow(cwd) : [];
+  if (apps.length) {
+    bad("This is the root of a monorepo. Run it in the folder of the app your users see:");
+    for (const a of apps) say(`     ${cyan(`cd ${a.dir} && npx youasked init`)}  ${dim(a.label)}`);
+    say("");
+    process.exitCode = 1;
+    return;
+  }
   say(`  Found ${bold(project.label)} ${dim(`(${project.pm})`)}`);
+  if (dry) say(`  ${dim("Dry run: nothing is sent and no file is changed.")}`);
 
   /** @type {{ rel: string, status: "created" | "modified" | "unchanged" | "manual" }[]} */
   const changes = [];
@@ -73,13 +88,21 @@ export async function init({ flags, cwd }) {
       if (valid === null) warn(`Couldn't reach ${api} to check the key. Carrying on.`);
       ok("Using your existing app");
     } else {
-      const name = await ask.text("App name?", niceName(project.pkg.name) || "My App");
-      const made = await signup(api, name, { kind: project.kind });
-      publicKey = made.publicKey;
-      secretKey = made.secretKey;
-      dashboardUrl = made.dashboardUrl || dashboardUrl;
-      claimUrl = made.claimUrl || "";
-      ok(`Created ${bold(name)}`);
+      if (flags.name === true) throw new Error('Pass --name with a value, like --name "Plantpal".');
+      const name = typeof flags.name === "string" ? flags.name : await ask.text("App name?", niceName(project.pkg.name) || "My App");
+      if (dry) {
+        say(`  Would create a free test app called ${bold(name)}. YouAsked gets that name, "${project.kind}" and "${runBy()}", and nothing about your code.`);
+        say(`  ${dim("No account, email or card. It answers on localhost only until somebody claims it.")}`);
+        publicKey = "ya_pub_new";
+        secretKey = "ya_sec_new";
+      } else {
+        const made = await signup(api, name, { kind: project.kind });
+        publicKey = made.publicKey;
+        secretKey = made.secretKey;
+        dashboardUrl = made.dashboardUrl || dashboardUrl;
+        claimUrl = made.claimUrl || "";
+        ok(`Created ${bold(name)}`);
+      }
     }
 
     // ------------------------------------------------------------ env + gitignore
@@ -88,20 +111,31 @@ export async function init({ flags, cwd }) {
     if (secretKey) vars[project.secretVar] = secretKey;
     if (customApi) vars[project.apiVar] = api;
     const envExisted = exists(envPath);
-    const { added, kept } = upsertEnv(envPath, vars);
+    const { added, kept } = dry ? { added: [], kept: [] } : upsertEnv(envPath, vars, claimUrl && `YouAsked. To go live, open this link and sign in (free, no card): ${claimUrl}`);
+    if (dry) say(`  Would write ${Object.keys(vars).join(", ")} to ${bold(project.envFile)} and keep it out of git.`);
     if (added.length) {
       changes.push({ rel: project.envFile, status: envExisted ? "modified" : "created" });
       ok(`Wrote ${added.join(", ")} to ${bold(project.envFile)}`);
     }
     if (kept.length) ok(`${kept.join(", ")} already in ${project.envFile}, left as is`);
-    const ig = ensureIgnored(cwd, project.envFile);
-    if (ig !== "already") {
+    const ig = dry ? "dry" : ensureIgnored(cwd, project.envFile);
+    if (ig === "dry") {
+      // said above
+    } else if (ig !== "already") {
       changes.push({ rel: ".gitignore", status: ig === "created" ? "created" : "modified" });
       ok(`Added ${project.envFile} to .gitignore`);
     } else {
       ok(`${project.envFile} is already git-ignored`);
     }
     if (!secretKey) warn("No secret key saved. You'll need it for signed users, the dashboard and the MCP server.");
+
+    if (keysOnly) {
+      step(dry ? "That's all it would do" : "Done");
+      say(`  ${dim("Keys only: your code is untouched.")} The guide for adding the widget: ${cyan("https://youasked.dev/install")}`);
+      if (claimUrl) sayClaim(claimUrl, project.envFile);
+      say(`  Check the keys and send a test request: ${cyan("npx youasked doctor --send")}\n`);
+      return;
+    }
 
     // ------------------------------------------------------------ package
     step("2. Install");
@@ -116,6 +150,8 @@ export async function init({ flags, cwd }) {
       say(`  ${dim("Skipped (--no-install).")} Install it yourself: ${cyan(installLine(project))}`);
     } else if (hasDependency(project, project.sdk)) {
       ok(`${project.sdk} is already in package.json`);
+    } else if (dry) {
+      say(`  Would run ${cyan(installLine(project))}`);
     } else {
       const [cmd, args] = installCommand(project.pm, project.sdk);
       say(`  ${dim("$")} ${cmd} ${args.join(" ")}`);
@@ -125,7 +161,7 @@ export async function init({ flags, cwd }) {
         warn(`The install failed. Run it yourself: ${cyan(installLine(project))}`);
       }
     }
-    if (project.kind === "expo" && !flags["no-install"]) {
+    if (project.kind === "expo" && !flags["no-install"] && !dry) {
       // Optional peers: a remembered anonymous id across restarts, and haptics on vote and ship.
       const peers = ["@react-native-async-storage/async-storage", "expo-haptics"].filter((n) => !hasDependency(project, n));
       if (peers.length) {
@@ -194,8 +230,11 @@ export async function init({ flags, cwd }) {
       );
       say(`  ${entries.length ? "Adding: " + entries.map((e) => ({ floating: "floating launcher", askbar: "ask bar", card: "feature card", settings: "settings row", page: "embedded page" })[e]).join(", ") : "No entry points. Just the provider, so you can use useYouAsked().open()."}`);
       const nextish = project.kind === "next-app" || project.kind === "next-pages";
+      const auth = detectAuth(project);
       let identity = false;
-      if (nextish) {
+      if (auth) {
+        identity = await ask.confirm(`Your users sign in with ${auth.name}. Recognise them, so nobody can vote as someone else?`, true);
+      } else if (nextish) {
         identity = await ask.confirm("Do your users sign in? (lets us know who is asking, and stops anyone voting as someone else)", false);
       } else {
         say(`  ${dim("Signed-in users need a server endpoint; see the README. Everyone is anonymous for now.")}`);
@@ -203,7 +242,7 @@ export async function init({ flags, cwd }) {
 
       step("4. Code");
       const wired = wireProvider(project, { entries, identity, api: customApi, changes, manual });
-      if (wired && identity) addIdentityRoute(project, changes);
+      if (wired && identity) addIdentityRoute(project, changes, auth);
       if (entries.includes("page")) addFeedbackPage(project, changes, manual);
       for (const key of /** @type {const} */ (["askbar", "card", "settings"])) {
         if (entries.includes(key)) {
@@ -227,17 +266,18 @@ export async function init({ flags, cwd }) {
       if (text.includes(AGENTS_MARKER)) ok(`${agentsRel} already mentions YouAsked`);
       else if (await ask.confirm(`Add a short YouAsked section to ${agentsRel}?`, true)) {
         const next = `${text}${text.endsWith("\n") ? "" : "\n"}\n${agentsSection}`;
-        fs.writeFileSync(path.join(cwd, agentsRel), next);
+        if (!dry) fs.writeFileSync(path.join(cwd, agentsRel), next);
         changes.push({ rel: agentsRel, status: "modified" });
-        ok(`Added a YouAsked section to ${agentsRel}`);
+        if (dry) say(`  Would add a YouAsked section to ${bold(agentsRel)}`);
+        else ok(`Added a YouAsked section to ${agentsRel}`);
         showDiff(text, next);
       }
     }
 
     // ------------------------------------------------------------ summary
-    step("Done");
+    step(dry ? "What it would do" : "Done");
     for (const c of changes) {
-      const tag = c.status === "created" ? green("+ created ") : c.status === "modified" ? yellow("~ modified") : dim("= unchanged");
+      const tag = c.status === "created" ? green(dry ? "+ create" : "+ created ") : c.status === "modified" ? yellow(dry ? "~ change" : "~ modified") : dim("= unchanged");
       say(`  ${tag} ${c.rel}`);
     }
     if (manual.length) {
@@ -248,6 +288,10 @@ export async function init({ flags, cwd }) {
         if (rest) codeBlock(rest);
       });
     }
+    if (dry) {
+      say(`\n  Nothing was sent or changed. To do it, run this again without ${cyan("--dry-run")}. For the keys alone: ${cyan("npx youasked init --keys-only")}\n`);
+      return;
+    }
     say(`\n${bold("Next")}`);
     say(
       project.kind === "expo"
@@ -256,12 +300,9 @@ export async function init({ flags, cwd }) {
           ? `  1. Run a debug build (it's in test mode) and tap the bubble in the corner. Add a request (it counts as your vote).`
           : `  1. Start your dev server and look for the chat bubble in the corner. Add a request (it counts as your vote).`,
     );
-    if (claimUrl) {
-      say(`  2. Try it now on localhost. To go live, claim it: ${cyan(claimUrl)}`);
-      say(`     ${dim("Until it's claimed, the widget only answers on localhost. Your first live app is free.")}`);
-    } else {
-      say(`  2. Your dashboard: ${cyan(dashboardUrl)}`);
-    }
+    if (!native) say(`     No browser to hand? ${cyan("npx youasked doctor --send")} sends a test request from here and removes it again.`);
+    if (claimUrl) sayClaim(claimUrl, project.envFile, "2. ");
+    else say(`  2. Your dashboard: ${cyan(dashboardUrl)}`);
     say(`  3. Ship from your commits: connect GitHub in the dashboard, then write ${bold('"closes YA-12"')} in a commit or PR.`);
     say(`  4. Let your agent read and ship requests:`);
     // Works as pasted: the key is read from the env file, so it never shows up on screen. Windows shells can't do
@@ -278,6 +319,13 @@ export async function init({ flags, cwd }) {
   } finally {
     ask.close();
   }
+}
+
+/** The one step only the developer can do. */
+function sayClaim(/** @type {string} */ url, /** @type {string} */ envFile, n = "") {
+  say(`  ${n}Going live is the developer's step: open this link and sign in. It's free and needs no card.`);
+  say(`     ${cyan(url)}`);
+  say(`     ${dim(`Until then the widget answers on localhost only. The link is saved in ${envFile} too.`)}`);
 }
 
 /** Resolve one unambiguous setup before any request or file change. Never copy shell keys into files. */
@@ -345,9 +393,13 @@ function writeNew(cwd, rel, content, changes) {
     (same ? ok : warn)(same ? `${rel} is already set up` : `${rel} already exists, left alone`);
     return same;
   }
+  changes.push({ rel, status: "created" });
+  if (dry) {
+    say(`  Would create ${bold(rel)}`);
+    return true;
+  }
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   fs.writeFileSync(abs, content);
-  changes.push({ rel, status: "created" });
   ok(`Created ${bold(rel)}`);
   return true;
 }
@@ -363,9 +415,10 @@ function editFile(cwd, rel, edit, changes) {
     ok(`${rel} already set up`);
     return true;
   }
-  fs.writeFileSync(abs, after);
+  if (!dry) fs.writeFileSync(abs, after);
   changes.push({ rel, status: "modified" });
-  ok(`Edited ${bold(rel)}`);
+  if (dry) say(`  Would edit ${bold(rel)}`);
+  else ok(`Edited ${bold(rel)}`);
   showDiff(before, after);
   return true;
 }
@@ -391,12 +444,18 @@ export function wrapOnce(code, target, open = "<FeatureRequests>", close = "</Fe
   return `${code.slice(0, m.index)}${open}${m[0]}${close}${code.slice(m.index + m[0].length)}`;
 }
 
+/** tsconfig files carry comments and trailing commas. Strings stay whole, because "@/*" and "**\/*.ts" look like comments. */
+export function parseJsonc(/** @type {string} */ text) {
+  const outsideStrings = (/** @type {string} */ s, /** @type {string} */ what) => s.replace(new RegExp(`("(?:\\\\.|[^"\\\\])*")|${what}`, "g"), (_, str) => str ?? "");
+  return JSON.parse(outsideStrings(outsideStrings(text, "\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/"), ",(?=\\s*[}\\]])"));
+}
+
 /** Import specifier for a file, via the "@/" alias when the tsconfig has one, else relative. */
 function specifier(cwd, fromFile, toFileNoExt) {
   for (const cfg of ["tsconfig.json", "jsconfig.json"]) {
     if (!exists(path.join(cwd, cfg))) continue;
     try {
-      const json = JSON.parse(read(path.join(cwd, cfg)).replace(/^\s*\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/,(\s*[}\]])/g, "$1"));
+      const json = parseJsonc(read(path.join(cwd, cfg)));
       const target = json.compilerOptions?.paths?.["@/*"]?.[0];
       if (typeof target === "string") {
         const base = target.replace(/^\.\//, "").replace(/\*$/, "");
@@ -427,7 +486,7 @@ function wireProvider(/** @type {Project} */ p, { entries, identity, api, change
     plan = {
       host: firstExisting(cwd, ["app/layout.tsx", "app/layout.jsx", "app/layout.js", "src/app/layout.tsx", "src/app/layout.jsx", "src/app/layout.js"]),
       dir: p.src ? "src/components" : "components",
-      target: /(?<=>\s*)\{children\}(?=\s*<\/)/g,
+      target: /(?<=[>}]\s*)\{children\}(?=\s*[<{])/g, // {children} as JSX, with or without something beside it
       hostHint: "app/layout.tsx",
     };
   } else if (kind === "next-pages") {
@@ -522,11 +581,19 @@ export function FeatureRequests({ children }${typed}) {
   );
 }
 
-function addIdentityRoute(/** @type {Project} */ p, changes) {
+function addIdentityRoute(/** @type {Project} */ p, changes, /** @type {import("./auth.js").Auth | null} */ auth) {
   const ext = p.ts ? "ts" : "js";
   if (p.kind === "next-app") {
     const root = p.src ? "src/app" : "app";
-    writeNew(p.cwd, `${root}/api/youasked/identity/route.${ext}`, identityRouteApp(p.ts), changes);
+    const rel = `${root}/api/youasked/identity/route.${ext}`;
+    const from = auth?.file ? specifier(p.cwd, path.join(p.cwd, rel), auth.file) : "";
+    writeNew(p.cwd, rel, identityRouteApp(p.ts, auth, from), changes);
+    if (auth) {
+      const how = `recognised through ${auth.name}${auth.file ? ` (${auth.file})` : ""}`;
+      if (dry) say(`  Signed-in people would be ${how}`);
+      else ok(`Signed-in people are ${how}`);
+      return;
+    }
   } else {
     const root = p.src ? "src/pages" : "pages";
     writeNew(p.cwd, `${root}/api/youasked/identity.${ext}`, identityRoutePages(p.ts), changes);

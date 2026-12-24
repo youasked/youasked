@@ -77,9 +77,11 @@ export function detectProject(/** @type {string} */ cwd) {
                 : "a Vite site";
   }
 
+  // Keys go in .env.local, which these templates already keep out of git. A project set up earlier stays with its .env.
+  const local = (/** @type {string} */ keyVar) => (readEnv(path.join(cwd, ".env"))[keyVar] ? ".env" : ".env.local");
   const vars =
     kind === "expo"
-      ? { envFile: ".env", keyVar: "EXPO_PUBLIC_YOUASKED_KEY", apiVar: "EXPO_PUBLIC_YOUASKED_API_URL", keyExpr: "process.env.EXPO_PUBLIC_YOUASKED_KEY", apiExpr: "process.env.EXPO_PUBLIC_YOUASKED_API_URL" }
+      ? { envFile: local("EXPO_PUBLIC_YOUASKED_KEY"), keyVar: "EXPO_PUBLIC_YOUASKED_KEY", apiVar: "EXPO_PUBLIC_YOUASKED_API_URL", keyExpr: "process.env.EXPO_PUBLIC_YOUASKED_KEY", apiExpr: "process.env.EXPO_PUBLIC_YOUASKED_API_URL" }
       : kind === "next-app" || kind === "next-pages"
       ? { envFile: ".env.local", keyVar: "NEXT_PUBLIC_YOUASKED_KEY", apiVar: "NEXT_PUBLIC_YOUASKED_API_URL", keyExpr: "process.env.NEXT_PUBLIC_YOUASKED_KEY", apiExpr: "process.env.NEXT_PUBLIC_YOUASKED_API_URL" }
       : kind === "unknown"
@@ -87,12 +89,31 @@ export function detectProject(/** @type {string} */ cwd) {
         : kind === "web"
         ? { envFile: ".env", keyVar: "YOUASKED_KEY", apiVar: "YOUASKED_API_URL", keyExpr: "", apiExpr: "" }
         : kind === "cra"
-        ? { envFile: ".env", keyVar: "REACT_APP_YOUASKED_KEY", apiVar: "REACT_APP_YOUASKED_API_URL", keyExpr: "process.env.REACT_APP_YOUASKED_KEY", apiExpr: "process.env.REACT_APP_YOUASKED_API_URL" }
-        : { envFile: ".env", keyVar: "VITE_YOUASKED_KEY", apiVar: "VITE_YOUASKED_API_URL", keyExpr: "import.meta.env.VITE_YOUASKED_KEY", apiExpr: "import.meta.env.VITE_YOUASKED_API_URL" };
+        ? { envFile: local("REACT_APP_YOUASKED_KEY"), keyVar: "REACT_APP_YOUASKED_KEY", apiVar: "REACT_APP_YOUASKED_API_URL", keyExpr: "process.env.REACT_APP_YOUASKED_KEY", apiExpr: "process.env.REACT_APP_YOUASKED_API_URL" }
+        : { envFile: kind === "vite" ? local("VITE_YOUASKED_KEY") : ".env", keyVar: "VITE_YOUASKED_KEY", apiVar: "VITE_YOUASKED_API_URL", keyExpr: "import.meta.env.VITE_YOUASKED_KEY", apiExpr: "import.meta.env.VITE_YOUASKED_API_URL" };
 
   /** The widget package for this platform. */
   const sdk = kind === "expo" ? "@youasked/react-native" : kind === "web" ? "@youasked/js" : "@youasked/react";
   return { cwd, kind, label, pkg, ts, src, sdk, pm: detectPm(cwd, pkg), secretVar: "YOUASKED_SECRET_KEY", ...vars };
+}
+
+/** The apps in a monorepo's usual folders, for when `init` is run at its root. */
+export function appsBelow(/** @type {string} */ cwd) {
+  /** @type {{ dir: string, label: string }[]} */
+  const out = [];
+  for (const group of ["apps", "packages", "."]) {
+    let names = [];
+    try {
+      names = fs.readdirSync(path.join(cwd, group), { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== "node_modules" && !d.name.startsWith("."));
+    } catch {
+      continue;
+    }
+    for (const d of names) {
+      const p = detectProject(path.join(cwd, group, d.name));
+      if (p && p.kind !== "unknown") out.push({ dir: group === "." ? d.name : `${group}/${d.name}`, label: p.label });
+    }
+  }
+  return out.slice(0, 8);
 }
 
 /**
@@ -162,11 +183,20 @@ export function readEnv(/** @type {string} */ file, /** @type {string[]} */ uniq
   return out;
 }
 
+/** The claim link `init` saved as a comment next to the keys, if it's still there. */
+export function savedClaimLink(/** @type {string} */ cwd) {
+  for (const f of [".env.local", ".env"]) {
+    const m = exists(path.join(cwd, f)) && /https?:\/\/\S+\/claim\?token=\S+/.exec(read(path.join(cwd, f)));
+    if (m) return m[0];
+  }
+  return "";
+}
+
 /**
- * Adds variables that aren't there yet and leaves existing ones alone.
+ * Adds variables that aren't there yet and leaves existing ones alone. `note` goes above the first new one, as a comment.
  * @returns {{ added: string[], kept: string[] }}
  */
-export function upsertEnv(/** @type {string} */ file, /** @type {Record<string, string>} */ vars) {
+export function upsertEnv(/** @type {string} */ file, /** @type {Record<string, string>} */ vars, note = "") {
   const current = readEnv(file);
   const added = [];
   const kept = [];
@@ -179,7 +209,7 @@ export function upsertEnv(/** @type {string} */ file, /** @type {Record<string, 
     // An empty `KEY=` line gets filled in place instead of duplicated.
     const empty = new RegExp(`^(\\s*(?:export\\s+)?${k}\\s*=).*$`, "m");
     if (empty.test(text)) text = text.replace(empty, `$1${v}`);
-    else text += `${text && !text.endsWith("\n") ? "\n" : ""}${k}=${v}\n`;
+    else text += `${text && !text.endsWith("\n") ? "\n" : ""}${note && !added.length ? `# ${note}\n` : ""}${k}=${v}\n`;
     added.push(k);
   }
   if (added.length) fs.writeFileSync(file, text, { mode: 0o600 });
