@@ -15,7 +15,7 @@ install @youasked/react-native
 npx expo install @react-native-async-storage/async-storage expo-haptics   # optional
 ```
 
-The package is plain React Native views with no native modules of its own, so it runs in Expo Go. Both helpers are optional: AsyncStorage remembers an anonymous person's id between launches (without it the id lasts until the app closes, and you'll see a warning), and `expo-haptics` adds taps. `react-native-safe-area-context` is used when it's installed. Needs React Native 0.72 or later.
+The package is plain React Native views with no native modules of its own, so it runs in Expo Go, and in the web version of your app through `react-native-web`. Both helpers are optional: AsyncStorage remembers an anonymous person's id between launches (without it the id lasts until the app closes, and you'll see a warning), and `expo-haptics` adds taps. `react-native-safe-area-context` is used when it's installed. Needs React Native 0.72 or later.
 
 ## Add your key {#keys}
 

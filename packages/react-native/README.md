@@ -8,7 +8,7 @@ Site: https://youasked.dev
 - A chat-style home: greeting, "you asked, it's live" notices, popular requests, recently shipped, and an "already asked?" tray that suggests existing requests before someone posts a duplicate.
 - A board with Top, New and Shipped, pull to refresh, request detail with the team's replies, and a Yours list.
 - Light and dark from the phone's setting, themable with one prop.
-- No native build step. It only needs `react` and `react-native`, so it works in Expo Go, Expo dev builds and bare apps. No reanimated, gesture-handler or bottom-sheet library.
+- No native build step. It only needs `react` and `react-native`, so it works in Expo Go, Expo dev builds, bare apps and your app's web version (`react-native-web`). No reanimated, gesture-handler or bottom-sheet library.
 
 ## Quick start: Expo
 
