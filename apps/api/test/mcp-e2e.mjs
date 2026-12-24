@@ -7,7 +7,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { buildSeedSql } from "../scripts/seed-demo.mjs";
 
 const API = process.env.API ?? "http://localhost:18744";
-const DASH = "https://app.youasked.dev";
+const DASH = process.env.DASH ?? "https://app.youasked.dev"; // set it when test/.dev.vars has its own DASHBOARD_URL
 const EMAIL = "reviewer@example.com";
 const SESSION = "e2e0".repeat(16); // the dashboard session cookie value for the signed-in person
 const sha = (s) => createHash("sha256").update(s).digest("hex");
@@ -185,11 +185,14 @@ console.log("== MCP protocol");
   ok((await rpc(AT, "ping")).json.result !== undefined, "ping");
   const list = (await rpc(AT, "tools/list")).json.result.tools;
   const names = list.map((t) => t.name);
-  ok(names.length === 12 && ["catch_up", "list_apps", "list_requests", "get_request", "next_request", "build_prompt", "reply", "draft_reply", "set_status", "merge", "search", "digest"].every((n) => names.includes(n)), "tools/list has the eleven tools", names.join(","));
+  ok(names.length === 14 && ["create_app", "check_setup", "catch_up", "list_apps", "list_requests", "get_request", "next_request", "build_prompt", "reply", "draft_reply", "set_status", "merge", "search", "digest"].every((n) => names.includes(n)), "tools/list has the fourteen tools", names.join(","));
   ok(list.every((t) => t.title && ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"].every((h) => typeof t.annotations?.[h] === "boolean")), "every tool has a title and all four annotations");
-  ok(list.filter((t) => t.name !== "list_apps").every((t) => "app" in t.inputSchema.properties), "every tool except list_apps takes an optional app");
+  ok(list.filter((t) => t.name !== "list_apps" && t.name !== "create_app").every((t) => "app" in t.inputSchema.properties), "every tool that works on an app takes an optional app");
   const hint = (n, k) => list.find((t) => t.name === n).annotations[k];
   ok(hint("merge", "destructiveHint") && hint("set_status", "destructiveHint") && hint("reply", "destructiveHint") && hint("list_requests", "readOnlyHint") && !hint("reply", "readOnlyHint"), "annotations match the plan");
+  ok(!hint("create_app", "destructiveHint") && !hint("create_app", "readOnlyHint") && hint("check_setup", "readOnlyHint"), "making an app only adds, and checking one changes nothing");
+  // Both directories turn down descriptions that tell the assistant how to answer. That belongs in the server's instructions.
+  ok(!list.some((t) => /answer like|under \d+ words|don't read|follow the returned/i.test(t.description)), "tool descriptions say what a tool does, not how to talk");
   const asks = list.filter((t) => t._meta?.["anthropic/requiresUserInteraction"] === true).map((t) => t.name).sort();
   ok(asks.join() === "reply,set_status", "everything that reaches real people makes Claude ask first, and nothing else does", asks.join());
   ok((await rpc(AT, "nope/nothing")).json.error.code === -32601, "unknown method is a JSON-RPC error");
@@ -205,6 +208,10 @@ console.log("== tools against seeded data");
   const apps = await call(AT, "list_apps");
   ok(/Orbit Habits \(demo\)/.test(apps.text), "list_apps", apps.text);
   ok(apps.text.startsWith(`Connected as ${EMAIL}.`), "list_apps says which account is connected", apps.text);
+  const same = await call(AT, "create_app", { name: "orbit habits (demo)", built_with: "nextjs" });
+  ok(!same.isError && /already/i.test(same.text) && /ya_pub_/.test(same.text) && !/ya_sec_/.test(same.text) && (await call(AT, "list_apps")).text === apps.text, "create_app hands back an app that's already there, never its secret key", same.text);
+  const setup = await call(AT, "check_setup");
+  ok(!setup.isError && /ya_pub_/.test(setup.text) && !/ya_sec_/.test(setup.text), "check_setup says where the only app stands", setup.text);
   const wrongApp = await call(AT, "digest", { app: "Some other app" });
   ok(wrongApp.isError && wrongApp.text.includes(`You're connected as ${EMAIL}`), "so does asking for an app it can't see", wrongApp.text);
   const lr = await call(AT, "list_requests");
@@ -359,7 +366,7 @@ console.log("== official MCP SDK client");
   const client = new Client({ name: "sdk-check", version: "0" });
   await client.connect(new StreamableHTTPClientTransport(new URL(`${API}/mcp`), { requestInit: { headers: { authorization: `Bearer ${c.tokens.access_token}` } } }));
   const tools = (await client.listTools()).tools;
-  ok(tools.length === 12 && tools.every((t) => t.title), "SDK client connects and lists tools");
+  ok(tools.length === 14 && tools.every((t) => t.title), "SDK client connects and lists tools");
   const r = await client.callTool({ name: "digest", arguments: {} });
   ok(!r.isError && /Orbit Habits/.test(r.content[0].text), "SDK client calls a tool");
   await client.close();

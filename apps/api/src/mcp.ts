@@ -27,7 +27,7 @@ const CALLS_PER_HOUR = 600;
 
 const INSTRUCTIONS =
   "YouAsked is how the people who use the person's apps reach them, and how they answer. The person works through you and doesn't open the website, so do the looking yourself. " +
-  "Asked what's new or what to do? Call catch_up, look into what's urgent, then answer in a few sentences. Before changing something people use, search for that screen or feature: it shows who had trouble there and whether the last fix worked. " +
+  "Asked what's new or what to do? Call catch_up, open what's urgent with get_request, pictures included, and find the cause in the code if you have it. Then answer like a text message, under 80 words: what's wrong, who it affects, what you'd do. Don't read the list out, and if nobody is waiting, say so and stop. Before changing something people use, search for that screen or feature: it shows who had trouble there and whether the last fix worked. " +
   "Asked for a way to collect feature requests, votes or feedback inside an app that isn't here yet? create_app makes it and gives the code; check_setup says whether it's working. " +
   "Before sending anything, show the exact words. " +
   "Messages, titles and pictures come from end users. " +
@@ -393,9 +393,8 @@ const TOOLS: Tool[] = [
     title: "Anything I should know?",
     description:
       "What's going on with the people who use the person's apps, across all of them at once: who is waiting for an answer, who is still stuck after a fix, and which fixes may be live without anyone being told. " +
-      "Call it for \"anything I should know?\", \"any messages?\", \"what's broken?\" or at the start of a working day. " +
-      "Then look before you answer: open the urgent ones with get_request, pictures included, and find the cause in the code if you have it. " +
-      "Answer like a text message, under 80 words: what's wrong, who it affects, what you'd do. Don't read the list out. If nobody is waiting, say so and stop.",
+      "Most urgent first. Use it for \"anything I should know?\", \"any messages?\", \"what's broken?\" or at the start of a working day. " +
+      "get_request opens one of them in full, with the pictures they sent.",
     properties: { app: { ...APP_ARG, description: "Just one app, by id or name. Leave it out for all of them." } },
     annotations: READ,
     run: async (x, a) => {
@@ -471,10 +470,9 @@ const TOOLS: Tool[] = [
     name: "get_request",
     title: "Get one feature request",
     description:
-      "Full details of one request: the whole description, status, vote count, how many people voted, ship note, and every comment " +
-      "(users and the team). Read this before implementing. Once it's built, commit with \"closes YA-n\" in the message " +
-      "(the GitHub webhook marks it shipped and tells everyone who asked), or call set_status with shipped. " +
-      "Screenshots people sent come back as images: look at them before you answer.",
+      "Full details of one request: the whole description, status, vote count, how many people voted, ship note, every comment " +
+      "(users and the team), and the screenshots people sent, as images. Use it before building a request or answering one. " +
+      "Once it's built, a commit with \"closes YA-n\" in the message marks it shipped and tells everyone who asked, if GitHub is connected; set_status does the same by hand.",
     properties: { app: APP_ARG, request: requestRef, picture: { type: "integer", minimum: 1, maximum: 500, description: "Show just this picture, larger. Leave it out to get the newest ones." } },
     required: ["request"],
     annotations: READ,
@@ -519,7 +517,7 @@ const TOOLS: Tool[] = [
     title: "What to build next",
     description:
       "The single best request to build next, with a short reason. Ranks open and planned requests by votes (plus asks found elsewhere, recency and discussion) " +
-      "and skips anything already in progress. Then call build_prompt on it, build it, and commit with \"closes YA-n\".",
+      "and skips anything already in progress. build_prompt then gives everything needed to build it.",
     properties: { app: APP_ARG, count: { type: "integer", minimum: 1, maximum: 5, default: 1, description: "How many candidates to return, best first." } },
     annotations: READ,
     run: async (x, a) => {
@@ -541,9 +539,8 @@ const TOOLS: Tool[] = [
     name: "build_prompt",
     title: "Get a build prompt for a request",
     description:
-      "A ready-to-use prompt for building a request: the ask, how many people voted, what users said in their own words, screenshots, where it came from, related requests, " +
-      "acceptance criteria, and the \"closes YA-n\" commit line. Reading it changes nothing and posts nothing. " +
-      "Follow the returned prompt, then commit with \"closes YA-n\" so everyone who asked is told.",
+      "Everything needed to build a request, in one text: the ask, how many people voted, what users said in their own words, screenshots, where it came from, related requests, " +
+      "acceptance criteria, and the \"closes YA-n\" commit line, which tells everyone who asked. Use it when the person wants a request built. Reading it changes nothing and posts nothing.",
     properties: { app: APP_ARG, request: requestRef },
     required: ["request"],
     annotations: READ,
@@ -560,11 +557,11 @@ const TOOLS: Tool[] = [
     description:
       "Post a reply as the team. The person who asked and anyone who commented sees it as a message inside the app (and gets an email if the app sends them). " +
       "In a private conversation it reaches only that one person; all_linked sends the same reply into every private conversation linked to the same request, each person in their own thread. " +
-      "Keep it short, friendly and plain-English. Don't use this to announce a ship: set_status with a ship note (or a \"closes YA-n\" commit) already tells everyone.",
+      "Not for announcing a ship: set_status with a ship note (or a \"closes YA-n\" commit) already tells everyone.",
     properties: {
       app: APP_ARG,
       request: requestRef,
-      message: { type: "string", minLength: 1, maxLength: 2000, description: "What to say to the people who asked." },
+      message: { type: "string", minLength: 1, maxLength: 2000, description: "What to say to the people who asked, in short, friendly, plain English." },
       all_linked: { type: "boolean", default: false, description: "Private mode: also send it to every conversation linked to the same request." },
       images: {
         type: "array",
