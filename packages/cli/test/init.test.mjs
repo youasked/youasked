@@ -577,11 +577,11 @@ test("a footer only counts when most pages end with it", async () => {
   const most = project("foot-most", { ...pages, "views/about.ejs": doc(), ...Object.fromEntries(["a", "b"].map((n) => [`views/${n}.ejs`, "<body>\n<%- include('partials/footer') %>\n"])) });
   await run(most, ["init", "--yes"]);
   assert.deepEqual(has(most), ["views/partials/footer.ejs"]);
-  // CodeIgniter's controllers put the pages together, so the footer is named there.
-  const show = ["home", "shop", "cart"].map((n) => `  function ${n}() {\n    $this->load->view('header');\n    $this->load->view('${n}');\n    $this->load->view('footer');\n  }\n`).join("");
-  const mvc = project("foot-mvc", { "composer.json": "{}", "application/controllers/Shop.php": `<?php class Shop extends CI_Controller {\n${show}}\n`, "application/views/footer.php": "</main>\n</body>\n</html>\n", "application/views/login.php": doc(), "application/views/print.php": doc() });
+  // Controllers that put the pages together name the footer, and not the pages themselves.
+  const show = ["home", "shop", "cart"].map((n) => `  function ${n}() {\n    return view('header') . view('${n}') . view('footer');\n  }\n`).join("");
+  const mvc = project("foot-mvc", { artisan: "", "app/Http/Controllers/Shop.php": `<?php class Shop extends Controller {\n${show}}\n`, "resources/views/footer.blade.php": "</main>\n</body>\n</html>\n", "resources/views/login.blade.php": doc(), "resources/views/bill.blade.php": doc() });
   await run(mvc, ["init", "--yes"]);
-  assert.deepEqual(has(mvc), ["application/views/footer.php"]);
+  assert.deepEqual(has(mvc), ["resources/views/footer.blade.php"]);
 });
 
 test("JSF templates stay valid XML, and Dropbox's button isn't ours", async () => {
@@ -655,6 +655,10 @@ test("when the package can't be installed, the code stays as it was, and the nex
     assert.ok(!calls.some((c) => c.url === "/v1/signup"), where);
     assert.doesNotMatch((await run(where, ["doctor"], { env })).out, /Run npx youasked init/, where);
   }
+  // All three have the same app here, so its file says three folders, each once, and the keys are in it once.
+  const kept = fs.readFileSync(path.join(root, "home/youasked/abc.env"), "utf8");
+  for (const where of [electron, flutter, php]) assert.equal(kept.split(`# These keys belong to ${where}\n`).length, 2, kept);
+  assert.equal(kept.split("YOUASKED_SECRET_KEY=").length, 2, kept);
 });
 
 test("an older React gets the build that brings its own, because our package needs 18", async () => {
@@ -729,9 +733,8 @@ test("Next.js halfway between its two routers: the widget is in both", async () 
   await run(left, ["init", "--yes", "--no-install"]);
   assert.equal(snapshot(left)["pages/_app.tsx"], undefined);
   // Two layouts, and it's not for us to pick one: doctor doesn't call that done. An _app with more on its line is fine.
-  const html = '<html><body>{children}</body></html>';
-  const layouts = project("next-two", next({ "app/layout.tsx": undefined, "app/(a)/layout.tsx": LAYOUT, "app/(b)/layout.tsx": LAYOUT, "pages/old.tsx": "", "pages/_app.tsx": APP.replace("{...pageProps}", "{...pageProps} key={router.asPath}") }));
-  assert.ok(LAYOUT.includes(html.slice(0, 5)));
+  const layouts = project("next-two", next({ "app/(a)/layout.tsx": LAYOUT, "app/(b)/layout.tsx": LAYOUT, "pages/old.tsx": "", "pages/_app.tsx": APP.replace("{...pageProps}", "{...pageProps} key={router.asPath}"), "node_modules/@youasked/react/package.json": "{}" }, { "@youasked/react": "0.14.2" }));
+  fs.rmSync(path.join(layouts, "app/layout.tsx"));
   await run(layouts, ["init", "--yes", "--no-install"]);
   assert.match(snapshot(layouts)["pages/_app.tsx"], /<FeatureRequests><Component \{\.\.\.pageProps\} key=\{router\.asPath\} \/><\/FeatureRequests>/);
   const half = await run(layouts, ["doctor"]);

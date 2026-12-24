@@ -384,14 +384,22 @@ const homeDir = () => path.join(process.env.XDG_CONFIG_HOME || path.join(os.home
  */
 export const homeEnvFor = (/** @type {string | undefined} */ key) => (key ? path.join(homeDir(), `${key.replace(/^ya_pub_/, "")}.env`) : "");
 
-/** The line above the keys that says which folder they're for. */
-export const forFolder = (/** @type {string} */ cwd) => `These keys belong to ${cwd}`;
+const BELONGS = "# These keys belong to ";
+
+/** Says in a key file which folder it's for. An app can have two, like its website and its Android app. */
+export function markFolder(/** @type {string} */ file, /** @type {string} */ cwd) {
+  const lines = read(file).split("\n");
+  if (lines.includes(BELONGS + cwd)) return;
+  const at = lines.findIndex((l) => l && !(l.startsWith("#") && !l.startsWith(BELONGS)));
+  lines.splice(at < 0 ? 0 : at, 0, BELONGS + cwd);
+  fs.writeFileSync(file, lines.join("\n"));
+}
 
 /** The newest file in there that was written for this folder, for as long as the key isn't in the pages or the code. "" without one. */
 export function homeEnvOf(/** @type {string} */ cwd) {
   try {
     const files = fs.readdirSync(homeDir()).filter((n) => n.endsWith(".env")).map((n) => path.join(homeDir(), n));
-    const mine = files.filter((f) => read(f).split(/\r?\n/).includes(`# ${forFolder(cwd)}`));
+    const mine = files.filter((f) => read(f).split("\n").includes(BELONGS + cwd));
     return mine.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0] ?? "";
   } catch {
     return "";

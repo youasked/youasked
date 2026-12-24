@@ -10,7 +10,7 @@ import { findLook, sources } from "./look.js";
 import { nameOf } from "./name.js";
 import { scriptTag } from "./pages.js";
 import { quietCode } from "./quiet.js";
-import { appsBelow, detect, ensureIgnored, exists, firstExisting, forFolder, HANDED_OUT, hasDependency, homeEnvFor, inGit, installCommand, isFlutter, nextFolder, pagesBeside, read, readEnv, rootLayouts, savedClaimLink, serverWithoutPages, shown, unrecognised, upsertEnv } from "./project.js";
+import { appsBelow, detect, ensureIgnored, exists, firstExisting, HANDED_OUT, hasDependency, homeEnvFor, inGit, installCommand, isFlutter, markFolder, nextFolder, pagesBeside, read, readEnv, rootLayouts, savedClaimLink, serverWithoutPages, shown, unrecognised, upsertEnv } from "./project.js";
 import {
   AGENTS_MARKER,
   agentsSection,
@@ -157,7 +157,8 @@ export async function init({ flags, cwd }) {
       }
       try {
         if (outside) fs.mkdirSync(path.dirname(envPath), { recursive: true, mode: 0o700 });
-        const { added, kept } = upsertEnv(envPath, vars, outside ? `${claimNote || "YouAsked"}\n# ${forFolder(cwd)}` : claimNote);
+        const { added, kept } = upsertEnv(envPath, vars, claimNote || (outside ? "YouAsked" : ""));
+        if (outside) markFolder(envPath, cwd);
         if (added.length) {
           changes.push({ rel: envFile, status: envExisted ? "modified" : "created" });
           ok(`Wrote ${added.join(", ")} to ${bold(envFile)}${outside ? `, ${why}` : ""}`);

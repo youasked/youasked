@@ -5,7 +5,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { DEFAULT_API } from "./api.js";
-import { detect, ensureIgnored, forFolder, homeEnvFor, inGit, readEnv, shown, upsertEnv } from "./project.js";
+import { detect, ensureIgnored, homeEnvFor, inGit, markFolder, readEnv, shown, upsertEnv } from "./project.js";
 import { bad, bold, cyan, dim, ok, say, warn } from "./ui.js";
 import { envFileOf, findWiring } from "./wiring.js";
 
@@ -107,7 +107,8 @@ export async function connect({ api, dashboard, cwd, file = ".env.local", public
     const outside = path.isAbsolute(to);
     if (outside) fs.mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
     else ensureIgnored(cwd, to);
-    upsertEnv(path.resolve(cwd, to), { ...(outside && pub ? { [keyVar]: pub } : {}), [SECRET]: key }, outside ? forFolder(cwd) : "");
+    upsertEnv(path.resolve(cwd, to), { ...(outside && pub ? { [keyVar]: pub } : {}), [SECRET]: key });
+    if (outside) markFolder(to, cwd);
     ok(`Connected to ${name}. The key is in ${shown(to)}, ${outside ? "outside this folder" : "which git ignores"}.\n`);
     return key;
   } finally {
