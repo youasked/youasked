@@ -18,7 +18,7 @@ No reviewer password is stored in this repo.
 - Privacy policy URL: https://youasked.dev/privacy#ai-assistants (new section "AI assistants (MCP connector)" added to the privacy page)
 - Terms URL: https://youasked.dev/terms
 - Support contact: hello@youasked.dev (there is no separate support page; the site menu's Contact link is this address)
-- Icon: `brand/connector-icon-512.png` (512x512 PNG of the YouAsked mark on a light background, made from `brand/icon.svg`). The docs state no size or format rule for the icon, so this is a safe square raster; the vector is `apps/site/public/icon.svg`.
+- Icon: `brand/connector-icon-512.png` (512x512 PNG: the current mark in white on our blue). Upload it again: the one sent in December was the old logo (an oval bubble with a tick and a yellow dot). The docs state no size or format rule for the icon; the vector is `apps/site/public/icon.svg`.
 
 Description (2000 characters or fewer):
 

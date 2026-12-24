@@ -4,9 +4,9 @@ import { Resvg, initWasm as initResvg } from "@resvg/resvg-wasm";
 import satori, { init as initYoga } from "satori/standalone";
 import resvgWasm from "./vendor/resvg.wasm";
 import yogaWasm from "./vendor/yoga.wasm";
-import display700 from "./vendor/display-700.woff";
-import body400 from "./vendor/body-400.woff";
-import body600 from "./vendor/body-600.woff";
+import display600 from "./fonts/fraunces-600.woff";
+import body400 from "./fonts/switzer-400.woff";
+import body600 from "./fonts/switzer-600.woff";
 
 // satori's layout engine is an emscripten build that wants wasm bytes and compiles them itself, which
 // Workers forbid. Hand it a placeholder and answer its WebAssembly.instantiate call with the precompiled module.
@@ -31,7 +31,7 @@ export type Card = { app: string; title: string; note: string | null; people: nu
 
 // The same speech-bubble mark as the site, as an image.
 const MARK = `data:image/svg+xml;base64,${btoa(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><defs><linearGradient id="g" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#6d84ff"/><stop offset="1" stop-color="#2b4bee"/></linearGradient></defs><path d="M11.4 3.2c-4.97 0-9 3.47-9 7.75 0 2.3 1.17 4.37 3.03 5.8L4.6 20.2l4.1-2.06c.86.2 1.76.31 2.7.31 4.97 0 9-3.47 9-7.75S16.37 3.2 11.4 3.2Z" fill="url(#g)"/><path d="m7.9 11.2 2.5 2.4 4.7-4.7" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19.4" cy="4.4" r="2.6" fill="#ffe066" stroke="#0b1020" stroke-width="1.3"/></svg>',
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M16 6h32a12 12 0 0 1 12 12v22a12 12 0 0 1-12 12H30L16 62V52a12 12 0 0 1-12-12V18A12 12 0 0 1 16 6Z" fill="#2b4bee"/><path d="M21 37 32 26l11 11" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 )}`;
 
 type Node = { type: string; props: Record<string, unknown> };
@@ -55,19 +55,19 @@ function layout(card: Card): Node {
       padding: 80,
       justifyContent: "space-between",
       color: "#f6f7fb",
-      fontFamily: "Instrument Sans",
-      backgroundColor: "#0b1020",
-      backgroundImage: "radial-gradient(circle at 92% 8%, rgba(58,82,240,0.55) 0%, rgba(11,16,32,0) 55%), radial-gradient(circle at 95% 105%, rgba(255,224,102,0.16) 0%, rgba(11,16,32,0) 40%)",
+      fontFamily: "Switzer",
+      backgroundColor: "#03051a",
+      backgroundImage: "radial-gradient(circle at 78% 0%, rgba(43,75,238,0.72) 0%, rgba(3,5,26,0) 58%), radial-gradient(circle at 104% 62%, rgba(108,76,246,0.42) 0%, rgba(3,5,26,0) 42%)",
     },
     [
       h("div", { flexDirection: "column", justifyContent: "space-between", width: 470 }, [
         h("div", { alignItems: "center", gap: 14 }, [
           h("img", {}, undefined, { src: MARK, width: 52, height: 52 }),
-          h("div", { fontFamily: "Bricolage Grotesque", fontWeight: 700, fontSize: 42, letterSpacing: -1.2 }, "YouAsked"),
+          h("div", { fontWeight: 600, fontSize: 40, letterSpacing: -1 }, "YouAsked"),
         ]),
-        h("div", { flexDirection: "column", fontFamily: "Bricolage Grotesque", fontWeight: 700, fontSize: 84, lineHeight: 1, letterSpacing: -3.5 }, [
+        h("div", { flexDirection: "column", fontFamily: "Fraunces", fontWeight: 600, fontSize: 92, lineHeight: 1.02, letterSpacing: -2.4 }, [
           h("div", {}, "You asked."),
-          h("div", {}, "It's live."),
+          h("div", {}, "It\u2019s live."),
         ]),
         h(
           "div",
@@ -81,15 +81,15 @@ function layout(card: Card): Node {
         [
           h("div", { alignItems: "center", gap: 10, alignSelf: "flex-start", padding: "8px 18px", borderRadius: 999, backgroundColor: "#e5f7ec", color: "#15803d", fontWeight: 600, fontSize: 24 }, [
             h("div", { width: 12, height: 12, borderRadius: 6, backgroundColor: "#16a34a" }),
-            h("div", {}, `It's live in ${app}`),
+            h("div", {}, `It\u2019s live in ${app}`),
           ]),
-          h("div", { fontFamily: "Bricolage Grotesque", fontWeight: 700, fontSize: titleSize, lineHeight: 1.1, letterSpacing: -1.2, lineClamp: 4 }, title),
+          h("div", { fontWeight: 600, fontSize: titleSize, lineHeight: 1.12, letterSpacing: -1.2, lineClamp: 4 }, title),
           card.note ? h("div", { fontSize: 25, lineHeight: 1.4, color: "#5b6380", lineClamp: 3 }, clip(card.note, 140)) : h("div", {}),
           h("div", { alignItems: "center", gap: 14, marginTop: 6 }, [
             h("div", {}, [
               h("div", { width: 34, height: 34, borderRadius: 17, backgroundColor: "#ffb4a2" }),
               h("div", { width: 34, height: 34, borderRadius: 17, backgroundColor: "#a5c4ff", marginLeft: -10 }),
-              h("div", { width: 34, height: 34, borderRadius: 17, backgroundColor: "#ffe066", marginLeft: -10 }),
+              h("div", { width: 34, height: 34, borderRadius: 17, backgroundColor: "#c9b8ff", marginLeft: -10 }),
             ]),
             h("div", { fontSize: 26, fontWeight: 600, color: "#283048" }, people),
           ]),
@@ -105,9 +105,9 @@ export async function renderCard(card: Card): Promise<Uint8Array> {
     width: 1200,
     height: 630,
     fonts: [
-      { name: "Bricolage Grotesque", data: display700, weight: 700, style: "normal" },
-      { name: "Instrument Sans", data: body400, weight: 400, style: "normal" },
-      { name: "Instrument Sans", data: body600, weight: 600, style: "normal" },
+      { name: "Fraunces", data: display600, weight: 600, style: "normal" },
+      { name: "Switzer", data: body400, weight: 400, style: "normal" },
+      { name: "Switzer", data: body600, weight: 600, style: "normal" },
     ],
   });
   return new Resvg(svg, { fitTo: { mode: "width", value: 1200 } }).render().asPng();

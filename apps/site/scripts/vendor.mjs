@@ -1,4 +1,4 @@
-// Copies the wasm engines and fonts the share-card renderer needs into worker/vendor/ (git-ignored),
+// Copies the wasm engines the share-card renderer needs into worker/vendor/ (git-ignored),
 // so the worker imports them by a stable path however npm hoisted the packages.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -23,9 +23,6 @@ writeFileSync(join(out, "yoga.wasm"), Buffer.from(b64, "base64"));
 
 const files = [
   [join(pkg("@resvg/resvg-wasm"), "index_bg.wasm"), "resvg.wasm"],
-  [join(pkg("@fontsource/bricolage-grotesque"), "files/bricolage-grotesque-latin-700-normal.woff"), "display-700.woff"],
-  [join(pkg("@fontsource/instrument-sans"), "files/instrument-sans-latin-400-normal.woff"), "body-400.woff"],
-  [join(pkg("@fontsource/instrument-sans"), "files/instrument-sans-latin-600-normal.woff"), "body-600.woff"],
 ];
 for (const [from, name] of files) copyFileSync(from, join(out, name));
 console.log(`vendored ${files.length} files`);

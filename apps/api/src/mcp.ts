@@ -819,7 +819,14 @@ export function createMcp(dispatch: Dispatch) {
         return rpcOk(m.id, {
           protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[1],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "youasked", title: "YouAsked", version: SERVER_VERSION },
+          serverInfo: {
+            name: "youasked",
+            title: "YouAsked",
+            version: SERVER_VERSION,
+            description: "Feature requests inside your app: see what people ask for, answer them, and tell them when it ships.",
+            websiteUrl: "https://youasked.dev",
+            icons: [{ src: "https://youasked.dev/brand/connector-icon-512.png", mimeType: "image/png", sizes: ["512x512"] }],
+          },
           instructions: INSTRUCTIONS,
         });
       }
