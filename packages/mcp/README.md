@@ -1,6 +1,6 @@
 # @youasked/mcp
 
-An MCP server for YouAsked. It lets your coding agent see what your users are asking for, answer them, and ship it.
+The feature request MCP server for [YouAsked](https://youasked.dev). It lets Claude Code, Cursor or Codex see what the people using your app are asking for, answer them, and tell them when it ships.
 
 ## Option 1: the hosted connector (no install, no key)
 

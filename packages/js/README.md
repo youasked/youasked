@@ -1,10 +1,12 @@
 # @youasked/js
 
-In-app feature requests for any website: plain HTML, Vue, Svelte, Angular, Nuxt, Astro, Webflow, Framer, WordPress and anything else that runs JavaScript. People ask and vote without leaving your site, you hear about it in Telegram, Slack or Discord, and when you ship, everyone who asked is told right where they asked.
+A feature request widget for any website: plain HTML, Vue, Svelte, Angular, Nuxt, Astro, Webflow, Framer, WordPress and anything else that runs JavaScript. People ask and vote without leaving your site, you hear about it in Telegram, Slack or Discord, and when you ship, everyone who asked is told right where they asked.
 
 It's the same widget as `@youasked/react`, bundled with Preact so your site doesn't need React. About 46 KB gzipped.
 
 Using React or Next.js? Use [`@youasked/react`](https://www.npmjs.com/package/@youasked/react). React Native or Expo? [`@youasked/react-native`](https://www.npmjs.com/package/@youasked/react-native).
+
+In a project with a `package.json`, `npx youasked init` makes a free test app (no account, email or card), saves the keys, installs this package and prints the code for your framework. `--dry-run` shows what it would do first.
 
 ## A script tag (no build step)
 

@@ -1,15 +1,16 @@
 # @youasked/react
 
-Feature requests your users can vote on, built into your React app. People ask and vote without leaving the app, you hear about it on your phone, and everyone who asked is told when it ships.
+A feature request widget for React and Next.js. People ask for features and vote without leaving your app, you hear about it on your phone, and everyone who asked is told when it ships.
 
 Site and live demo: https://youasked.dev. Docs: https://youasked.dev/docs
 
 ## Set up
 
-The quickest way is to run this in your project root. It creates the app, writes the keys and adds the components you pick:
+The quickest way is to run this in your project root. It makes a free test app (no account, email or card), saves the keys, installs this package, wraps your app and recognises people signed in with Supabase, Clerk, Better Auth or Auth.js:
 
 ```sh
-npx youasked init
+npx youasked init            # add --dry-run to see what it would send and change first
+npx youasked doctor --send   # sends a test request and removes it again
 ```
 
 Or by hand:
@@ -69,13 +70,14 @@ import { signUser } from "@youasked/react/server";
 
 export async function GET() {
   const user = await getCurrentUser(); // your auth
-  if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  return Response.json({ userId: user.id, signature: await signUser(process.env.YOUASKED_SECRET_KEY!, user.id) });
+  if (!user) return Response.json(null, { status: 401 });
+  const signature = await signUser(process.env.YOUASKED_SECRET_KEY!, user.id);
+  return Response.json({ user, signature }, { headers: { "cache-control": "private, no-store" } });
   // To have YouAsked email them when it ships: signUser(secret, user.id, user.email), and pass the same email in `user`.
 }
 ```
 
-Then pass `user={{ id: userId }} signature={signature} ready={loaded}` to `<YouAsked>`. Never put `YOUASKED_SECRET_KEY` in client code.
+Then pass `user={identity?.user} signature={identity?.signature} ready={loaded}` to `<YouAsked>`. Never put `YOUASKED_SECRET_KEY` in client code.
 
 ## Theming
 

@@ -1,7 +1,7 @@
 {
   "name": "@youasked/react-native",
-  "version": "0.4.2",
-  "description": "In-app feature requests and voting for React Native and Expo, as a native bottom sheet: users ask and vote, and everyone who asked is told when you ship.",
+  "version": "0.4.3",
+  "description": "Feature request and feedback widget for React Native and Expo, as a native bottom sheet. Users ask for features and vote inside your app, and everyone who asked is told when it ships. Works in Expo Go.",
   "license": "MIT",
   "sideEffects": false,
   "main": "./dist/index.js",
@@ -61,15 +61,24 @@
     "url": "https://github.com/youasked/youasked/issues"
   },
   "keywords": [
-    "react-native",
-    "expo",
+    "feature-request",
     "feature-requests",
-    "feature-voting",
+    "feedback",
+    "feedback-widget",
     "user-feedback",
     "in-app-feedback",
     "feedback-sdk",
+    "voting",
+    "feature-voting",
+    "upvote",
+    "widget",
+    "react-native",
+    "expo",
+    "ios",
+    "android",
     "bottom-sheet",
     "roadmap",
+    "canny-alternative",
     "youasked"
   ],
   "publishConfig": {

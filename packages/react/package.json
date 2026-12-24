@@ -1,7 +1,7 @@
 {
   "name": "@youasked/react",
-  "version": "0.14.1",
-  "description": "In-app feature requests and voting for React and Next.js: users ask and vote inside your app, and everyone who asked is told when you ship.",
+  "version": "0.14.2",
+  "description": "Feature request widget for React and Next.js. Users ask for features and vote inside your app, and everyone who asked is told when it ships. Free for one app.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -54,16 +54,23 @@
     "url": "https://github.com/youasked/youasked/issues"
   },
   "keywords": [
-    "react",
-    "nextjs",
+    "feature-request",
     "feature-requests",
-    "feature-voting",
+    "feature-request-widget",
+    "feedback",
+    "feedback-widget",
     "user-feedback",
     "in-app-feedback",
-    "feedback-widget",
+    "voting",
+    "feature-voting",
+    "upvote",
+    "widget",
+    "react",
+    "nextjs",
+    "shadcn",
     "roadmap",
     "changelog",
-    "shadcn",
+    "canny-alternative",
     "youasked"
   ],
   "publishConfig": {

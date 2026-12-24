@@ -1,8 +1,8 @@
 {
   "name": "@youasked/mcp",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "mcpName": "dev.youasked/youasked",
-  "description": "MCP server for YouAsked: let Claude Code, Cursor or Codex read your users' feature requests, reply, and mark them shipped.",
+  "description": "Feature request MCP server. Claude Code, Cursor or Codex reads what your users ask for in your app, replies to them, and marks requests shipped. For YouAsked.",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -44,7 +44,9 @@
     "mcp",
     "mcp-server",
     "model-context-protocol",
+    "feature-request",
     "feature-requests",
+    "feedback",
     "user-feedback",
     "claude-code",
     "cursor",
