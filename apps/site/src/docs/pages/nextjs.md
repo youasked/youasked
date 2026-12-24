@@ -6,9 +6,9 @@ In the project root:
 run youasked init
 ```
 
-It creates a free test app, writes both keys to `.env.local`, installs `@youasked/react`, adds a `FeatureRequests` provider in `components/feature-requests.tsx` and wraps `{children}` in your root layout (or `<Component />` in `pages/_app.tsx`). If your users sign in with Supabase, Clerk, Better Auth or Auth.js, it also writes the identity route below, ready to use. Skip to [check it works](#check).
+It creates a free test app, writes both keys to `.env.local`, installs `@youasked/react`, adds a `FeatureRequests` provider in `components/feature-requests.tsx`, in the colour of your main button, and wraps `{children}` in your root layout (or `<Component />` in `pages/_app.tsx`). If your users sign in with Supabase, Clerk, Better Auth or Auth.js, it also writes the identity route below, ready to use. Skip to [check it works](#check).
 
-Want to see it first? `npx youasked init --dry-run` lists what it would send and change, and stops. `npx youasked init --keys-only` creates the app and saves the keys without touching your code. No account, email or card is needed for either.
+**No account, email or card.** It sends us your app's name, the kind of project and which tool ran it, and nothing about your code. The test app it makes answers on `localhost` only, until you open the link it prints and sign in. `--dry-run` shows every step and stops there, and `--keys-only` leaves your code alone.
 
 ## Install the package {#install}
 
@@ -28,7 +28,7 @@ run shadcn@latest add https://youasked.dev/r/feature-requests.json
 run shadcn@latest add https://youasked.dev/r/feedback-page.json
 ```
 
-Either way it follows your theme's colours, corners, font and dark mode [on its own](/docs/theming).
+On shadcn/ui it follows your colours, corners, font and dark mode [on its own](/docs/theming#auto). Elsewhere, pass your main button's colour as `appearance={{ accent: "…" }}`; the rest follows.
 
 ## Add your keys {#keys}
 
@@ -228,7 +228,7 @@ Signed-out visitors get a 401, `identity` becomes `null` and they carry on anony
 
 ## Next steps {#next}
 
-- [Match your theme](/docs/theming): YouAsked reads shadcn tokens and your `.dark` class on its own.
+- [Match your theme](/docs/theming): what YouAsked picks up from your page by itself, and the rest.
 - [Ship from a commit](/docs/github): `closes YA-12` marks a request shipped and tells everyone who asked.
 - [Get requests on your phone](/docs/integrations) with Telegram, Slack or Discord.
 - [Go live](/docs/test-mode#going-live) when you are ready for real users.

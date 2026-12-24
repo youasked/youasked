@@ -110,6 +110,8 @@ const WAYS: Way[] = [
         <Code label="Server address">{MCP_URL}</Code>
         <p>In Gemini CLI, run this, then type <code>/mcp auth youasked</code>:</p>
         <Code label="Terminal">{`gemini mcp add --transport http youasked ${MCP_URL}`}</Code>
+        <p>The two skills that go with it, for most coding agents:</p>
+        <Code label="Terminal">npx skills add youasked/youasked</Code>
         <p>
           If it can only run a command, use the package with your app&rsquo;s secret key. <code>{INSTALL_CMD}</code> puts it in your env file as <code>YOUASKED_SECRET_KEY</code>. Most assistants read a file like this:
         </p>

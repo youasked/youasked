@@ -49,7 +49,7 @@ It only runs while your computer is awake. Messages that arrive in between wait 
 |---|---|
 | `--yes`, `-y` | Take every default: the app name from `package.json`, the floating launcher, signed-in users if it recognises your auth library (anonymous otherwise), and the agent files. |
 | `--dry-run` | Show what it would send and change, line by line, and stop. Nothing is sent or written. |
-| `--keys-only` | Create the app and save its keys. Doesn't install anything or touch your code. |
+| `--keys-only` | Create the app and save its keys. Doesn't install anything or touch your code, and prints the colour to pass so the widget matches. |
 | `--name "My App"` | The app's name. The default comes from `package.json`. |
 | `--no-install` | Don't install the package; print the command instead. |
 | `--key ya_pub_…` | Use an app you already have, instead of creating one. When the rest is done your browser opens once: tap **Connect** and its secret key is saved too, so nobody copies it anywhere. |
@@ -77,7 +77,9 @@ With `--key`, `init` uses that app and creates nothing. If nobody taps **Connect
 | Xcode project | Swift package | `.env`, `YOUASKED_KEY` | Creates the app and prints the steps |
 | Gradle project | JitPack | `.env`, `YOUASKED_KEY` | Creates the app and prints the steps |
 
-Every project's secret key goes in `YOUASKED_SECRET_KEY`. `init` never overwrites a value that is already set, and adds the env file to `.gitignore`. It can also add a Claude Code skill (`.claude/skills/youasked/SKILL.md`) and a short YouAsked section in `AGENTS.md`, so your agent knows how the widget is set up.
+Every project's secret key goes in `YOUASKED_SECRET_KEY`. `init` never overwrites a value that is already set, and adds the env file to `.gitignore`. The widget comes out in the colour of your app's main button, wherever that's set: a Tailwind class, a CSS rule, or a MUI, Ant Design, Chakra or Expo theme. If your page names its main colour, as shadcn/ui does, there's nothing to write because the widget [reads it by itself](/docs/theming#auto).
+
+`init` can also add a Claude Code skill (`.claude/skills/youasked/SKILL.md`) and a short YouAsked section in `AGENTS.md`, so your agent knows how the widget is set up.
 
 A new app made by `init` starts in [test mode](/docs/test-mode). Claim it with the link `init` prints to see it in the dashboard. The link is also saved as a comment above the keys in the env file, and `youasked doctor` shows it again, even if that comment is gone.
 

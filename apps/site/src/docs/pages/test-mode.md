@@ -30,6 +30,8 @@ Outside development, the API answers `402` with `test_mode`:
 
 The SDKs take that quietly: the launcher and every entry point hide themselves, your app carries on as normal, and one warning is logged (`[youasked] …` in the browser console, `[YouAsked] …` in Metro, the Xcode console or Logcat).
 
+With no key at all, the web and React Native packages do the same on a live site or in a released app. On `localhost` and in development builds they show sample requests instead, so you can look around before you connect anything.
+
 ## Going live {#going-live}
 
 If `npx youasked init` made the app, open the link it printed, sign in and tap **Turn on YouAsked**. Lost the link? `npx youasked doctor` prints it again. Your first app is free. For more apps, pick a plan in the dashboard. Nothing changes in your code: the same keys start answering everywhere, straight away.

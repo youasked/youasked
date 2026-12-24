@@ -162,7 +162,7 @@ export default function Root() {
 
 `trigger="floating"` (the default) adds a chat-bubble launcher in the corner. Use `trigger="none"` when there's a bottom tab bar, a floating action button or a support widget in that corner, or when you place the entry points yourself. `offset` lifts everything YouAsked floats at the bottom of the screen (the launcher, the in-app cards and the "Show us" bar) above your own bottom bar. Set it to the bar's height plus a little room whenever the app has a bottom tab bar, even with `trigger="none"`.
 
-**No key yet?** `<YouAsked demo>` runs on sample requests with no key and no network. It's for looking at, and it doesn't reach anybody, so don't ship it.
+**No key yet?** Leave `appKey` out. On `localhost` and in development builds the sheet shows sample requests, sends nothing anywhere, and says which command connects it. On a live site or in a released app nothing shows until there's a key, so a forgotten one never leaves people with a button that does nothing.
 
 ## 6. Choose the entry points {#entry-points}
 
@@ -222,15 +222,18 @@ React Native works the same way: fetch the identity from the app's backend with 
 
 ## 8. Match the app's look {#theme}
 
-- **shadcn/ui:** the web widget reads `--primary`, `--background`, `--radius` and the rest on its own.
-- **Otherwise:** pass the app's own tokens rather than hard-coded colours where possible:
+`init` finds the colour of the app's main button and writes it in. With `--keys-only` it prints the colour and the line to add. By hand:
+
+- **Picked up by itself, on the web:** `--primary` and shadcn/ui's other tokens, Tailwind's `--color-primary` or `--color-brand`, and the main colour of Nuxt UI, DaisyUI, Bootstrap, Mantine, Ionic, Vuetify and [others](/docs/theming#auto). The page's font too. Pass nothing.
+- **Otherwise the widget is blue.** Pass the colour the app's main button is filled with, as a variable where there is one: `var(--color-emerald-700)` for `bg-emerald-700` in Tailwind 4, the hex value in Tailwind 3.
+- **React Native and Expo:** pass the colour from the app's theme file as hex, `rgb()` or `hsl()`.
 
 ```tsx
 <YouAsked appearance={{ accent: "#5b3df5", background: "#ffffff", foreground: "#111111", radius: 16, buttonRadius: "pill", fontFamily: "inherit" }} />
 ```
 
 - **Corners:** `radius` shapes cards, rows and the sheet. `buttonRadius` shapes buttons, the ask bar, the composer and chips, separately: a number (px on web, points on React Native), any CSS length on web, or `"pill"`. Match the app: if its buttons are pills, pass `"pill"`; if they're square, pass a small number.
-- **Dark mode:** on web it follows the page's `.dark` class or `data-theme`. On React Native it follows `useColorScheme()`, or pass `mode`. If the app has its own dark theme, pass both palettes through `appearance` from the theme provider.
+- **Dark mode:** on web it follows a `dark` class or `data-theme` on `<html>` or `<body>`, or else how dark the page is. On React Native it follows `useColorScheme()`, or pass `mode`. If the app has its own dark theme, pass both palettes through `appearance` from the theme provider.
 
 ## 9. Test it on localhost {#test}
 
@@ -272,6 +275,8 @@ Codex:
 codex mcp add youasked --url https://api.youasked.dev/mcp
 codex mcp login youasked
 ```
+
+In Cursor and most other coding agents, `npx skills add youasked/youasked` adds the two skills that go with it.
 
 Other agents, or before the app is claimed: run the npm package with the secret key from your env file. See the [MCP server](/mcp).
 

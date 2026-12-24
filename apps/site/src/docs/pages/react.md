@@ -6,7 +6,9 @@ In the project root:
 run youasked init
 ```
 
-It detects Vite, Remix (and React Router) or Create React App, creates a free test app, writes the keys to `.env.local` (`.env` in Remix and React Router), installs `@youasked/react` and wraps `<App />` in `src/main.tsx` (or `<Outlet />` in Remix's `app/root.tsx`). Skip to [check it works](#check).
+It detects Vite, Remix (and React Router) or Create React App, creates a free test app, writes the keys to `.env.local` (`.env` in Remix and React Router), installs `@youasked/react` and wraps `<App />` in `src/main.tsx` (or `<Outlet />` in Remix's `app/root.tsx`), in the colour of your main button. Skip to [check it works](#check).
+
+**No account, email or card.** It sends us your app's name, the kind of project and which tool ran it, and nothing about your code. The test app it makes answers on `localhost` only, until you open the link it prints and sign in. `--dry-run` shows every step and stops there, and `--keys-only` leaves your code alone.
 
 ## Install the package {#install}
 
@@ -16,7 +18,11 @@ install @youasked/react
 
 React 18 or later. The package is ESM and works in any bundler.
 
-On shadcn/ui, `npx shadcn@latest add https://youasked.dev/r/feature-requests.json` installs it and adds a `FeatureRequests` component to wrap your app in. It follows your theme [on its own](/docs/theming).
+On shadcn/ui, this installs it and adds a `FeatureRequests` component to wrap your app in. It follows your theme [on its own](/docs/theming#auto):
+
+```pm
+run shadcn@latest add https://youasked.dev/r/feature-requests.json
+```
 
 ## Add your key {#keys}
 
@@ -29,6 +35,8 @@ The variable name depends on your build tool, so the key reaches client code:
 | Create React App | `.env.local` | `REACT_APP_YOUASKED_KEY` | `process.env.REACT_APP_YOUASKED_KEY` |
 
 The secret key (`YOUASKED_SECRET_KEY`) belongs on your server only. Never give it one of these prefixes.
+
+**No key yet?** Leave `appKey` out. On `localhost` you get sample requests to try, and nothing leaves the page. On a live site nothing shows until there's a key.
 
 ## Wrap your app {#wrap}
 

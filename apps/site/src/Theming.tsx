@@ -40,7 +40,7 @@ export function Theming() {
         <Reveal className="controls">
           <h2 className="h2">It looks like your app, because it is.</h2>
           <p className="lede">
-            It picks up shadcn colours on its own. Anything else is one prop: colours, corners, font and dark mode, all following your theme as it changes.
+            It picks up shadcn/ui and Bootstrap themes on its own, and setup finds your button colour everywhere else. The rest is one prop: colours, corners, font and dark mode, all following your theme as it changes.
           </p>
           <div>
             <div className="control-label">Accent</div>

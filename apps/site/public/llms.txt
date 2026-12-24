@@ -12,13 +12,16 @@ npx youasked init --yes
 npx youasked doctor --send
 ```
 
-The first makes a free test app (no account, email or card), saves its keys to the env file, installs the package, wraps the app and recognises people signed in with Supabase, Clerk, Better Auth or Auth.js. It sends us the app's name, the kind of project and which tool ran it, and nothing about the code. `--dry-run` shows all of it without doing it, and `--keys-only` leaves the code alone. The second sends a test request and removes it again. Then give the developer the claim link `init` printed: they open it and sign in, and the app is live for free.
+The first makes a free test app (no account, email or card), saves its keys to the env file, installs the package, wraps the app in the colour of its main button and recognises people signed in with Supabase, Clerk, Better Auth or Auth.js. It sends us the app's name, the kind of project and which tool ran it, and nothing about the code. The test app answers on localhost and in development builds only, so no visitor sees anything until the developer claims it. `--dry-run` shows all of it without doing it, and `--keys-only` leaves the code alone. The second sends a test request and removes it again. Then give the developer the claim link `init` printed: they open it and sign in, and the app is live for free.
+
+To look before creating anything, add `<YouAsked>` without a key: on localhost it shows sample requests and sends nothing.
 
 ## Docs for agents
 - [Install guide](https://youasked.dev/install) ([Markdown](https://youasked.dev/install.md)): step by step for every platform (React, Next.js, Vue, Svelte, Angular, plain HTML, React Native, Expo, Swift, Kotlin), entry points, signing users, theming.
 - [All docs in one file](https://youasked.dev/llms-full.txt): every docs page below as Markdown.
 - [Claude Code skill](https://youasked.dev/skill.md): drop into .claude/skills/youasked/SKILL.md.
 - Plugin for Claude Code (`/plugin marketplace add youasked/youasked`, then `/plugin install youasked@youasked`) and Codex (`codex plugin marketplace add youasked/youasked`, then `codex plugin add youasked@youasked`): the connector and the skills together.
+- The skills alone, for Cursor and most other coding agents: `npx skills add youasked/youasked`.
 - shadcn/ui: `npx shadcn@latest add https://youasked.dev/r/feature-requests.json`. [Registry](https://youasked.dev/r/registry.json).
 - [This page as Markdown](https://youasked.dev/index.md)
 
@@ -61,7 +64,7 @@ Every docs page also has a Markdown twin: add `.md` to its URL (https://youasked
 
 ## Key facts
 - Plain upvotes. Users are anonymous or identified by an ID the app signs with its secret key (HMAC-SHA256).
-- Matches the host app: shadcn tokens automatically, or the `appearance` prop.
+- Matches the host app: it takes the page's font, light or dark, and main colour by itself where the page names it (shadcn/ui, Tailwind 4, Bootstrap, Mantine, DaisyUI, Nuxt UI, Vuetify and more). `init` finds the button colour for the rest, or pass the `appearance` prop.
 - Public boards: an app can publish its requests, roadmap and changelog at https://youasked.dev/<slug>, and every shipped request has a share page at /<slug>/shipped/<n>.
 - Self-hosting: the server is source-available (FSL-1.1-MIT); packages are MIT.
 - API: https://api.youasked.dev

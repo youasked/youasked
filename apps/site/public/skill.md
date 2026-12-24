@@ -13,7 +13,7 @@ YouAsked puts feature requests inside the app (users ask and vote in a chat-styl
 2. Wrap the app in `<YouAsked appKey={…}>`. Use `trigger="none"` if there's a bottom tab bar.
 3. Pick entry points that fit the UI: `<AskBar />` on the home screen, `<RequestButton variant="icon" />` in the header, `<RequestButton variant="row" />` in settings, `<FeatureCard />` on a dashboard, `<FeatureBoard />` for a page. For locked or missing features: `useYouAsked().open({ view: "new", draft: "…" })`.
 4. If the app has sign-in, add a server route that returns `signUser(process.env.YOUASKED_SECRET_KEY, user.id)` and pass `user`, `signature` and `ready` to the provider. The secret key stays on the server.
-5. Match colours with `appearance` unless the app uses shadcn tokens.
+5. Check the colour. `init` writes in the main button's colour, and shadcn/ui, Bootstrap, Mantine and other named themes are picked up by themselves. Otherwise pass `appearance={{ accent }}`.
 6. Check it without a browser: `npx youasked doctor --send` sends a test request and removes it again.
 7. Show the user where each entry point went, and give them the claim link `init` printed. It's how they get into the dashboard and turn it on for their users (`npx youasked doctor` prints it again).
 

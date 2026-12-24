@@ -1,6 +1,15 @@
 ## It matches on its own {#auto}
 
-On the web, YouAsked reads your shadcn/ui tokens (`--primary`, `--background`, `--card`, `--popover`, `--muted`, `--border`, `--radius` and their foregrounds) and your page's font. Bare HSL channels like `222 47% 11%` work too. Light or dark follows, in order: a `dark` or `light` class or `data-theme` on `<html>`, then how dark your page background is, then the system setting. It updates live when your theme changes.
+On the web, YouAsked takes after the page it's on:
+
+- **Your main colour**, when the page names it. That's `--primary` in shadcn/ui, `--color-primary` or `--color-brand` in Tailwind 4, and the main colour of Nuxt UI, DaisyUI, Bootstrap, MUI (with CSS variables on), Mantine, Ionic, Vuetify, Element Plus, PrimeVue, Quasar, Bulma, Pico, Carbon, Web Awesome and Shoelace.
+- **shadcn/ui's other tokens:** `--background`, `--card`, `--popover`, `--muted`, `--border`, `--radius` and their foregrounds.
+- **Your font.**
+- **Light or dark.** A `dark` or `light` class or `data-theme` on `<html>` or `<body>` decides. Without one it goes by how dark your page is, whichever element paints it, and it keeps up when that changes.
+
+Any way of writing a colour works: hex, `oklch()`, bare channels like `222 47% 11%`. Links and small labels use a shade of your colour that stays readable, so a yellow brand is fine.
+
+If your page doesn't name its main colour, the widget is blue until you pass `accent`. `npx youasked init` looks for the colour your buttons use and writes it in for you.
 
 On iOS, Android and React Native, light and dark follow the phone. Everything else comes from `appearance`.
 
@@ -24,15 +33,15 @@ On iOS, Android and React Native, light and dark follow the phone. Everything el
 | Field | Web (React, `@youasked/js`) | React Native | Default |
 |---|---|---|---|
 | `mode` | `"auto"`, `"light"`, `"dark"` | same | `"auto"` |
-| `accent` | Any CSS colour, including `var(--x)` | Hex, `rgb()`, `hsl()` | `#2B4BEE` (dark `#7D93FF`), or your `--primary` |
-| `accentForeground` | CSS colour | colour | Black or white, whichever reads better on the accent |
+| `accent` | Any CSS colour, including `var(--x)` | Hex, `rgb()`, `hsl()` | `#2B4BEE` (dark `#7D93FF`), or your page's main colour |
+| `accentForeground` | CSS colour | colour | White, or near-black on an accent as light as yellow |
 | `background` | CSS colour | colour | `#FFFFFF` (dark `#161D31`), or your `--popover`, `--card`, `--background` |
 | `foreground` | CSS colour | colour | `#141B2D` (dark `#F4F6FA`), or your `--foreground` |
 | `muted`, `surface`, `border` | CSS colours | colours | Your tokens, or mixed from the colours above |
 | `radius` | Number (px) or CSS length | Number (points) | 14, or your `--radius` |
 | `buttonRadius` | Number, CSS length or `"pill"` | Number or `"pill"` | Buttons follow `radius`; the ask bar and chips are round |
 | `fontFamily` | CSS font family | Font name, e.g. `"Inter_600SemiBold"` | Your page's font (`inherit`) |
-| `inherit` | `false` ignores your shadcn tokens | n/a | `true` |
+| `inherit` | `false` ignores your page's own theme | n/a | `true` |
 
 In React Native, CSS variables and lengths like `"1rem"` don't apply; use colours and numbers. Leave `buttonRadius` out and each control keeps its own shape.
 

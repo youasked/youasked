@@ -169,7 +169,7 @@ export const DOCS: DocPage[] = [
     title: "Theming and messages",
     seoTitle: "Theme the feature request widget to match your app | YouAsked docs",
     description:
-      "Match YouAsked to your app: shadcn tokens, the appearance object on every platform, dark mode, button radius, plus the message from you (persona) and nudge settings.",
+      "Match YouAsked to your app: the themes it picks up by itself, the appearance object on every platform, dark mode, button radius, plus the message from you (persona) and nudge settings.",
     lede: "Match your colours, corners and font, and decide who the messages come from.",
   },
   {

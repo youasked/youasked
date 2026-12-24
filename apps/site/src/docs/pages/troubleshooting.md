@@ -4,7 +4,7 @@
 2. **Check for a test mode warning.** `[youasked]` in the browser console or `[YouAsked]` in Metro, Xcode or Logcat means the app is in [test mode](/docs/test-mode) and this isn't a development client. Use `localhost` or a debug build, or pick a plan.
 3. **Check the trigger.** With `trigger="none"` there is no launcher; something has to open the sheet, like an [entry point](/docs/entry-points) or `open()`.
 4. **Check the provider.** Entry points render nothing outside `<YouAsked>` (or `.youAsked()` on iOS, `YouAskedHost` on Android). In Next.js the provider must be in a `"use client"` component.
-5. **Check the key's variable name.** It must reach client code: `NEXT_PUBLIC_`, `VITE_`, `REACT_APP_` or `EXPO_PUBLIC_`. Restart the dev server after editing an env file.
+5. **Seeing sample requests?** The widget has no key, so it's showing a demo. **Check the key's variable name.** It must reach client code: `NEXT_PUBLIC_`, `VITE_`, `REACT_APP_` or `EXPO_PUBLIC_`. Restart the dev server after editing an env file.
 
 ## The widget works on localhost but not on my domain {#domain}
 

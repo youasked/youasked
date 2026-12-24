@@ -6,6 +6,12 @@ type Entry = { date: string; title: string; body: string; tags: string[] };
 export const ENTRIES: Entry[] = [
   {
     date: "2026-12-24",
+    title: "The widget takes after your app",
+    body: "Light or dark now follows how your page really looks, however it's built and whatever colour format it uses, so a visitor with a dark system no longer gets a dark sheet on a light app. It reads your main colour from Bootstrap, Mantine, DaisyUI, Nuxt UI, Vuetify and other themes as well as shadcn/ui, and npx youasked init finds the colour your buttons use everywhere else. Links stay readable in any brand colour. Without a key you get sample requests on localhost and nothing on a live site, so a forgotten key never leaves people with a button that does nothing. In @youasked/react 0.14.2, @youasked/js 0.7.2 and @youasked/react-native 0.4.3.",
+    tags: ["Improved", "Web", "React Native"],
+  },
+  {
+    date: "2026-12-24",
     title: "The installer shows you first, and wires up sign-in",
     body: "npx youasked init now recognises Supabase, Clerk, Better Auth and Auth.js, and writes the route that tells YouAsked who is signed in. Add --dry-run to see exactly what it would send and change, or --keys-only to wire it up yourself. npx youasked doctor --send checks everything with a real test request, then removes it. Made your app on the website first? Your browser hands over its secret key with one tap, so nobody pastes it into a chat. The install guide is now an ordinary page at youasked.dev/install, so any assistant can read it.",
     tags: ["Improved", "Agents"],

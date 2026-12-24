@@ -6,7 +6,7 @@ In a JavaScript project (Next.js, React, Expo, Vue, Svelte and more), run this i
 run youasked init
 ```
 
-It works out your framework, creates a free test app, writes the keys to your env file, installs the package and adds the components you pick. No account, email or card is needed, and it sends nothing about your code ([what it sends](/docs/cli#sends)). Then:
+It works out your framework, creates a free test app, writes the keys to your env file, installs the package and adds the components you pick. No account, email or card is needed, and it sends nothing about your code ([what it sends](/docs/cli#sends)). Only `localhost` and development builds get answers until you open the link it prints and sign in. Then:
 
 1. Start your app on `localhost`, or a development build on a phone or simulator.
 2. Tap the round button in the corner (or the entry point you picked) and ask for something.
@@ -45,7 +45,7 @@ Every SDK has a runnable example in the [repo](https://github.com/youasked/youas
 | [`packages/android/sample`](https://github.com/youasked/youasked/tree/master/packages/android/sample) | `YouAskedHost` and every composable, demo mode without a key | `./gradlew :sample:installDebug` in `packages/android` |
 | [`packages/react/playground`](https://github.com/youasked/youasked/tree/master/packages/react/playground) | Every React entry point against a local API | Run the API locally, `node packages/react/playground/seed.mjs`, then `npm run playground -w @youasked/react` |
 
-To try the web widget without any setup, pass `demo` to the provider: `<YouAsked demo />` runs on sample requests with a pretend team that replies, with no key and no network.
+To try the web or React Native widget without any setup, add `<YouAsked>` and leave out the key. On `localhost` and in development builds it runs on sample requests, and nothing leaves the page. Pass `demo` to get the same anywhere, with a pretend team that replies.
 
 ## Who it is for, and limits {#limits}
 

@@ -63,6 +63,8 @@ codex plugin marketplace add youasked/youasked       # in Codex
 codex plugin add youasked@youasked
 ```
 
+For the skills alone, in Cursor and most other coding agents: `npx skills add youasked/youasked`.
+
 On shadcn/ui, this installs the React package and a provider component you own:
 
 ```sh
@@ -86,8 +88,9 @@ import { signUser } from "@youasked/react/server";
 const signature = await signUser(process.env.YOUASKED_SECRET_KEY!, user.id);
 ```
 
-Leave out `user` for anonymous visitors. `trigger="none"` hides the floating button; open it with
-`useYouAsked().open()` or `openYouAsked()`. Colours follow shadcn tokens automatically, or pass `appearance`.
+Leave out `appKey` to look around first: on localhost you get sample requests and nothing leaves the page. Leave out `user` for anonymous visitors. `trigger="none"` hides the floating button; open it with
+`useYouAsked().open()` or `openYouAsked()`. It takes your page's main colour, font and dark mode by itself where the page
+names them (shadcn/ui, Tailwind's `--color-primary`, Bootstrap, Mantine and others). `init` finds your button colour for the rest, or pass `appearance`.
 
 ### More ways to ask
 

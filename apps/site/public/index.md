@@ -42,7 +42,7 @@ No account, email or card is needed. `init` sends us the app's name, the kind of
 - Whole page: `<FeatureBoard />`
 - From your code: `useYouAsked().open({ view: "new", draft: "Export to Excel" })`
 
-All of them follow your colours, font, corners and dark mode (shadcn tokens automatically, or the `appearance` prop).
+All of them follow your colours, font and dark mode: by themselves where your page names its main colour (shadcn/ui, Tailwind 4, Bootstrap, Mantine and others), or through `init` or the `appearance` prop.
 
 ## For agents
 

@@ -1,3 +1,9 @@
+## Get a key {#key}
+
+In a project with a `package.json`, `npx youasked init` makes a free test app and prints where the code goes in your framework. No account, email or card: it sends us your app's name, the kind of project and which tool ran it, and the app answers on `localhost` only until you open the link it prints and sign in.
+
+For a plain HTML page or a site builder, [make the app in the dashboard](https://app.youasked.dev/start) and copy its publishable key.
+
 ## Add the script tag {#script}
 
 With no build step, one tag before `</body>` is enough:
