@@ -122,6 +122,19 @@ try {
     await start(`{}`, `appKey:undefined, demo:true, strings:{}, locale:"en"`);
     await open("{}");
     ok(!/npx youasked init/.test(await ev("return document.querySelector('.ya-panel')?.innerText ?? 'x npx youasked init'")), "a demo somebody asked for doesn't mention it");
+
+    // Astro's and Turbo's page transitions: a new <body>, and everything in <head> that the next page doesn't have goes.
+    await visit("127.0.0.1");
+    await start(`{}`, `strings:{}, locale:"en", appearance:{}`);
+    await sleep(400);
+    await ev(`const next = document.createElement("body"); next.style.background = "#0b1020"; next.append(document.querySelector("#app"));
+      document.querySelectorAll("head style").forEach((e) => e.remove()); document.body.replaceWith(next)`);
+    await sleep(400);
+    const after = await ev(`const f = document.querySelector(".ya-fab"); return f ? getComputedStyle(f).position + " " + f.closest(".ya-scope").dataset.yaMode : "gone"`);
+    ok(after === "fixed dark", "a page transition: the launcher moves to the new page, with its styles and in the new page's light or dark", after);
+    await open("{}");
+    await sleep(500);
+    ok(await ev("return !!document.querySelector('.ya-panel') && document.body.contains(document.querySelector('.ya-panel'))"), "and the sheet opens there");
   } else if (half === "words") {
   // ---------------------------------------------------------------- an app with a public board
   await start(`{list:[T.req("1"),T.req("2",{status:"shipped",shippedAt:Date.now()-3*864e5,mine:true}),T.req("3",{votes:1,voted:true,status:"in_progress"})], config:{unseen:[T.notice("n1")]}}`);

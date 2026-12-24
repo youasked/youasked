@@ -141,7 +141,7 @@ export function YouAsked({
     [demo, appName, appKey, apiUrl, userId, userEmail, userName, signature, appVersion],
   );
   const whatsNewKey = demo ? null : `youasked:whats-new:${appKey}:${userId ?? "anon"}`;
-  const [mounted, setMounted] = useState(false);
+  const body = useBody();
   const [route, setRoute] = useState<Route | null>(null);
   const [config, setConfig] = useState<Config | null>(null);
   // Until somebody claims the app it only works on localhost; elsewhere the widget stays out of the way.
@@ -153,7 +153,7 @@ export function YouAsked({
     Layer: ComponentType<{ onDone: (image: Blob) => void; onCancel: () => void }>;
     resolve: (image: Blob | null) => void;
   } | null>(null);
-  const tokens = useTokens(appearance, mounted, `${config !== null}|${route !== null}`);
+  const tokens = useTokens(appearance, body, `${config !== null}|${route !== null}`);
   const openerRef = useRef<Element | null>(null);
   const [detectedIcon, setDetectedIcon] = useState<string | null>(null);
 
@@ -161,11 +161,7 @@ export function YouAsked({
     if (appIcon === undefined) setDetectedIcon(findPageIcon());
   }, [appIcon]);
 
-  useEffect(() => {
-    injectStyles();
-    setMounted(true);
-    setHere(onThisComputer());
-  }, []);
+  useEffect(() => setHere(onThisComputer()), []);
 
   useEffect(() => {
     if (!keyless || saidKeyless) return;
@@ -341,7 +337,7 @@ export function YouAsked({
   return (
     <YouAskedContext.Provider value={value}>
       {children}
-      {mounted &&
+      {body &&
         createPortal(
           <div className="ya-scope" data-ya-mode={tokens?.mode} data-ya-skip="" style={scopeStyle}>
             {trigger === "floating" && !capture && (
@@ -413,7 +409,7 @@ export function YouAsked({
               />
             )}
           </div>,
-          document.body,
+          body,
         )}
     </YouAskedContext.Provider>
   );
@@ -435,8 +431,28 @@ function findPageIcon(): string | null {
   return large?.l.href ?? null;
 }
 
+/**
+ * The page's <body>, once it's there. Astro's and Turbo's page transitions put a new one in and tidy <head> without a
+ * reload, so the widget moves across and brings its styles.
+ */
+function useBody() {
+  const [body, setBody] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const look = () => {
+      if (!document.body) return;
+      injectStyles();
+      setBody(document.body);
+    };
+    look();
+    const observer = new MutationObserver(look);
+    observer.observe(document.documentElement, { childList: true });
+    return () => observer.disconnect();
+  }, []);
+  return body;
+}
+
 /** `moment` changes when the page may have been painted since we last looked: our first answer came, or the sheet opened. */
-function useTokens(appearance: Appearance | undefined, mounted: boolean, moment: string) {
+function useTokens(appearance: Appearance | undefined, body: HTMLElement | null, moment: string) {
   const key = JSON.stringify(appearance ?? {});
   const [tokens, setTokens] = useState<ReturnType<typeof resolveTokens> | null>(null);
   const look = useCallback(() => {
@@ -444,10 +460,10 @@ function useTokens(appearance: Appearance | undefined, mounted: boolean, moment:
     setTokens((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next));
   }, [key]);
   useEffect(() => {
-    if (mounted) look();
-  }, [look, mounted, moment]);
+    if (body) look();
+  }, [look, body, moment]);
   useEffect(() => {
-    if (!mounted) return;
+    if (!body) return;
     // Follow the page when it flips light or dark (a class, an attribute or the system setting). Looked at twice, since
     // the page may fade from one to the other.
     let timers: ReturnType<typeof setTimeout>[] = [];
@@ -456,7 +472,7 @@ function useTokens(appearance: Appearance | undefined, mounted: boolean, moment:
       timers = [setTimeout(look, 30), setTimeout(look, 600)];
     };
     const observer = new MutationObserver(soon);
-    for (const el of [document.documentElement, document.body]) observer.observe(el, { attributes: true });
+    for (const el of [document.documentElement, body]) observer.observe(el, { attributes: true });
     const media = window.matchMedia?.("(prefers-color-scheme: dark)");
     media?.addEventListener?.("change", soon);
     return () => {
@@ -464,7 +480,7 @@ function useTokens(appearance: Appearance | undefined, mounted: boolean, moment:
       observer.disconnect();
       media?.removeEventListener?.("change", soon);
     };
-  }, [look, mounted]);
+  }, [look, body]);
   return tokens;
 }
 
