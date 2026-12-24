@@ -18,6 +18,18 @@ To do it by hand instead:
 install @youasked/react
 ```
 
+On shadcn/ui, one command installs it and writes the provider component below, plus a `/feedback` page if you want one:
+
+```pm
+run shadcn@latest add https://youasked.dev/r/feature-requests.json
+```
+
+```pm
+run shadcn@latest add https://youasked.dev/r/feedback-page.json
+```
+
+Either way it follows your theme's colours, corners, font and dark mode [on its own](/docs/theming).
+
 ## Add your keys {#keys}
 
 Both are in the dashboard, or printed by `youasked init`:

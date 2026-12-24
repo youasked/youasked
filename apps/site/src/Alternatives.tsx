@@ -22,22 +22,32 @@ export type Row = [label: string, rival: ReactNode, us: ReactNode];
 export function Compare({ rival, rows }: { rival: string; rows: Row[] }) {
   return (
     <div className="tbl-wrap">
-      <table className="tbl tbl-vs">
-        <thead>
-          <tr>
-            <th scope="col">
+      <table className="tbl tbl-vs" role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">
               <span className="sr">Feature</span>
             </th>
-            <th scope="col">{rival}</th>
-            <th scope="col">YouAsked</th>
+            <th scope="col" role="columnheader">
+              {rival}
+            </th>
+            <th scope="col" role="columnheader">
+              YouAsked
+            </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {rows.map(([label, a, b]) => (
-            <tr key={label}>
-              <th scope="row">{label}</th>
-              <td>{a}</td>
-              <td>{b}</td>
+            <tr key={label} role="row">
+              <th scope="row" role="rowheader">
+                {label}
+              </th>
+              <td role="cell" data-l={rival}>
+                {a}
+              </td>
+              <td role="cell" data-l="YouAsked">
+                {b}
+              </td>
             </tr>
           ))}
         </tbody>

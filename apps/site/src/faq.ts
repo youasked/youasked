@@ -7,6 +7,11 @@ const FREE_PLAN: Faq = {
   a: `Yes. One live app is free for good, with unlimited users and votes, alerts, the public board, MCP and shipping with a commit. It shows a small "Feedback by YouAsked" line, and it's just you in the dashboard. Paid plans add more apps, teammates, no badge, AI-written build prompts and the email inbox, from $9 a month, with a ${GUARANTEE_DAYS}-day money-back guarantee.`,
 };
 
+const READY: Faq = {
+  q: "Is it ready for a live app?",
+  a: "Yes. It's new: the first version came out in October 2026, and it already runs in live apps, starting with our own. In the 30 days to 24 December 2026 our API answered about 54,000 requests without a single server error. If it can't be reached, your app carries on as normal. You can export every request at any time, and the server's source is public, so you could run it yourself.",
+};
+
 const SELF_HOST: Faq = {
   q: "Can I self-host?",
   a: "Yes. The server is source-available under FSL-1.1-MIT: you can read it, run it and self-host it for your own apps, but not offer it as a competing hosted service. Each release becomes plain MIT two years after it ships. The React widget, the CLI and the MCP server are MIT from day one.",
@@ -54,9 +59,10 @@ export const LANDING_FAQ: Faq[] = [
     q: "Do I have to use Telegram?",
     a: "No. Telegram gives you buttons to act on requests. Slack and Discord get a message for each request, and the web dashboard works anywhere.",
   },
+  READY,
   FREE_PLAN,
   LIFETIME,
   SELF_HOST,
 ];
 
-export const PRICING_FAQ: Faq[] = [FREE_PLAN, TEST_MODE, LIFETIME, SHUTDOWN, GUARANTEE, NO_PER_USER, SELF_HOST];
+export const PRICING_FAQ: Faq[] = [FREE_PLAN, READY, TEST_MODE, LIFETIME, SHUTDOWN, GUARANTEE, NO_PER_USER, SELF_HOST];

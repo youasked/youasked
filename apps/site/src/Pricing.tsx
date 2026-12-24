@@ -138,7 +138,10 @@ export function Plans() {
                     </span>
                     {v.was !== null && (
                       <span className="was">
+                        {/* Read aloud or as plain text, two bare prices look like a contradiction. */}
+                        <span className="sr">or </span>
                         <s>{money(v.was)}</s>
+                        <span className="sr"> a month if you pay monthly.</span>
                       </span>
                     )}
                   </>

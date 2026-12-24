@@ -18,6 +18,8 @@ The first makes a free test app (no account, email or card), saves its keys to t
 - [Install guide](https://youasked.dev/install) ([Markdown](https://youasked.dev/install.md)): step by step for every platform (React, Next.js, Vue, Svelte, Angular, plain HTML, React Native, Expo, Swift, Kotlin), entry points, signing users, theming.
 - [All docs in one file](https://youasked.dev/llms-full.txt): every docs page below as Markdown.
 - [Claude Code skill](https://youasked.dev/skill.md): drop into .claude/skills/youasked/SKILL.md.
+- Plugin for Claude Code (`/plugin marketplace add youasked/youasked`, then `/plugin install youasked@youasked`) and Codex (`codex plugin marketplace add youasked/youasked`, then `codex plugin add youasked@youasked`): the connector and the skills together.
+- shadcn/ui: `npx shadcn@latest add https://youasked.dev/r/feature-requests.json`. [Registry](https://youasked.dev/r/registry.json).
 - [This page as Markdown](https://youasked.dev/index.md)
 
 Every docs page also has a Markdown twin: add `.md` to its URL (https://youasked.dev/docs/nextjs.md).

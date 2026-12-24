@@ -97,6 +97,16 @@ writeFileSync(
     "\n",
 );
 
+// ---- shadcn/ui registry: `npx shadcn@latest add https://youasked.dev/r/feature-requests.json`.
+// The source is registry.json and registry/ at the top of the repo, which also works as youasked/youasked/<item>.
+const registry = JSON.parse(readFileSync(new URL("../../../registry.json", import.meta.url), "utf8"));
+mkdirSync(new URL("r/", dist), { recursive: true });
+writeFileSync(new URL("r/registry.json", dist), JSON.stringify(registry, null, 2) + "\n");
+for (const item of registry.items) {
+  const files = item.files.map((f) => ({ ...f, content: readFileSync(new URL(`../../../${f.path}`, import.meta.url), "utf8") }));
+  writeFileSync(new URL(`r/${item.name}.json`, dist), JSON.stringify({ $schema: "https://ui.shadcn.com/schema/registry-item.json", ...item, files }, null, 2) + "\n");
+}
+
 // ---- sitemap: our pages, plus every public board when the API can be reached (skipped silently otherwise)
 const entries = pages.filter((p) => !p.hidden).map((p) => ({ loc: `${SITE}${p.path === "/" ? "/" : p.path}`, lastmod: dates[p.path] ?? today, priority: p.priority }));
 const apiBase = process.env.SITEMAP_API || API;

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "youasked",
+  "homepage": "https://youasked.dev",
+  "items": [
+    {
+      "name": "feature-requests",
+      "type": "registry:component",
+      "title": "Feature requests",
+      "description": "Let people request features and vote inside your app, and tell them when you ship. Matches your shadcn/ui theme on its own. Free for one app, with unlimited users and votes.",
+      "categories": [
+        "feedback",
+        "feature-requests",
+        "voting"
+      ],
+      "dependencies": [
+        "@youasked/react"
+      ],
+      "files": [
+        {
+          "path": "registry/feature-requests.tsx",
+          "type": "registry:component",
+          "target": "components/feature-requests.tsx"
+        }
+      ],
+      "docs": "Next:\n\n1. Keys, without an account:   npx youasked init --keys-only\n2. Wrap your app once, for example in app/layout.tsx:\n     <FeatureRequests appKey={process.env.NEXT_PUBLIC_YOUASKED_KEY}>{children}</FeatureRequests>\n   (with Vite: import.meta.env.VITE_YOUASKED_KEY)\n3. Check it:   npx youasked doctor --send\n\nTo look first, use <FeatureRequests demo>: sample requests, no key. Docs: https://youasked.dev/docs/react"
+    },
+    {
+      "name": "feedback-page",
+      "type": "registry:page",
+      "title": "Feedback page",
+      "description": "A /feedback page for Next.js with the whole board on it: requests, votes, comments, what's planned and what shipped.",
+      "categories": [
+        "feedback",
+        "feature-requests",
+        "roadmap"
+      ],
+      "dependencies": [
+        "@youasked/react"
+      ],
+      "registryDependencies": [
+        "https://youasked.dev/r/feature-requests.json"
+      ],
+      "files": [
+        {
+          "path": "registry/feedback-page.tsx",
+          "type": "registry:page",
+          "target": "app/feedback/page.tsx"
+        }
+      ],
+      "docs": "The page is at /feedback. It needs <FeatureRequests> around your app: https://youasked.dev/docs/nextjs"
+    }
+  ]
+}

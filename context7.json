@@ -1,0 +1,14 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "YouAsked",
+  "description": "Feature requests and voting inside an app: React, Next.js, React Native, Expo, iOS (SwiftUI), Android (Compose) and any website, with a command-line installer, REST API, webhooks and an MCP server.",
+  "folders": ["packages"],
+  "excludeFolders": ["packages/react/playground", "packages/react-native/example", "packages/android/sample"],
+  "excludeFiles": ["CHANGELOG.md"],
+  "rules": [
+    "`npx youasked init` sets up a web or Expo project without an account. `--dry-run` shows what it would send and change, `--keys-only` saves the keys and leaves the code alone.",
+    "The publishable key (ya_pub_…) goes in client code. The secret key (ya_sec_…) stays on the server.",
+    "If people sign in, sign their id on the server with signUser from @youasked/react/server, so nobody can vote as someone else.",
+    "`npx youasked doctor --send` sends a test request and removes it again, so no browser is needed to check the setup."
+  ]
+}

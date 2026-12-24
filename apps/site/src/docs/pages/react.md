@@ -16,6 +16,8 @@ install @youasked/react
 
 React 18 or later. The package is ESM and works in any bundler.
 
+On shadcn/ui, `npx shadcn@latest add https://youasked.dev/r/feature-requests.json` installs it and adds a `FeatureRequests` component to wrap your app in. It follows your theme [on its own](/docs/theming).
+
 ## Add your key {#keys}
 
 The variable name depends on your build tool, so the key reaches client code:

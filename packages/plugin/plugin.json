@@ -1,11 +1,43 @@
 {
-  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "youasked",
-  "displayName": "YouAsked",
   "version": "0.2.0",
   "description": "Hear from the people who use your app, fix what's wrong and answer them, without leaving your coding agent.",
-  "author": { "name": "YouAsked", "url": "https://youasked.dev" },
+  "author": {
+    "name": "YouAsked",
+    "url": "https://youasked.dev"
+  },
   "homepage": "https://youasked.dev/mcp",
   "repository": "https://github.com/youasked/youasked",
-  "license": "MIT"
+  "license": "MIT",
+  "keywords": [
+    "feature-requests",
+    "user-feedback",
+    "feedback-widget",
+    "voting",
+    "mcp"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "YouAsked",
+        "shortDescription": "Feature requests from your app's users",
+        "longDescription": "YouAsked is a widget people open inside your app to ask for features, report trouble and vote. This plugin connects Codex to what they write: ask what people want most, read a request with its votes and screenshots, fix it, and tell everyone who asked once it's live. It can also add YouAsked to an app. Nothing is sent to your users until you've said yes to the exact words.",
+        "developerName": "YouAsked",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "websiteURL": "https://youasked.dev",
+        "privacyPolicyURL": "https://youasked.dev/privacy",
+        "termsOfServiceURL": "https://youasked.dev/terms",
+        "defaultPrompt": [
+          "What do people want most?",
+          "Add a way for my users to send feature requests.",
+          "Anything from my users I should know about?"
+        ]
+      }
+    }
+  }
 }

@@ -22,7 +22,17 @@ In Claude Code:
 /plugin install youasked@youasked
 ```
 
-Then run `/mcp` and choose `youasked` to sign in. There's no key to copy. A YouAsked account is free, and so is your first live app.
+Then run `/mcp` and choose `youasked` to sign in.
+
+In Codex:
+
+```
+codex plugin marketplace add youasked/youasked
+codex plugin add youasked@youasked
+codex mcp login youasked
+```
+
+There's no key to copy. A YouAsked account is free, and so is your first live app.
 
 ## What's in it
 

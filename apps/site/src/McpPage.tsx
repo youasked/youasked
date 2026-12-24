@@ -56,6 +56,16 @@ export function McpPage() {
             Run <code>/mcp</code> inside Claude Code and pick <b>youasked</b> to sign in. The connector can use every app in the workspaces you belong to. See and disconnect your connections any time under <b>AI assistants</b> in the <a href="https://app.youasked.dev/assistants">dashboard</a>.
           </p>
 
+          <h2 id="plugin">Or add the plugin to Claude Code or Codex</h2>
+          <p>
+            One install brings the connector and two skills: one for working with the people who write in, one for adding YouAsked to an app.
+          </p>
+          <Code label="Claude Code">{`/plugin marketplace add youasked/youasked
+/plugin install youasked@youasked`}</Code>
+          <Code label="Codex">{`codex plugin marketplace add youasked/youasked
+codex plugin add youasked@youasked
+codex mcp login youasked`}</Code>
+
           <h2 id="chatgpt">Connect ChatGPT</h2>
           <p>
             YouAsked is an official plugin in ChatGPT. <a href={CHATGPT_PLUGIN_URL}>Open YouAsked in ChatGPT</a>, choose <b>Connect</b>, sign in to YouAsked and approve it. Then ask &ldquo;what are my users asking for?&rdquo;

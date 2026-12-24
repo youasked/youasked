@@ -108,6 +108,8 @@ Expo bakes `EXPO_PUBLIC_*` values in at build time. Set them for every EAS build
 ```sh
 # Web, React and Next.js
 npm i @youasked/react
+# or, on shadcn/ui, the package and a provider component together:
+# npx shadcn@latest add https://youasked.dev/r/feature-requests.json
 
 # Web, anything else (Vue, Svelte, Angular, Nuxt, Astro…)
 npm i @youasked/js

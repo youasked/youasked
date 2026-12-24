@@ -162,6 +162,19 @@
   .tbl-free tr.us-row { background: rgba(43, 75, 238, 0.05); }
 }
 
+/* One rival against us. On a phone each row is a question with both answers under it, so neither side is off screen. */
+@media (max-width: 760px) {
+  .tbl-vs, .tbl-vs tbody, .tbl-vs tr, .tbl-vs tbody th, .tbl-vs tbody td { display: block; width: auto; min-width: 0; }
+  .tbl-vs thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tbl-vs tbody tr { padding: 18px 18px 18px; border-bottom: 1px solid var(--line); }
+  .tbl-vs tbody tr:last-child { border-bottom: 0; }
+  .tbl-vs tbody th { padding: 0 0 8px; border: 0; font: 600 18px var(--display); letter-spacing: -0.01em; }
+  .tbl-vs tbody td { padding: 0; border: 0; font-size: 15.5px; }
+  .tbl-vs tbody td::before { content: attr(data-l); display: block; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .tbl-vs tbody td:last-child { margin: 12px -10px 0; padding: 9px 10px 11px; border-radius: 14px; background: rgba(43, 75, 238, 0.06); color: var(--ink); }
+  .tbl-vs tbody td:last-child::before { color: var(--cobalt); }
+}
+
 .vs-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 1.6em 0; }
 .vs-card { padding: 22px 24px; border-radius: 24px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
 .vs-card.us { background: var(--ink); color: #dfe3f3; box-shadow: none; }
@@ -193,10 +206,10 @@
 .plan ul { gap: 14px; }
 .v3-plan ul { gap: 14px !important; }
 @media (max-width: 600px) {
-  .tbl:not(.tbl-docs):not(.tbl-vs) { min-width: 0; font-size: 13.5px; }
-  .tbl:not(.tbl-docs):not(.tbl-vs) th, .tbl:not(.tbl-docs):not(.tbl-vs) td { padding: 10px 8px; }
-  .tbl:not(.tbl-docs):not(.tbl-vs) tbody th { width: 46%; }
-  .tbl:not(.tbl-docs):not(.tbl-vs) th small { font-size: 12px; }
+  .tbl:not(.tbl-docs):not(.tbl-vs):not(.tbl-free) { min-width: 0; font-size: 13.5px; }
+  .tbl:not(.tbl-docs):not(.tbl-vs):not(.tbl-free) th, .tbl:not(.tbl-docs):not(.tbl-vs):not(.tbl-free) td { padding: 10px 8px; }
+  .tbl:not(.tbl-docs):not(.tbl-vs):not(.tbl-free) tbody th { width: 46%; }
+  .tbl:not(.tbl-docs):not(.tbl-vs):not(.tbl-free) th small { font-size: 12px; }
 }
 
 /* ================================================================ docs (src/docs/DocsLayout.tsx) */

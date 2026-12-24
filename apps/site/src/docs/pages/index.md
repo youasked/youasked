@@ -51,5 +51,6 @@ To try the web widget without any setup, pass `demo` to the provider: `<YouAsked
 
 - Apps with users who would ask you for things: SaaS, mobile apps, side projects. It works best when you reply and ship.
 - One live app is free for good, with unlimited users. Paid plans add more apps, teammates and no badge, with a 14-day money-back guarantee. See [pricing](/pricing).
-- YouAsked is in beta.
+- YouAsked is in beta: new since October 2026, and already running in live apps, starting with our own. In the 30 days to 24 December 2026 the API answered about 54,000 requests without a server error. If it can't be reached, your app carries on as normal.
+- Your data is yours: export every request from the dashboard at any time, or [run the server yourself](/docs/self-host).
 - It isn't a support desk, a bug tracker or analytics. [Private mode](/docs/private-mode) is the closest it gets to support chat.
