@@ -96,8 +96,10 @@ export function Connect({ me, reqId }: { me: Me; reqId: string }) {
             ))}
           </ul>
           <p className="hint">
-            This covers {p.apps.length === 1 ? "your app" : `all ${p.apps.length} of your apps`}
-            {p.apps.length > 0 ? `: ${p.apps.map((a) => a.name).join(", ")}` : ""}, and any you add later. You can disconnect it any time under Agents.
+            {p.apps.length === 0
+              ? "You have no apps here yet. This covers any you add later."
+              : `This covers ${p.apps.length === 1 ? "your app" : `all ${p.apps.length} of your apps`}: ${p.apps.map((a) => a.name).join(", ")}, and any you add later.`}{" "}
+            You can disconnect it any time under Agents.
           </p>
         </div>
         <div className="consent-actions">

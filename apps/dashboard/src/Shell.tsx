@@ -187,7 +187,7 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
             <span><b>Demo.</b> A sample app with made-up requests. Click around: nothing is saved.</span>
             <a href="/login" className="banner-link" onClick={(e) => { e.preventDefault(); leaveDemo(); }}>Start free <Icon name="right" size={14} /></a>
           </div>
-        ) : !live && (
+        ) : app && !live && (
           <div className="banner" role="note">
             <span><b>Test mode.</b> The free plan covers one live app. This one works on localhost until you pick a plan.</span>
             <Link to="/billing" className="banner-link">See plans <Icon name="right" size={14} /></Link>

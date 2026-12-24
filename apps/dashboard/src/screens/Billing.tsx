@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LIFETIME_PRICES, LIFETIME_SLOTS, PLANS, PRICES, isLifetimePlan } from "../../../api/src/plans";
 import { api, type Interval, type Plan } from "../api";
 import { mockEnabled } from "../mock";
-import { navigate, useRoute } from "../router";
+import { Link, navigate, useRoute } from "../router";
 import { useSession } from "../session";
 import { Button, Icon, PageHead, shortDate, useFail } from "../ui";
 
@@ -57,7 +57,10 @@ export function Billing() {
   const life = cur.lifetimePlan ?? null;
   const sub = cur.subscriptionPlan ?? (life ? null : cur.live ? cur.plan : null);
   const left = w.lifetimeLeft ?? 0;
-  const [choice, setChoice] = useState<Choice>(cur.interval ?? (life ? "lifetime" : "year"));
+  // "Start with Solo" on the website brings the plan and the way to pay with it.
+  const asked = ORDER.find((p) => p === query.get("plan"));
+  const pay = (["month", "year", "lifetime"] as Choice[]).find((c) => c === query.get("pay"));
+  const [choice, setChoice] = useState<Choice>(cur.interval ?? (life ? "lifetime" : (pay ?? "year")));
   const [busy, setBusy] = useState<string | null>(null);
   const [justPaid, setJustPaid] = useState(query.get("checkout") === "success");
   const [canceled, setCanceled] = useState(query.get("checkout") === "canceled");
@@ -117,7 +120,11 @@ export function Billing() {
   const lifetime = choice === "lifetime";
   /** The step up from where they are gets the filled button. */
   const have = Math.max(sub ? RANK[sub] : 0, life ? RANK[life] : 0);
-  const next = ORDER.find((p) => RANK[p] > have);
+  const next = asked && RANK[asked] > have ? asked : ORDER.find((p) => RANK[p] > have);
+  const askedCard = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (asked && RANK[asked] > have) askedCard.current?.scrollIntoView({ block: "center" });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="page">
@@ -126,8 +133,12 @@ export function Billing() {
       {canceled && !cur.live && <div className="success-bar canceled" role="status">Checkout was canceled, so you weren't charged. Pick a plan whenever you're ready.</div>}
       {justPaid && cur.live && cur.plan && (
         <div className="success-bar" role="status">
-          <Icon name="check" size={16} /> <b>You're all set.</b> {PLANS[cur.plan].name}
-          {life === cur.plan && !sub ? " lifetime" : ""} is active, and your apps are live for everyone.
+          <Icon name="check" size={16} />
+          <span>
+            <b>{w.apps.length ? "You're all set." : "Thank you."}</b> {PLANS[cur.plan].name}
+            {life === cur.plan && !sub ? " lifetime" : ""} is active{w.apps.length ? ", and your apps are live for everyone." : ". "}
+            {!w.apps.length && <Link to="/new">Add your first app</Link>}
+          </span>
         </div>
       )}
       {justPaid && !cur.live && (
@@ -253,7 +264,7 @@ export function Billing() {
 
           const isMine = lifetime ? life === p : sub === p && cur.interval === choice;
           return (
-            <li key={p} data-current={isMine || undefined} data-dim={(lifetime && !offered) || undefined}>
+            <li key={p} ref={p === asked ? askedCard : undefined} data-current={isMine || undefined} data-dim={(lifetime && !offered) || undefined}>
               <div className="plan-name">
                 <h3>{L.name}</h3>
                 <p className="muted">{BLURB[p]}</p>

@@ -186,7 +186,11 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
       if (asset.status !== 404) return asset;
 
       const to = moved(url.pathname);
-      if (to) return Response.redirect(`${url.origin}${to}${url.search}`, 301);
+      if (to) {
+        const next = new URL(to, url.origin);
+        next.search = url.search;
+        return Response.redirect(next.href, 301);
+      }
 
       const m = BOARD.exec(url.pathname);
       if (m) {

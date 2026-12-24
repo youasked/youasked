@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DOCS, docPath } from "../src/docs/manifest";
 import { isTeam, markdownPath, pageName, reader, source } from "../worker/count";
-import { moved } from "../worker/moved";
+import { GUESSES, moved } from "../worker/moved";
+import { RESERVED_SLUGS } from "../../api/src/public";
 
 const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
 const browser = (extra: Record<string, string> = {}) => ({ "user-agent": CHROME, "sec-fetch-mode": "navigate", "sec-fetch-dest": "document", "sec-fetch-site": "none", ...extra });
@@ -84,4 +85,20 @@ test("guessed addresses land on a page that exists", () => {
     assert.ok(real.has(moved(guess)!), `${guess} goes to ${moved(guess)}`);
     assert.ok(!real.has(guess), `${guess} isn't a page itself`);
   }
+});
+
+test("a guessed comparison lands on ours", () => {
+  assert.equal(moved("/vs/canny"), "/alternatives/canny");
+  assert.equal(moved("/canny-alternatives"), "/alternatives/canny");
+  assert.equal(moved("/userjot-alternative"), "/alternatives/userjot");
+  assert.equal(moved("/alternatives/featurebase"), "/vs/featurebase");
+  assert.equal(moved("/compare/fider"), "/alternatives/fider");
+  assert.equal(moved("/signup"), "https://app.youasked.dev/");
+  assert.equal(moved("/canny-tool"), null);
+});
+
+test("no app's public board can be hidden by a forwarded address", () => {
+  const words = [...Object.keys(GUESSES), "/canny-alternative", "/fider-alternatives"].map((p) => p.slice(1)).filter((p) => !p.includes("/"));
+  assert.ok(words.length > 15);
+  assert.deepEqual(words.filter((w) => !RESERVED_SLUGS.has(w)), []);
 });

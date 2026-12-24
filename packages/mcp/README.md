@@ -55,6 +55,7 @@ Your secret key is `YOUASKED_SECRET_KEY` in `.env.local` (`npx youasked init` pu
 | `reply` | Posts a team reply. The person who asked sees it inside the app. |
 | `draft_reply` | Leaves a reply on the Today screen for the team to check. Nothing is sent until someone taps Send. |
 | `set_status` | `open`, `planned`, `in_progress`, `shipped`, `declined`. Shipping notifies everyone who asked; add a plain-English ship note. |
+| `catch_up` | Who is waiting for an answer, who is still stuck after a fix, and what may be live without anyone being told. |
 | `next_request` | The best request to build next (votes, asks found elsewhere, recency, status open or planned, never in progress) with a one-line reason. |
 | `build_prompt` | A build brief for one request: the ask, votes, users' own words, screenshots, context, related requests, acceptance criteria and the `closes YA-n` commit line. Opens a GitHub issue too when a token is connected. |
 | `merge` | Folds a duplicate (`YA-14`) into the request to keep (`YA-12`). Votes combine. |

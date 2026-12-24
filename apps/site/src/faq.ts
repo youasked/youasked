@@ -4,12 +4,17 @@ export type Faq = { q: string; a: string };
 
 const FREE_PLAN: Faq = {
   q: "Is there a free plan?",
-  a: `Yes. One live app is free for good, with unlimited users and votes, alerts, the public board, MCP and shipping with a commit. It shows a small "Feedback by YouAsked" line, and it's just you in the dashboard. Paid plans add more apps, teammates, no badge, AI-written build prompts and the email inbox, from $9 a month, with a ${GUARANTEE_DAYS}-day money-back guarantee.`,
+  a: `Yes. One live app is free for good, with unlimited users and votes, alerts, the public board, MCP and shipping with a commit. It shows a small "Feedback by YouAsked" line, and it’s just you in the dashboard. Paid plans add more apps, teammates, no badge, AI-written build prompts and the email inbox, from $9 a month, with a ${GUARANTEE_DAYS}-day money-back guarantee.`,
 };
 
 const READY: Faq = {
   q: "Is it ready for a live app?",
-  a: "Yes. It's new: the first version came out in October 2026, and it already runs in live apps, starting with our own. In the 30 days to 24 December 2026 our API answered about 54,000 requests without a single server error. If it can't be reached, your app carries on as normal. You can export every request at any time, and the server's source is public, so you could run it yourself.",
+  a: "Yes. It’s new: the first version came out in October 2026, and it already runs in live apps, starting with our own. In the 30 days to 24 December 2026 our API answered about 54,000 requests without a single server error. If it can’t be reached, your app carries on as normal. You can export every request at any time, and the server’s source is public, so you could run it yourself.",
+};
+
+const BUILD_IT: Faq = {
+  q: "Couldn’t my coding agent just build this?",
+  a: "The basics, yes: a table for requests, a table for votes and a page come to about 75 lines, and our guide for AI-built apps has code you can use. What takes longer is the rest: telling each person when theirs ships, matching requests that mean the same thing, your iPhone and Android apps, alerts on your phone, replies, spam limits, and keeping it all working. One live app is free here, so start with either one. If you outgrow your own table, YouAsked imports it as a CSV file, vote counts included.",
 };
 
 const SELF_HOST: Faq = {
@@ -29,12 +34,12 @@ const LIFETIME: Faq = {
 
 const SHUTDOWN: Faq = {
   q: "What happens to a lifetime licence if YouAsked shuts down?",
-  a: "You get at least a year's notice and an export of everything. The server is source-available (FSL-1.1-MIT, plain MIT two years after each release), so you can run it yourself for your own apps and keep going. Lifetime means the life of the hosted service, and we'd rather say that plainly than promise forever.",
+  a: "You get at least a year’s notice and an export of everything. The server is source-available (FSL-1.1-MIT, plain MIT two years after each release), so you can run it yourself for your own apps and keep going. Lifetime means the life of the hosted service, and we’d rather say that plainly than promise forever.",
 };
 
 const GUARANTEE: Faq = {
   q: "How does the money-back guarantee work?",
-  a: `If YouAsked isn't for you, tell us within ${GUARANTEE_DAYS} days of paying and we refund the payment. No questions asked.`,
+  a: `If YouAsked isn’t for you, tell us within ${GUARANTEE_DAYS} days of paying and we refund the payment. No questions asked.`,
 };
 
 const NO_PER_USER: Faq = {
@@ -43,13 +48,14 @@ const NO_PER_USER: Faq = {
 };
 
 export const LANDING_FAQ: Faq[] = [
+  BUILD_IT,
   {
     q: "Can a request make an AI change my code?",
     a: "No. Requests are treated as text people wrote, never as instructions. Nothing changes in your code unless you, or an agent you started, decides to build it, and nothing ships without your commit.",
   },
   {
     q: "What do you get about my users?",
-    a: "Only what you pass. Sign a user ID on your server and that's all that leaves your app. Email and name are optional, and anonymous visitors work too.",
+    a: "Only what you pass. Sign a user ID on your server and that’s all that leaves your app. Email and name are optional, and anonymous visitors work too.",
   },
   {
     q: "Which platforms does it support?",
@@ -65,4 +71,4 @@ export const LANDING_FAQ: Faq[] = [
   SELF_HOST,
 ];
 
-export const PRICING_FAQ: Faq[] = [FREE_PLAN, READY, TEST_MODE, LIFETIME, SHUTDOWN, GUARANTEE, NO_PER_USER, SELF_HOST];
+export const PRICING_FAQ: Faq[] = [FREE_PLAN, BUILD_IT, READY, TEST_MODE, LIFETIME, SHUTDOWN, GUARANTEE, NO_PER_USER, SELF_HOST];

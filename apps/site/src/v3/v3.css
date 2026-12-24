@@ -98,15 +98,19 @@
 /* pricing */
 .v3-toggle { display: flex; justify-content: center; gap: 4px; margin: -24px auto 32px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; width: max-content; background: #fff; }
 .v3-toggle button { border: 0; background: transparent; padding: 8px 16px; border-radius: 9px; font: 550 14px Switzer; color: var(--ink-2); cursor: pointer; }
-.v3-toggle button[aria-selected="true"] { background: var(--ink); color: #fff; }
+.v3-toggle button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .v3-toggle em { font-style: normal; color: var(--live); margin-left: 6px; font-weight: 600; }
-.v3-toggle button[aria-selected="true"] em { color: #7ee2a8; }
-.v3-plans { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); border-left: 1px solid var(--line); background: #fff; }
-.v3-plan { padding: 30px 28px 34px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.v3-plan.pick { box-shadow: inset 0 3px 0 var(--cobalt); }
+.v3-toggle button[aria-pressed="true"] em { color: #7ee2a8; }
+.v3-plans { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); background: #fff; }
+.v3-plan { padding: 28px 24px 32px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .v3-plan { display: flex; flex-direction: column; }
-.v3-plan ul { flex: 1; }
-.v3-plan .v3-btn { margin-top: 28px; justify-content: center; width: 100%; }
+.v3-plan .v3-btn { margin-top: 20px; justify-content: center; width: 100%; }
+.v3-plan-has { margin-top: 24px; }
+.v3-plan-has > p { margin-bottom: 14px; font-weight: 600; font-size: 14.5px; color: var(--ink); }
+.v3-plan .v3-plan-has ul { margin-top: 0; }
+.v3-plans-more { margin-top: 22px; font-weight: 600; font-size: 15px; }
+.v3-plans-more a { color: var(--cobalt); }
+@media (max-width: 1080px) { .v3-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .v3-btn.line { background: #fff; color: var(--ink) !important; box-shadow: inset 0 0 0 1px var(--line); }
 .v3-btn.line:hover { background: var(--paper, #f6f7f9); }
 .v3-plan h3 { font: 650 18px Switzer; }

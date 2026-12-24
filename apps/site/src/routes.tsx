@@ -1,7 +1,7 @@
 // Every page of the site: its URL, search-result title and description, component and structured data.
 // The browser picks the page from this list, and the build pre-renders each one to its own HTML file.
 import type { ComponentType } from "react";
-import { AlternativesPage, CANNY_FAQ, CHECKED_ISO, CannyPage, FEATUREBASE_FAQ, FeaturebasePage, HUB_FAQ } from "./Alternatives";
+import { AlternativesPage, CHECKED_ISO, HUB_FAQ } from "./Alternatives";
 import { ChangelogPage, ENTRIES } from "./ChangelogPage";
 import { docsModule } from "./docs/load";
 import { DOCS, docPath, type DocPage } from "./docs/manifest";
@@ -49,9 +49,9 @@ function rivalRoute(r: Rival): Route {
     description: r.description,
     component: Page,
     faq: rivalFaq(r),
-    priority: 0.7,
+    priority: r.priority ?? 0.7,
     source: "apps/site/src/Vs.tsx",
-    card: { eyebrow: "Compare", title: `YouAsked vs ${r.name}`, sub: r.lede.split(". ")[0] + "." },
+    card: { eyebrow: "Compare", title: `YouAsked vs ${r.name}`, sub: r.sub ?? r.lede.split(". ")[0] + "." },
     modified: checkedFor(r).iso,
   };
 }
@@ -128,36 +128,12 @@ export const ROUTES: Route[] = [
     path: "/alternatives",
     title: "Feature request tools compared: free plans and prices | YouAsked",
     description:
-      "What Canny, UserJot, Featurebase, Quackback, Sleekplan, WishKit, Fider and YouAsked give you for free, what the first paid plan costs, and which ones work inside an app. Checked December 2026.",
+      "14 feature request tools, 8 with a free plan: what Canny, UserJot, Featurebase, Fider and the rest give you for free, what the first paid plan costs, and which work inside an app. Checked December 2026.",
     component: AlternativesPage,
     modified: CHECKED_ISO,
     card: { eyebrow: "Compare", title: "Feature request tools compared", sub: "Free plans and prices of Canny, UserJot, Featurebase and others, read on their own sites." },
     source: "apps/site/src/Alternatives.tsx",
     faq: HUB_FAQ,
-    priority: 0.8,
-  },
-  {
-    path: "/alternatives/canny",
-    title: "Canny alternative: YouAsked vs Canny pricing and features",
-    description:
-      "Canny charges by tracked users; YouAsked is flat with unlimited users and votes. An honest comparison of pricing, in-app widgets, agents and MCP, and where Canny is the better pick.",
-    component: CannyPage,
-    modified: CHECKED_ISO,
-    card: { eyebrow: "Compare", title: "YouAsked vs Canny", sub: "Canny prices by tracked users. YouAsked is one flat price with unlimited users and votes." },
-    source: "apps/site/src/Alternatives.tsx",
-    faq: CANNY_FAQ,
-    priority: 0.8,
-  },
-  {
-    path: "/vs/featurebase",
-    title: "YouAsked vs Featurebase: pricing, features and where each wins",
-    description:
-      "Featurebase prices per seat and per AI resolution; YouAsked is one flat plan. Compare pricing, scope, MCP and in-app feedback, and see where Featurebase is the better fit.",
-    component: FeaturebasePage,
-    modified: CHECKED_ISO,
-    card: { eyebrow: "Compare", title: "YouAsked vs Featurebase", sub: "Featurebase prices per seat and per AI resolution. YouAsked is one flat price." },
-    source: "apps/site/src/Alternatives.tsx",
-    faq: FEATUREBASE_FAQ,
     priority: 0.8,
   },
   ...RIVALS.map(rivalRoute),

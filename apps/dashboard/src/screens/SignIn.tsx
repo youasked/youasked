@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { API_URL, api, signInUrl } from "../api";
+import { PLANS } from "../../../api/src/plans";
+import { API_URL, api, signInUrl, type Plan } from "../api";
 import { mockEnabled } from "../mock";
 import { Brand, Button, ErrorState, GitHubMark, GoogleG, Icon, Spinner, useFail, useLoad } from "../ui";
 
@@ -23,6 +24,10 @@ export function SignIn({ next, onSignedIn, error }: { next: string; onSignedIn: 
   const token = /^\/claim\?(?:.*&)?token=([\w-]+)/.exec(next)?.[1];
   const claim = useLoad(() => (token ? api<{ app: { name: string } }>(`/v1/auth/claim?token=${token}`).catch(() => null) : Promise.resolve(null)), [token]);
   const claiming = claim.data?.app.name;
+  // "Start with Solo" on the website lands here first for somebody new.
+  const plan = /^\/billing\?(?:.*&)?plan=(solo|pro|studio)\b/.exec(next)?.[1] as Plan | undefined;
+  // An assistant sent them here to connect. A new account would have none of their apps in it, so say which one to use.
+  const connecting = next.startsWith("/connect?");
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -66,8 +71,8 @@ export function SignIn({ next, onSignedIn, error }: { next: string; onSignedIn: 
           </div>
         ) : (
           <>
-            <h1>{claiming ? `Turn on YouAsked in ${claiming}` : "Sign in to YouAsked"}</h1>
-            <p className="sub">{claiming ? "It's in your project, ready for your users to ask for features and vote. Sign in, and what they ask for comes to you. Free for one app, no card." : "Feature requests that tell people when you ship."}</p>
+            <h1>{claiming ? `Turn on YouAsked in ${claiming}` : plan ? `Sign in to get ${PLANS[plan].name}` : connecting ? "Sign in to connect your assistant" : "Sign in to YouAsked"}</h1>
+            <p className="sub">{claiming ? "It's in your project, ready for your users to ask for features and vote. Sign in, and what they ask for comes to you. Free for one app, no card." : plan ? "Then check the plan and pay. You can also start free and upgrade later." : connecting ? "Use the account your apps are in. Next you'll see what it can and can't do." : "Feature requests that tell people when you ship."}</p>
             {error && <p className="inline-error" role="alert"><Icon name="warn" size={16} /> {LOGIN_ERRORS[error] ?? "Sign-in didn't work. Try again."}</p>}
             {providers.loading && !p && <Spinner />}
             {providers.error != null && <ErrorState error={providers.error} retry={providers.retry} />}

@@ -3,22 +3,27 @@ import { useState } from "react";
 import { FaqList } from "./Sections";
 import { PRICING_FAQ } from "./faq";
 import {
+  EVERY_PLAN,
   FREE,
   GUARANTEE_DAYS,
   LIFETIME_PRICES,
   LIFETIME_SLOTS,
+  NOT_YET,
   PLANS,
   PLAN_ORDER,
+  buildsOn,
+  buyUrl,
   comparisonRows,
-  lifetimeView,
-  monthsFree,
-  priceView,
-  yearlyTag,
-  money,
   freeFeatures,
+  lifetimeView,
+  money,
+  monthsFree,
   planFeatures,
   price,
+  priceView,
+  yearlyTag,
   type Billing,
+  type Feature,
 } from "./plans-view";
 import { PageHead } from "./Page";
 import { Check, Reveal } from "./ui";
@@ -43,7 +48,10 @@ function Toggle({ value, onChange }: { value: Billing; onChange: (v: Billing) =>
 function LifetimeChip({ on, onPick }: { on: boolean; onPick: () => void }) {
   return on ? (
     <span className="founding-chip">
-      <i /> Pay once, keep it. First {LIFETIME_SLOTS} licences. If YouAsked ever shuts down: a year&rsquo;s notice, an export, and the server to run yourself.
+      <i />
+      <span>
+        For the first {LIFETIME_SLOTS} buyers. It doesn&rsquo;t include Heard elsewhere. If YouAsked ever shuts down, you get a year&rsquo;s notice, an export, and the server to run yourself.
+      </span>
     </span>
   ) : (
     <button type="button" className="founding-chip as-link" onClick={onPick}>
@@ -68,6 +76,25 @@ function Notes() {
   );
 }
 
+function Features({ items, on }: { items: Feature[]; on?: string }) {
+  return (
+    <>
+      {on && <p className="plan-on">Everything in {on}, plus</p>}
+      <ul data-on={on ? "" : undefined}>
+        {items.map((f) => (
+          <li key={f.label} data-off={f.off || undefined}>
+            <Check size={18} />
+            <span className="feat">
+              <span className="feat-label">{f.label}</span>
+              {f.sub && <small>{f.sub}</small>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 /** The free plan: one live app, the same in every billing mode. */
 function FreeCard() {
   return (
@@ -86,24 +113,13 @@ function FreeCard() {
       <a className="btn btn-ink plan-cta" href="https://app.youasked.dev">
         Start free
       </a>
-      <ul>
-        {freeFeatures().map((f) => (
-          <li key={f.label}>
-            <Check size={18} />
-            <span className="feat">
-              <span className="feat-label">{f.label}</span>
-              <small>{f.sub}</small>
-            </span>
-          </li>
-        ))}
-      </ul>
+      <Features items={freeFeatures()} />
     </div>
   );
 }
 
-/** The plan cards with the Monthly/Yearly/Lifetime toggle. Shared by the landing page and /pricing. */
-export function Plans() {
-  const [billing, setBilling] = useState<Billing>("year");
+/** The plan cards with the Monthly/Yearly/Lifetime toggle. The page holds the choice, because the table under them follows it. */
+export function Plans({ billing, setBilling }: { billing: Billing; setBilling: (v: Billing) => void }) {
   const lifetime = billing === "lifetime";
   return (
     <>
@@ -162,30 +178,22 @@ export function Plans() {
                   "Billed monthly. Cancel any time."
                 )}
               </p>
-              <ul>
-                {planFeatures(key, lifetime && Boolean(life)).map((f) => (
-                  <li key={f.label} data-soon={f.soon || undefined} data-off={f.off || undefined}>
-                    <Check size={18} />
-                    <span className="feat">
-                      <span className="feat-label">
-                        {f.label}
-                        {f.soon && <em className="soon-tag">Coming soon</em>}
-                      </span>
-                      <small>{f.sub}</small>
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <a className="btn btn-line plan-cta" href={buyUrl(key, billing)}>
+                {lifetime && life ? `Buy ${p.name} once` : `Start with ${p.name}`}
+              </a>
+              <Features items={planFeatures(key, lifetime && Boolean(life))} on={buildsOn[key]} />
             </div>
           );
         })}
       </div>
+      <p className="plans-later">{NOT_YET}</p>
     </>
   );
 }
 
 /** The pricing section of the landing page. */
 export function Pricing() {
+  const [billing, setBilling] = useState<Billing>("year");
   return (
     <section className="section" id="pricing">
       <div className="wrap">
@@ -194,7 +202,7 @@ export function Pricing() {
           <p className="lede">Your first app is free, with unlimited users. Pay when you want more apps or to hide the badge. Never per seat or per user.</p>
         </Reveal>
         <Reveal>
-          <Plans />
+          <Plans billing={billing} setBilling={setBilling} />
           <Notes />
           <p className="plans-more">
             <a href="/pricing">Compare every feature and read the pricing FAQ</a>
@@ -206,7 +214,9 @@ export function Pricing() {
 }
 
 export function PricingPage() {
-  const rows = comparisonRows();
+  const [billing, setBilling] = useState<Billing>("year");
+  const rows = comparisonRows(billing);
+  const names = [FREE.name, ...PLAN_ORDER.map((k) => PLANS[k].name)];
   return (
     <>
       <PageHead
@@ -216,36 +226,36 @@ export function PricingPage() {
       />
       <section className="page-section">
         <div className="wrap">
-          <Plans />
+          <Plans billing={billing} setBilling={setBilling} />
           <Notes />
         </div>
       </section>
-      <section className="page-section">
+      <section className="page-section" id="compare">
         <div className="wrap">
-          <h2 className="h3 page-h">Compare the plans</h2>
-          <div className="tbl-wrap">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th scope="col">
+          <h2 className="h3 page-h">What changes between plans</h2>
+          <div className="tbl-wrap is-plans">
+            <table className="tbl tbl-plans" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">
                     <span className="sr">Feature</span>
                   </th>
-                  {[FREE.name, ...PLAN_ORDER.map((k) => PLANS[k].name)].map((name) => (
-                    <th scope="col" key={name}>
+                  {names.map((name) => (
+                    <th scope="col" role="columnheader" key={name}>
                       {name}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {rows.map((r) => (
-                  <tr key={r.label}>
-                    <th scope="row">
+                  <tr key={r.label} role="row">
+                    <th scope="row" role="rowheader">
                       {r.label}
                       {r.note && <small>{r.note}</small>}
                     </th>
                     {r.values.map((v, i) => (
-                      <td key={i} data-v={v}>
+                      <td key={i} role="cell" data-v={v}>
                         {v === "Yes" ? <Check size={16} /> : v}
                         {v === "Yes" && <span className="sr">Yes</span>}
                       </td>
@@ -255,8 +265,17 @@ export function PricingPage() {
               </tbody>
             </table>
           </div>
+          <h3 className="every-h">The same on every plan, Free included</h3>
+          <ul className="every">
+            {EVERY_PLAN.map((x) => (
+              <li key={x}>
+                <Check size={18} />
+                {x}
+              </li>
+            ))}
+          </ul>
           <p className="fine">
-            Prices in US dollars. Free is one live app, for good. Monthly: {money(price("solo", "month", false))}, {money(price("pro", "month", false))} and {money(price("studio", "month", false))}.
+            Prices in US dollars. Free is one live app, for good. Monthly: Solo {money(price("solo", "month", false))}, Pro {money(price("pro", "month", false))} and Studio {money(price("studio", "month", false))}.
             Yearly is {monthsFree("solo")} months free: {money(price("solo", "year", false))}, {money(price("pro", "year", false))} and{" "}
             {money(price("studio", "year", false))} a year. Lifetime licences are {money(LIFETIME_PRICES.solo)} for Solo and {money(LIFETIME_PRICES.pro)} for Pro, paid
             once, for the first {LIFETIME_SLOTS} buyers. They include every update to the plan&rsquo;s features, but not Heard elsewhere. See the{" "}

@@ -163,21 +163,24 @@ function block(t: Token, k: string): ReactNode {
     case "table":
       return (
         <div key={k} className="tbl-wrap">
-          <table className="tbl tbl-docs tbl-md">
-            <thead>
-              <tr>
+          <table className={`tbl tbl-docs tbl-md${t.header.length === 2 ? " tbl-pair" : ""}`} role="table">
+            <thead role="rowgroup">
+              <tr role="row">
                 {t.header.map((c: Tokens.TableCell, i: number) => (
-                  <th key={i} scope="col">
+                  <th key={i} scope="col" role="columnheader">
                     {inline(c.tokens, `${k}h${i}`)}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {t.rows.map((row: Tokens.TableCell[], r: number) => (
-                <tr key={r}>
+                <tr key={r} role="row">
+                  {/* On a phone each row becomes a block, and every answer carries its column's name. */}
                   {row.map((c, i) => (
-                    <td key={i}>{inline(c.tokens, `${k}r${r}c${i}`)}</td>
+                    <td key={i} role="cell" data-l={t.header[i]?.text.replace(/[`*]/g, "")}>
+                      {inline(c.tokens, `${k}r${r}c${i}`)}
+                    </td>
                   ))}
                 </tr>
               ))}

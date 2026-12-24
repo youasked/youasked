@@ -1,11 +1,16 @@
 // Addresses people and assistants guess that aren't a page here, and where each one should land.
-// Only used once nothing else answered, so a real page always wins.
-const GUESSES: Record<string, string> = {
+// Only used once nothing else answered, so a real page always wins. A one-word address here must also be in the
+// API's RESERVED_SLUGS, or it would hide the public board of an app with that name.
+export const GUESSES: Record<string, string> = {
   "/docs/install": "/install",
   "/docs/installation": "/install",
   "/docs/setup": "/install",
   "/docs/quickstart": "/docs",
   "/docs/getting-started": "/docs",
+  "/docs/get-started": "/docs",
+  "/docs/sdk": "/docs",
+  "/docs/sdks": "/docs",
+  "/sdk": "/docs",
   "/docs/introduction": "/docs",
   "/documentation": "/docs",
   "/getting-started": "/docs",
@@ -27,6 +32,9 @@ const GUESSES: Record<string, string> = {
   "/docs/sveltekit": "/docs/web",
   "/docs/angular": "/docs/web",
   "/docs/astro": "/docs/web",
+  "/docs/api-reference": "/docs/api",
+  "/docs/rest-api": "/docs/api",
+  "/docs/reference": "/docs/api",
   "/docs/telegram": "/docs/integrations",
   "/docs/slack": "/docs/integrations",
   "/docs/discord": "/docs/integrations",
@@ -37,12 +45,32 @@ const GUESSES: Record<string, string> = {
   "/contact-us": "/support",
   "/legal": "/terms",
   "/compare": "/alternatives",
+  "/vs": "/alternatives",
+  "/demo": "/#try",
+  "/roadmap": "/youasked/roadmap",
+  "/feedback": "/youasked",
+  "/blog": "/changelog",
+  "/github": "https://github.com/youasked/youasked",
+  "/login": "https://app.youasked.dev/",
+  "/signin": "https://app.youasked.dev/",
+  "/sign-in": "https://app.youasked.dev/",
+  "/signup": "https://app.youasked.dev/",
+  "/sign-up": "https://app.youasked.dev/",
+  "/register": "https://app.youasked.dev/",
+  "/dashboard": "https://app.youasked.dev/",
+  "/app": "https://app.youasked.dev/",
 };
+
+/** /vs/canny, /canny-alternative and /canny-alternatives all mean our page about Canny. */
+const RIVALS = "canny|userjot|nolt|upvoty|frill|wishkit|fider|featurebase";
+const RIVAL = new RegExp(`^/(?:vs|compare|alternatives)/(${RIVALS})$|^/(${RIVALS})-alternatives?$`);
 
 /** The page a guessed address means, or null. Keeps .md, so a Markdown reader stays in Markdown. */
 export function moved(path: string): string | null {
   const md = path.endsWith(".md");
   const page = (md ? path.slice(0, -3) : path).replace(/\/+$/, "").toLowerCase();
+  const rival = RIVAL.exec(page);
+  if (rival) return `${(rival[1] ?? rival[2]) === "featurebase" ? "/vs" : "/alternatives"}/${rival[1] ?? rival[2]}`;
   const to = GUESSES[page] ?? /^\/docs(\/guides\/[a-z0-9-]+)$/.exec(page)?.[1] ?? null;
   // Only docs, guides and /install have a Markdown twin.
   return to && md && /^\/(docs|guides|install)(\/|$)/.test(to) ? `${to}.md` : to;

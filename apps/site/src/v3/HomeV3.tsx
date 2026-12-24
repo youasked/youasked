@@ -6,7 +6,7 @@ import { AskAbout, AskBar, FeatureBoard, FeatureCard, RequestButton, YouAsked } 
 import { AGENT_PROMPT, MCP_CMD } from "../content";
 import { LANDING_FAQ } from "../faq";
 import { Logo } from "../Logos";
-import { GUARANTEE_DAYS, LIFETIME_PRICES, PLANS, PLAN_ORDER, lifetimeView, money, planFeatures, price, priceView, yearlyTag, type Billing } from "../plans-view";
+import { FREE, GUARANTEE_DAYS, LIFETIME_PRICES, PLANS, PLAN_ORDER, buildsOn, buyUrl, freeFeatures, lifetimeView, money, planFeatures, price, priceView, yearlyTag, type Billing, type Feature } from "../plans-view";
 import { CopyButton } from "../ui";
 import { Film } from "./Film";
 import { Wordmark } from "./Mark";
@@ -181,7 +181,7 @@ function Hero() {
           <h1>
             You asked.
             <br />
-            It's live.
+            It’s live.
           </h1>
           <p className="v4-lede">
             Feature requests that live inside your app. People ask and vote where they already are, you hear it on your phone, and
@@ -277,14 +277,14 @@ function Details() {
           <figure className="v4-detail">
             <figcaption>
               <h3>One idea, every vote</h3>
-              <p>As someone types, they see what others already asked and can vote instead, so the same idea doesn't arrive twenty ways.</p>
+              <p>As someone types, they see what others already asked and can vote instead, so the same idea doesn’t arrive twenty ways.</p>
             </figcaption>
             <img src="/film/d-dupes.webp" alt="Graiden suggesting existing requests that match what someone is typing" width={450} height={295} loading="lazy" />
           </figure>
           <figure className="v4-detail">
             <figcaption>
               <h3>Reply from your phone</h3>
-              <p>Answer in Telegram, Slack or Discord. The person who asked reads it in your app, not in an email they'll never open.</p>
+              <p>Answer in Telegram, Slack or Discord. The person who asked reads it in your app, not in an email they’ll never open.</p>
             </figcaption>
             <img src="/film/d-reply.webp" alt="A reply from the developer shown as a card inside Graiden" width={450} height={199} loading="lazy" />
           </figure>
@@ -302,7 +302,7 @@ function Details() {
           <figure className="v4-detail">
             <figcaption>
               <h3>They hear it was theirs</h3>
-              <p>The next time they open your app, the people who asked see it's live and that it came from them.</p>
+              <p>The next time they open your app, the people who asked see it’s live and that it came from them.</p>
             </figcaption>
             <img src="/film/d-told.webp" alt="Graiden telling someone the feature they asked for has shipped" width={450} height={304} loading="lazy" />
           </figure>
@@ -359,6 +359,22 @@ export function Agents() {
 
 /* ---------------------------------------------------------------- pricing */
 
+function PlanList({ items, on }: { items: Feature[]; on?: string }) {
+  return (
+    <div className="v3-plan-has">
+      {on && <p>Everything in {on}, plus</p>}
+      <ul>
+        {items.map((f) => (
+          <li key={f.label} data-off={f.off || undefined}>
+            <span className="feat-label">{f.label}</span>
+            {f.sub && <small>{f.sub}</small>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function PricingRow() {
   const [billing, setBilling] = useState<Billing>("year");
   const lifetime = billing === "lifetime";
@@ -366,30 +382,43 @@ export function PricingRow() {
     <section className="v3-section v3-rule v3-tint" id="pricing">
       <div className="v3-wrap">
         <div className="v3-head">
-          <h2>One flat price. Unlimited users and votes.</h2>
+          <h2>Free for one app. Unlimited users and votes.</h2>
           <p>
-            Free on localhost while you try it. Pay monthly, yearly, or once: a lifetime licence is {money(LIFETIME_PRICES.solo)} for Solo and {money(LIFETIME_PRICES.pro)} for Pro. {GUARANTEE_DAYS}-day money-back guarantee.
+            Pay when you want more apps, a teammate or our name off: from {money(price("solo", "year", false) / 12)} a month, or {money(LIFETIME_PRICES.solo)} once. {GUARANTEE_DAYS}-day money-back guarantee.
           </p>
         </div>
-        <div className="v3-toggle" role="tablist" aria-label="Billing period">
-          <button type="button" role="tab" aria-selected={billing === "month"} onClick={() => setBilling("month")}>
+        <div className="v3-toggle" role="group" aria-label="How to pay">
+          <button type="button" aria-pressed={billing === "month"} onClick={() => setBilling("month")}>
             Monthly
           </button>
-          <button type="button" role="tab" aria-selected={billing === "year"} onClick={() => setBilling("year")}>
+          <button type="button" aria-pressed={billing === "year"} onClick={() => setBilling("year")}>
             Yearly <em>{yearlyTag()}</em>
           </button>
-          <button type="button" role="tab" aria-selected={lifetime} onClick={() => setBilling("lifetime")}>
+          <button type="button" aria-pressed={lifetime} onClick={() => setBilling("lifetime")}>
             Lifetime <em>pay once</em>
           </button>
         </div>
         <div className="v3-plans">
+          <div className="v3-plan">
+            <h3>{FREE.name}</h3>
+            <div className="amt">
+              $0<span>/month</span>
+            </div>
+            <p className="was">
+              <b>Free for good.</b> No card.
+            </p>
+            <a className="v3-btn" href="https://app.youasked.dev">
+              Start free
+            </a>
+            <PlanList items={freeFeatures()} />
+          </div>
           {PLAN_ORDER.map((p) => {
             const v = priceView(p, lifetime ? "year" : billing);
             const life = lifetimeView(p);
             const dim = lifetime && !life;
             const plan = PLANS[p];
             return (
-              <div className={`${p === "pro" ? "v3-plan pick" : "v3-plan"}${dim ? " dim" : ""}`} key={p}>
+              <div className={`v3-plan${dim ? " dim" : ""}`} key={p}>
                 <h3>{plan.name}</h3>
                 <div className="amt">
                   {lifetime && life ? (
@@ -408,36 +437,29 @@ export function PricingRow() {
                 <p className="was">
                   {lifetime && life ? (
                     <>
-                      <b>Pay once, yours for good.</b> The price of {life.months} months on the yearly plan.
+                      <b>Yours for good.</b> The price of {life.months} months on the yearly plan.
                     </>
                   ) : dim ? (
                     "Studio is monthly or yearly only."
                   ) : v.billed !== null ? (
                     <>
-                      <b>{money(v.billed)} billed yearly.</b> You save {money(v.saves)} a year.
+                      <b>{money(v.billed)} billed yearly.</b> You save {money(v.saves)}.
                     </>
                   ) : (
                     "Billed monthly. Cancel any time."
                   )}
                 </p>
-                <ul>
-                  {planFeatures(p, lifetime && Boolean(life)).map((f) => (
-                    <li key={f.label} data-off={f.off || undefined}>
-                      <span className="feat-label">
-                        {f.label}
-                        {f.soon && <em className="soon-tag">Coming soon</em>}
-                      </span>
-                      <small>{f.sub}</small>
-                    </li>
-                  ))}
-                </ul>
-                <a className={p === "pro" ? "v3-btn" : "v3-btn line"} href="https://app.youasked.dev">
-                  {dim ? "Monthly or yearly" : lifetime ? `Get ${plan.name} lifetime` : `Start with ${plan.name}`}
+                <a className="v3-btn line" href={buyUrl(p, billing)}>
+                  {lifetime && life ? `Buy ${plan.name} once` : `Start with ${plan.name}`}
                 </a>
+                <PlanList items={planFeatures(p, lifetime && Boolean(life))} on={buildsOn[p]} />
               </div>
             );
           })}
         </div>
+        <p className="v3-plans-more">
+          <a href="/pricing">See the plans side by side</a>
+        </p>
       </div>
     </section>
   );
@@ -468,7 +490,7 @@ function Closing() {
     <section className="v3-closing v4-dark">
       <div className="v3-wrap v3-closing-in">
         <img className="v3-object" src="/brand/mark-glass.png" alt="" width={360} height={360} loading="lazy" />
-        <h2>You asked. It's live.</h2>
+        <h2>You asked. It’s live.</h2>
         <p>Give the people who use your app a way to ask, and a reason to come back.</p>
         <div className="v3-cta center">
           <a className="v4-btn" href="https://app.youasked.dev">
