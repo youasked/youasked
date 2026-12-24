@@ -50,7 +50,7 @@ It only runs while your computer is awake. Messages that arrive in between wait 
 | `--yes`, `-y` | Take every default: the app name from your project or its folder, the floating launcher, signed-in users if it recognises your auth library (anonymous otherwise), and the agent files. |
 | `--dry-run` | Show what it would send and change, line by line, and stop. Nothing is sent or written. |
 | `--keys-only` | Create the app and save its keys, in any folder. Doesn't install anything or touch your code. It prints what to add yourself, and the colour that makes the widget match. |
-| `--name "My App"` | The app's name. The default comes from your project or its folder. |
+| `--name "My App"` | The app's name, which your users see. The default is what your site calls itself, or the name of the project or its folder. |
 | `--no-install` | Don't install the package; print the command instead. |
 | `--key ya_pub_…` | Use an app you already have, instead of creating one. When the rest is done your browser opens once: tap **Connect** and its secret key is saved too, so nobody copies it anywhere. |
 | `--secret ya_sec_…` | Its secret key, if you'd rather pass it yourself. |
@@ -72,20 +72,20 @@ With `--key`, `init` uses that app and creates nothing. If nobody taps **Connect
 | Next.js Pages Router | `@youasked/react` | `.env.local` | Wraps `<Component />` in `pages/_app.tsx`; identity route `pages/api/youasked/identity.ts` |
 | Vite, Remix, React Router | `@youasked/react` | `.env.local` (`.env` in Remix and React Router) | Wraps `<App />` in `src/main.tsx` (Remix: `<Outlet />` in `app/root.tsx`) |
 | Create React App | `@youasked/react` | `.env.local` | Wraps `<App />` in `src/index` |
-| Expo, React Native | `@youasked/react-native` | `.env.local` | Installs AsyncStorage and expo-haptics, writes `components/FeatureRequests.tsx`, prints the wrap for your root layout |
+| Expo, React Native | `@youasked/react-native` | `.env.local` | Installs AsyncStorage and expo-haptics, writes `components/FeatureRequests.tsx` and wraps what `app/_layout.tsx` (or `App.tsx`) returns in it |
 | Vue, Svelte, Angular, plain Vite | `@youasked/js` | `.env` | Starts the widget at the end of the file that starts your app, like `src/main.ts` |
 | SvelteKit, Nuxt | `@youasked/js` | `.env` | Starts it in `src/hooks.client.ts`, or a client plugin |
 | Astro | `@youasked/js` | `.env` | A `<script>` in your base layout |
 | Django, Rails, Laravel, Phoenix, Symfony, ASP.NET, Flask, FastAPI, Express, Spring Boot, Go, Rust, PHP | None | `.env` | One script tag in the page the others are built from: `base.html`, `application.html.erb`, `app.blade.php` and so on |
 | Jekyll, Hugo, Eleventy | None | `.env` | One script tag in the base layout |
 | Plain HTML | None | `~/.config/youasked` | One script tag in every page, except error pages. Run it again after adding pages. |
-| WordPress theme | None | `~/.config/youasked` | One script tag in `footer.php` |
+| WordPress theme | None | `~/.config/youasked` | One script tag in `footer.php`. Block themes have no such file, so there it's a few lines in `functions.php` |
 | Xcode project, Swift package | Swift package | `.env` | Creates the app and prints the steps |
 | Android (Gradle) project | JitPack | `.env` | Creates the app and prints the steps |
 
 The keys are named `YOUASKED_SECRET_KEY` and `YOUASKED_KEY`, with `NEXT_PUBLIC_`, `VITE_`, `REACT_APP_` or `EXPO_PUBLIC_` in front of the second where a framework asks for it. The publishable one is also written into the code, so a deploy or an EAS build works without setting anything.
 
-`init` never overwrites a value that is already set, and adds the env file to `.gitignore`. In a plain HTML site or a WordPress theme, everything in the folder can be opened on the web, so the keys are kept in your home folder instead.
+`init` never overwrites a value that is already set, and adds the env file to `.gitignore`. A secret key never goes in a file that git has: if your project has its `.env` in git, as Symfony does, the keys go in `.env.local`. In a plain HTML site or a WordPress theme, everything in the folder can be opened on the web, so the keys are kept in your home folder instead.
 
 When it can't be sure where something goes (two base templates, say, or an entry file that isn't in the usual place), it leaves the file alone and prints the exact code to paste. If your site has a [Content-Security-Policy](/docs/troubleshooting#csp), it says what to allow. The widget comes out in the colour of your app's main button, wherever that's set: a Tailwind class, a CSS rule, or a MUI, Ant Design, Chakra or Expo theme. If your page names its main colour, as shadcn/ui does, there's nothing to write because the widget [reads it by itself](/docs/theming#auto).
 

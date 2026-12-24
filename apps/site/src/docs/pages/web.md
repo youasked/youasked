@@ -12,7 +12,7 @@ It works out what you have, makes a free test app, and puts the widget in, in th
 |---|---|
 | Django, Rails, Laravel, Phoenix, Symfony, ASP.NET, Flask, FastAPI, Express, Spring Boot, Go, PHP and other servers | One script tag in the page your others are built from, like `base.html` or `application.html.erb` |
 | Plain HTML | The same tag in every page |
-| WordPress themes, Jekyll, Hugo, Eleventy | The same tag in the theme's or site's layout |
+| WordPress themes, Jekyll, Hugo, Eleventy | The same tag in the theme's or site's layout, or in the `functions.php` of a block theme |
 | Vue, Svelte, Angular | A call in the file that starts your app, like `src/main.ts` |
 | SvelteKit, Nuxt | `src/hooks.client.ts`, or a client plugin |
 | Astro | A `<script>` in your base layout |
@@ -21,7 +21,7 @@ When it can't tell which page the others are built from, it changes none and pri
 
 **No account, email or card.** It sends us your app's name, the kind of project and which tool ran it, and nothing about your code. The app answers on your own computer only until you open the link it prints and sign in.
 
-**Where the keys go:** in `.env`, which it keeps out of git. On a site of plain pages, everything in the folder ends up on the web, so they go in `~/.config/youasked` instead.
+**Where the keys go:** in `.env`, which it keeps out of git, or in `.env.local` when your `.env` is in git on purpose. On a site of plain pages, everything in the folder ends up on the web, so they go in `~/.config/youasked` instead.
 
 It runs on Node 18 or later, whatever your site is written in. No Node? Paste the tag.
 
@@ -136,7 +136,7 @@ Tell the widget who's signed in, and their votes follow them from phone to lapto
         data-user-id="42" data-signature="…" defer></script>
 ```
 
-The few lines that fill them in: [Django](/docs/identity#django), [Rails](/docs/identity#rails), [Laravel](/docs/identity#laravel), [Flask](/docs/identity#flask), [Phoenix](/docs/identity#phoenix), [Express](/docs/identity#express), [PHP and WordPress](/docs/identity#php), and [any other language](/docs/identity#languages).
+The few lines that fill them in: [Django](/docs/identity#django), [Rails](/docs/identity#rails), [Laravel](/docs/identity#laravel), [Flask](/docs/identity#flask), [Phoenix](/docs/identity#phoenix), [Express](/docs/identity#express), [PHP](/docs/identity#php), [WordPress](/docs/identity#wordpress), and [any other language](/docs/identity#languages).
 
 **Your page finds out later, from an API?** Call this once you know:
 

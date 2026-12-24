@@ -130,7 +130,9 @@ Django, Rails, Laravel, Phoenix, PHP and the like can say who's signed in right 
         data-user-id="42" data-signature="…" defer></script>
 ```
 
-When they're empty, the person is anonymous. That's what each example below falls back to, also when the key is missing, so a forgotten setting never breaks a page. `npx youasked init` saves the key as `YOUASKED_SECRET_KEY` in `.env`: load it the way your app loads its other secrets, and set it on your live server too.
+When they're empty, the person is anonymous. That's what each example below falls back to, also when the key is missing, so a forgotten setting never breaks a page.
+
+`npx youasked init` saves the key as `YOUASKED_SECRET_KEY` in `.env`. Laravel and Symfony read that file by themselves, and so does Flask with `python-dotenv` installed. Anywhere else, load it the way your app loads its other secrets, and set it on your live server too. To see whether it works, sign in and send a request: your dashboard shows that person's id with it.
 
 > **Do you cache whole pages?** Never serve one person's page to another: it carries their signature. Most caches skip people who are signed in, so check that yours does.
 
@@ -166,18 +168,20 @@ module YouaskedHelper
   # Who's signed in, for the script tag. Signed, so nobody can vote as someone else.
   def youasked_user(user)
     key = ENV["YOUASKED_SECRET_KEY"]
-    return {} if user.nil? || key.blank?
+    return {} unless user && key.present?
 
     { user_id: user.id, signature: OpenSSL::HMAC.hexdigest("SHA256", key, user.id.to_s) }
   end
 end
 ```
 
-Then add this to the tag. With the sign-in that comes with Rails 8, it's `Current.user`:
+Then add this to the tag, here for Devise:
 
 ```erb title="app/views/layouts/application.html.erb"
 <%= tag.attributes(data: youasked_user(current_user)) %>
 ```
+
+With the sign-in that comes with Rails 8, write `youasked_user(authenticated? && Current.user)`. `Current.user` alone is empty on pages that anyone can open, even for someone who's signed in.
 
 ### Laravel {#laravel}
 
@@ -253,7 +257,7 @@ app.use((req, res, next) => {
 data-user-id="<%= youasked.id %>" data-signature="<%= youasked.signature %>"
 ```
 
-### PHP and WordPress {#php}
+### PHP {#php}
 
 ```php title="footer.php"
 <?php
@@ -265,7 +269,27 @@ $id = $key ? (string) ($_SESSION['user_id'] ?? '') : '';
         data-signature="<?= $id === '' ? '' : hash_hmac('sha256', $id, $key) ?>" defer></script>
 ```
 
-In WordPress, use `is_user_logged_in() ? (string) get_current_user_id() : ''` for the id, and keep the key in `wp-config.php`, not in the theme.
+The page has to call `session_start()` before this, or everybody looks signed out. Can't set environment variables on your host? Keep the key in a PHP file outside the public folder: `<?php return 'ya_sec_…';`, and read it with `$key = require __DIR__ . '/../youasked-key.php';`.
+
+### WordPress {#wordpress}
+
+`npx youasked init` puts the plain tag in your theme. For members, customers or anyone else with an account, use this instead of it. It works in any theme, block themes included:
+
+```php title="functions.php"
+add_action('wp_footer', function () {
+  $id = defined('YOUASKED_SECRET_KEY') && is_user_logged_in() ? (string) get_current_user_id() : '';
+  ?>
+  <script src="https://cdn.jsdelivr.net/npm/@youasked/js" data-app-key="ya_pub_…" data-label="Ask us"
+          data-user-id="<?= esc_attr($id) ?>"
+          data-signature="<?= $id === '' ? '' : hash_hmac('sha256', $id, YOUASKED_SECRET_KEY) ?>" defer></script>
+<?php });
+```
+
+The key goes in `wp-config.php`, not in the theme:
+
+```php title="wp-config.php"
+define('YOUASKED_SECRET_KEY', 'ya_sec_…');
+```
 
 ### Any other language {#languages}
 
