@@ -69,7 +69,7 @@ On shadcn/ui, this installs the React package and a provider component you own:
 npx shadcn@latest add https://youasked.dev/r/feature-requests.json
 ```
 
-Commit with "closes YA-12" and the request ships. `POST /v1/signup {name, email?}` is what `init` calls (5 apps per IP per day while in beta).
+Commit with "closes YA-12" and the request ships. `POST /v1/signup {name}` is what `init` calls (up to 25 new apps a day from one address). [Everything it sends](https://youasked.dev/docs/cli#sends).
 
 ## Add it to a React app by hand
 
