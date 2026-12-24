@@ -78,14 +78,17 @@ const clientRedirects = (c: ClientRow): string[] => {
   }
 };
 
+/** Which assistant this is, for our own totals. */
+export const assistantKind = (name: string) =>
+  /claude|chatgpt|codex|cursor|copilot|windsurf|gemini/i.exec(name)?.[0].toLowerCase() ?? (/vs ?code|visual studio/i.test(name) ? "vscode" : "other");
+
 /** One step of connecting an assistant, for our own totals: which kind of assistant, never who. */
 function step(c: Context<any>, what: "asked" | "shown" | "allowed" | "declined", assistant: string) {
   if (isTeam(c.req.header("cookie"))) return;
   // Directories open the address too. A person's browser says Mozilla, and doesn't call itself a check.
   const agent = c.req.header("user-agent") ?? "";
   const robot = !agent.startsWith("Mozilla/") || /bot|check|crawl|spider|headless/i.test(agent);
-  const kind = /claude|chatgpt|codex|cursor|copilot|windsurf|gemini/i.exec(assistant)?.[0].toLowerCase() ?? (/vs ?code|visual studio/i.test(assistant) ? "vscode" : "other");
-  c.executionCtx.waitUntil(count(c.env, "connect", what, robot ? "robot" : kind));
+  c.executionCtx.waitUntil(count(c.env, "connect", what, robot ? "robot" : assistantKind(assistant)));
 }
 
 // ---------------------------------------------------------------- public endpoints

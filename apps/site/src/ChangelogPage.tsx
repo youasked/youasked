@@ -6,6 +6,18 @@ type Entry = { date: string; title: string; body: string; tags: string[] };
 export const ENTRIES: Entry[] = [
   {
     date: "2026-12-24",
+    title: "Set it up from the chat",
+    body: "Found YouAsked inside Claude or ChatGPT? Connect it and say \u201cAdd a way for people to ask for features in my app.\u201d It makes the app in your account and gives you the code for Next.js, React, any website, Expo, React Native, SwiftUI or Jetpack Compose. Ask \u201cIs it working?\u201d and it tells you whether your app has been opened with YouAsked in it, and whether the first request has arrived.",
+    tags: ["New", "Agents"],
+  },
+  {
+    date: "2026-12-24",
+    title: "Everyone who asked is told, however many there are",
+    body: "Ship something hundreds of people voted for, and each of them you've given us an email for gets the news, spread over a few days if the list is long. If the mail service has a bad moment, we try again instead of losing anyone. Signing in is kinder too: cancel at Google, or open an old link, and you still end up where you were going.",
+    tags: ["Improved"],
+  },
+  {
+    date: "2026-12-24",
     title: "The widget takes after your app",
     body: "Light or dark now follows how your page really looks, however it's built and whatever colour format it uses, so a visitor with a dark system no longer gets a dark sheet on a light app. It reads your main colour from Bootstrap, Mantine, DaisyUI, Nuxt UI, Vuetify and other themes as well as shadcn/ui, and npx youasked init finds the colour your buttons use everywhere else. Links stay readable in any brand colour. Without a key you get sample requests on localhost and nothing on a live site, so a forgotten key never leaves people with a button that does nothing. In @youasked/react 0.14.2, @youasked/js 0.7.2 and @youasked/react-native 0.4.3.",
     tags: ["Improved", "Web", "React Native"],

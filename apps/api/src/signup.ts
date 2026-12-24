@@ -6,6 +6,7 @@ import { alert } from "./alert";
 import { dashboardBase } from "./auth";
 import { count } from "./counts";
 import { cleanText, newId } from "./lib";
+import { checkName } from "./new-app";
 import type { Env } from "./types";
 
 const signup = new Hono<{ Bindings: Env }>();
@@ -24,9 +25,8 @@ function fail(status: 400 | 429, error: string): never {
 signup.post("/signup", async (c) => {
   const body = await c.req.json<{ name?: string; email?: string; kind?: string; agent?: string }>().catch(() => ({}) as { name?: string; email?: string; kind?: string; agent?: string });
   const tag = (v: unknown) => (typeof v === "string" && /^[a-z][a-z0-9-]{1,23}$/.test(v) ? v : null);
-  const name = cleanText(body.name, 80).replace(/\n/g, " ");
-  if (name.length < 2 || !/[\p{L}\p{N}]/u.test(name)) fail(400, "name_too_short");
-  if (/https?:\/\//i.test(name)) fail(400, "bad_name");
+  const { name, error } = checkName(body.name);
+  if (error) fail(400, error);
   const email = cleanText(body.email, 320) || null;
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, "bad_email");
 

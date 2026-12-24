@@ -16,6 +16,7 @@ import { adminOnly, forwardPath, proxiedPath } from "./dash-guard";
 import { cliDash } from "./cli-connect";
 import { connections } from "./mcp-oauth";
 import { alert } from "./alert";
+import { addApp, checkName, countFull, roomLeft } from "./new-app";
 import { TEAM_COOKIE, count, isTeam } from "./counts";
 import { FREE, appLive, freeAppId, isLive, limitsOf, planOf, subscriptionLive, type WorkspaceRow } from "./plans";
 import { emptyApp, setupOf } from "./setup";
@@ -83,13 +84,9 @@ async function usage(db: D1Database, wid: string) {
 
 const upgrade = (message: string): never => fail(402, message, { upgrade: true });
 
-/** Room for one more app? Paid plans use their limit, unpaid workspaces the free plan's one app. */
 async function checkAppRoom(env: Env, ws: WorkspaceRow) {
-  const limit = limitsFor(ws).apps;
-  if (limit === null) return;
-  const { apps } = await usage(env.DB, ws.id);
-  if (apps < limit) return;
-  if (!ws.ours) await count(env, "limit", `apps-${planOf(ws) ?? "free"}`);
+  if (await roomLeft(env.DB, ws)) return;
+  await countFull(env, ws);
   upgrade(isLive(ws) ? "app_limit_reached" : "app_limit_reached_free_plan");
 }
 
@@ -210,18 +207,11 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
     const { ws, role } = await membership(c, c.req.param("wid"));
     if (!canManage(role)) fail(403, "forbidden");
     const body = await c.req.json<{ name?: string }>().catch(() => ({}) as { name?: string });
-    const name = cleanText(body.name, 80).replace(/\n/g, " ");
-    if (name.length < 2 || !/[\p{L}\p{N}]/u.test(name)) fail(400, "name_too_short");
-    if (/https?:\/\//i.test(name)) fail(400, "bad_name");
+    const { name, error } = checkName(body.name);
+    if (error) fail(400, error);
     await checkAppRoom(c.env, ws);
-    const app = { id: newId("app"), publicKey: newId("ya_pub", 24), secretKey: newId("ya_sec", 32) };
-    const t = Date.now();
-    await c.env.DB.prepare("INSERT INTO apps (id, name, public_key, secret_key, workspace_id, created_at, claimed_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .bind(app.id, name, app.publicKey, app.secretKey, ws.id, t, t)
-      .run();
     // The only time the full secret key is returned.
-    const live = isLive(ws) || (await freeAppId(c.env.DB, ws.id)) === app.id;
-    return c.json({ app: { id: app.id, name, publicKey: app.publicKey, secretKey: app.secretKey, live } }, 201);
+    return c.json({ app: await addApp(c.env.DB, ws, name) }, 201);
   });
 
   /** The app, if the signed-in account belongs to its workspace. */
@@ -253,9 +243,7 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
 
     // Someone who named an app on the website and then ran `npx youasked init` has two, and the first is empty.
     // Offer to swap them instead of asking for money. Only an app nothing ever happened in can go.
-    const limit = limitsFor(ws).apps;
-    const full = limit !== null && (await usage(c.env.DB, ws.id)).apps >= limit;
-    const spare = full ? await emptyApp(c.env.DB, ws.id) : null;
+    const spare = (await roomLeft(c.env.DB, ws)) ? null : await emptyApp(c.env.DB, ws.id);
     if (spare && body.replace !== spare.id) fail(409, "empty_app_in_the_way", { empty: spare });
     if (!spare) await checkAppRoom(c.env, ws);
 

@@ -9,9 +9,11 @@ YouAsked is a widget people open inside the app to ask for features, vote and ge
 
 1. Look first: which framework, how people sign in, and where a settings screen, a header and a home screen are.
 2. Show the user what setup would do: `npx youasked init --dry-run`. It sends nothing and changes nothing. The real run sends the app's name, the kind of project and which tool ran it, needs no account, email or card, and makes a test app that answers on localhost only.
-3. With their OK, run `npx youasked init --yes`. It saves the keys, installs the package, wraps the app and recognises people signed in with Supabase, Clerk, Better Auth or Auth.js. `--keys-only` leaves the code to you.
+3. With their OK, run `npx youasked init --yes`. It saves the keys, installs the package, wraps the app in the colour of its main button and recognises people signed in with Supabase, Clerk, Better Auth or Auth.js. `--keys-only` leaves the code to you.
 4. Place two or three ways to ask where they fit the app, such as a row in settings and a button in the header, instead of the floating button. Which to use where, theming and every platform: https://youasked.dev/install
 5. Check it: `npx youasked doctor --send` sends a test request and removes it again. Then look at it in the app, in light and dark, and at phone size.
 6. Finish with the claim link `init` printed. They open it and sign in, and the app is live for free. Nobody else has that link.
+
+No terminal here? The `create_app` tool makes the app in the user's account and returns its key with the code, and `check_setup` says whether it works.
 
 The secret key (`ya_sec_…`) stays on the server. Never put it in client code or a public variable.

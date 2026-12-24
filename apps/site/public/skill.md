@@ -15,7 +15,8 @@ YouAsked puts feature requests inside the app (users ask and vote in a chat-styl
 4. If the app has sign-in, add a server route that returns `signUser(process.env.YOUASKED_SECRET_KEY, user.id)` and pass `user`, `signature` and `ready` to the provider. The secret key stays on the server.
 5. Check the colour. `init` writes in the main button's colour, and shadcn/ui, Bootstrap, Mantine and other named themes are picked up by themselves. Otherwise pass `appearance={{ accent }}`.
 6. Check it without a browser: `npx youasked doctor --send` sends a test request and removes it again.
-7. Show the user where each entry point went, and give them the claim link `init` printed. It's how they get into the dashboard and turn it on for their users (`npx youasked doctor` prints it again).
+7. No terminal where you are? With the YouAsked connector, `create_app` makes the app in the user's account and returns its publishable key and the code, and `check_setup` says whether it works.
+8. Show the user where each entry point went, and give them the claim link `init` printed. It's how they get into the dashboard and turn it on for their users (`npx youasked doctor` prints it again).
 
 ## Working on requests
 

@@ -12,6 +12,7 @@ type Pending = {
 };
 
 const CAN = [
+  "Create an app in your account, and read its publishable key, the one that's safe in client code",
   "Read feature requests, comments and vote counts for your apps",
   "Reply to the people who asked, as your team",
   "Change a request's status. Marking one shipped tells everyone who asked or voted, and that can't be undone",
@@ -19,7 +20,7 @@ const CAN = [
 ];
 const CANNOT = [
   "See your secret keys, billing or payment details",
-  "Change app settings, integrations or your team",
+  "Change an app's settings, integrations or your team",
   "Delete requests or apps",
   "See the email addresses of the people who asked",
 ];
@@ -97,7 +98,7 @@ export function Connect({ me, reqId }: { me: Me; reqId: string }) {
           </ul>
           <p className="hint">
             {p.apps.length === 0
-              ? "You have no apps here yet. This covers any you add later."
+              ? `You have no apps here yet. ${p.client.claimedName ? "It" : p.client.name} can make your first one. This covers any you add later, too.`
               : `This covers ${p.apps.length === 1 ? "your app" : `all ${p.apps.length} of your apps`}: ${p.apps.map((a) => a.name).join(", ")}, and any you add later.`}{" "}
             You can disconnect it any time under Agents.
           </p>

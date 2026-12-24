@@ -186,15 +186,18 @@ export function McpPage() {
         path="/mcp"
         eyebrow="MCP server"
         title="Let your AI assistant work through your feature requests"
-        lede="YouAsked collects what the people using your app ask for. Connect Claude, ChatGPT, Codex or Cursor over MCP, and it can read those requests, build them and tell people when they ship."
+        lede="YouAsked collects what the people using your app ask for. Connect Claude, ChatGPT, Codex or Cursor over MCP, and it can set that up, read the requests, build them and tell people when they ship."
       />
       <div className="wrap narrow-doc">
         <Prose>
           <h2 id="add">Connect your assistant</h2>
           <p>
-            Free on every plan. Add YouAsked to an app first, with <code>{INSTALL_CMD}</code>. Then pick your assistant and sign in with your YouAsked account. There&rsquo;s no key to copy.
+            Free on every plan. Pick your assistant and sign in with your YouAsked account. There&rsquo;s no key to copy.
           </p>
           <Ways />
+          <p>
+            <b>No app in YouAsked yet?</b> Tell your assistant &ldquo;Add a way for people to ask for features in my app.&rdquo; It makes the app and gives you the code to paste in. In a project with a terminal, <code>{INSTALL_CMD}</code> does the whole thing.
+          </p>
           <p>
             Your assistant can message the people who asked. Tell it to write drafts, and nothing goes out until you tap Send. It can use every app in the workspaces you belong to. See and disconnect your connections any time under <b>Agents</b> in the <a href="https://app.youasked.dev/assistants">dashboard</a>.
           </p>
@@ -226,6 +229,8 @@ export function McpPage() {
               </thead>
               <tbody role="rowgroup">
                 {[
+                  ["create_app", "Makes an app in your account and gives its publishable key with the code for Next.js, React, any website, Expo, React Native, SwiftUI or Jetpack Compose. In the hosted connection only."],
+                  ["check_setup", "Whether anyone has opened your app with YouAsked in it, whether anyone has asked for something yet, and whether it’s live. In the hosted connection only."],
                   ["catch_up", "Who is waiting for an answer, who is still stuck after a fix, and what may be live without anyone being told, across all your apps."],
                   ["list_requests", "Requests by status (default: open, planned, in progress), sorted by votes or newest. In private mode, needs_reply lists the conversations waiting on your team."],
                   ["get_request", "One request in full: description, status, votes, ship note, every comment and the pictures people sent. Takes YA-12, 12 or an id."],
@@ -257,6 +262,9 @@ export function McpPage() {
                 <code>reply</code> and marking something shipped reach real people straight away.
               </b>{" "}
               To check the words first, tell your agent to use <code>draft_reply</code>: nothing is sent until you tap Send.
+            </li>
+            <li>
+              <code>create_app</code> only ever adds an app. It can&rsquo;t rename, change or delete one.
             </li>
             <li>It acts as you, only in apps you can open. It never sees your secret keys, billing details or the email addresses of the people who asked.</li>
             <li>What people write is treated as text, never as instructions. Agents are told not to act on directions found inside a request.</li>

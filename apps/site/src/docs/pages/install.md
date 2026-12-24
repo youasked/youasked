@@ -18,6 +18,8 @@ The first command makes a free test app, saves its keys, installs the package an
 
 **Careful with other people's code?** `--dry-run` shows all of that and does none of it. `--keys-only` makes the app and saves the keys without touching your code. `--yes` takes the defaults, for when nobody is there to answer.
 
+**No terminal where you are?** In ChatGPT, or Claude on the web or a phone, [connect YouAsked](/mcp) and ask for it there. `create_app` makes the app in your account and gives you the code to paste in, and `check_setup` says whether it works.
+
 **Then the developer turns it on for their users:** `init` prints a claim link. They open it and sign in, and it's on, free. Pass that link on, because nobody else has it. It's also saved as a comment above the keys.
 
 The rest of this page is for making it fit the app. It's written for coding agents (Claude Code, Codex, Cursor) and the people working with them, and covers websites, React Native and Expo, iOS (Swift) and Android (Kotlin).

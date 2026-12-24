@@ -15,6 +15,8 @@ YouAsked runs a hosted MCP server at **https://api.youasked.dev/mcp**. You sign 
 
   Then run `/mcp` in Claude Code and choose `youasked` to sign in.
 
+No app in YouAsked yet? Say "Add a way for people to ask for features in my app." This connection has two tools the package below doesn't: `create_app` makes the app in your account and gives you the code, and `check_setup` says whether it's working.
+
 If you have more than one app, tools take an optional `app` argument (id or name); `list_apps` shows them. With one app it is picked for you. See and disconnect connections under **Agents** in the dashboard (https://app.youasked.dev/assistants).
 
 ## Option 2: this package, run locally with your key
