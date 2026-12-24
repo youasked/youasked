@@ -115,6 +115,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         .replace(/!,/, ",");
 }
 
+/** What Next.js does by itself without a pages/_app, with the provider around it. */
+export const pagesAppFile = (/** @type {string} */ from, /** @type {boolean} */ ts) => `${ts ? 'import type { AppProps } from "next/app";\n' : ""}import { FeatureRequests } from "${from}";
+
+export default function App({ Component, pageProps }${ts ? ": AppProps" : ""}) {
+  return (
+    <FeatureRequests>
+      <Component {...pageProps} />
+    </FeatureRequests>
+  );
+}
+`;
+
 export const feedbackPageApp = `import { FeatureBoard } from "@youasked/react";
 
 export const metadata = { title: "Feature requests" };

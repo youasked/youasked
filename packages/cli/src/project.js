@@ -4,19 +4,29 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { findPages } from "./pages.js";
+import { quietCode } from "./quiet.js";
 
 /**
  * `site` is a website without a front-end framework we have a package for: a server's templates, or plain pages.
  * @typedef {"next-app" | "next-pages" | "vite" | "remix" | "cra" | "react" | "expo" | "web" | "site" | "ios" | "android" | "unknown"} Kind
+ * `open`: this folder itself gets handed out, so nothing secret may be in it. The web server gives it to visitors
+ * ("site"), it goes to an extension store ("store"), or it's packed into an app people install ("app"). `envFile` is ""
+ * then, until the publishable key is known: see envFileOf in wiring.js.
  * @typedef {{
  *   cwd: string, kind: Kind, label: string, pkg: any, ts: boolean, src: boolean, sdk: string,
- *   pm: "npm" | "pnpm" | "yarn" | "bun", envFile: string,
+ *   pm: "npm" | "pnpm" | "yarn" | "bun", envFile: string, open?: "site" | "store" | "app" | "",
  *   keyVar: string, secretVar: string, apiVar: string, keyExpr: string, apiExpr: string,
  *   site?: Site,
  * }} Project
- * `served`: this folder is what the web server hands out, or what goes to an extension store, so nothing secret may be in it.
- * @typedef {{ id: string, served: boolean, separate: boolean, pages: import("./pages.js").Page[] }} Site
+ * @typedef {{ id: string, separate: boolean, pages: import("./pages.js").Page[] }} Site
  */
+
+/** Why nothing secret may be in a folder, by what `open` says about it. */
+export const HANDED_OUT = {
+  site: "and anything in this folder can end up on your website",
+  store: "and this folder is what goes to the store",
+  app: "and anything in this folder can end up inside your app",
+};
 
 export const exists = (/** @type {string} */ p) => fs.existsSync(p);
 const isFolder = (/** @type {string} */ p) => fs.statSync(p, { throwIfNoEntry: false })?.isDirectory() ?? false;
@@ -43,6 +53,37 @@ function detectPm(/** @type {string} */ cwd) {
   return "npm";
 }
 
+/** The layouts in a Next.js app that hold the page itself, <html> and all. With languages in the address it's app/[locale]/layout.tsx. */
+export function rootLayouts(/** @type {string} */ cwd) {
+  const queue = ["app", "src/app"];
+  const found = [];
+  for (let i = 0; i < queue.length && i < 400; i++) {
+    let entries;
+    try {
+      entries = fs.readdirSync(path.join(cwd, queue[i]), { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const e of entries) {
+      if (e.isDirectory() && e.name !== "api") queue.push(`${queue[i]}/${e.name}`);
+      else if (/^layout\.(tsx|jsx|js)$/.test(e.name)) found.push(`${queue[i]}/${e.name}`);
+    }
+  }
+  const whole = found.filter((f) => /<html\b/i.test(quietCode(read(path.join(cwd, f)))));
+  return whole.length ? whole : found.slice(0, 1);
+}
+
+/** Does this Next.js app show pages from its pages folder too? One with only an API in there doesn't. */
+export const pagesBeside = (/** @type {string} */ cwd) =>
+  ["pages", "src/pages"].some((dir) => exists(path.join(cwd, dir)) && fs.readdirSync(path.join(cwd, dir), { withFileTypes: true }).some((e) => (e.isDirectory() ? e.name !== "api" : /^(?!(_document|_error|404|500)\.)[^.].*\.(tsx|jsx|js|mdx?)$/.test(e.name))));
+
+/** The React this project runs, or Infinity when it doesn't say. */
+function reactVersion(/** @type {string} */ cwd, /** @type {Record<string, string>} */ deps) {
+  const there = readPackageJson(path.join(cwd, "node_modules/react"))?.version;
+  const asked = String(there ?? deps.react ?? "").split("||").map((r) => parseInt(r.replace(/^[^\d]*/, ""), 10)).filter(Number.isFinite);
+  return asked.length ? Math.max(...asked) : Infinity;
+}
+
 /** @returns {Project | null} null when there is no package.json here. */
 export function detectProject(/** @type {string} */ cwd) {
   const pkg = readPackageJson(cwd);
@@ -59,7 +100,8 @@ export function detectProject(/** @type {string} */ cwd) {
     kind = "expo";
     label = "Expo / React Native";
   } else if (has("next")) {
-    const appDir = exists(path.join(cwd, "app")) || exists(path.join(cwd, "src", "app"));
+    // Some only keep an API or a sitemap in app/, and all their pages in pages/.
+    const appDir = (exists(path.join(cwd, "app")) || exists(path.join(cwd, "src", "app"))) && (rootLayouts(cwd).length > 0 || !pagesBeside(cwd));
     kind = appDir ? "next-app" : "next-pages";
     label = appDir ? "Next.js (app router)" : "Next.js (pages router)";
   } else if (has("@remix-run/react") || has("@react-router/dev")) {
@@ -92,6 +134,12 @@ export function detectProject(/** @type {string} */ cwd) {
     kind = "react";
     label = "React";
   }
+  // Our React package needs 18. The script-tag build brings its own renderer, so it runs next to any version.
+  const react = ["vite", "cra", "react", "next-app", "next-pages"].includes(kind) ? reactVersion(cwd, deps) : Infinity;
+  if (react < 18) {
+    label = kind.startsWith("next") ? `Next.js with React ${react}` : `React ${react}`;
+    kind = "web";
+  }
 
   // Keys go in .env.local, which these templates already keep out of git. A project set up earlier stays with its .env.
   const local = (/** @type {string} */ keyVar) => (readEnv(path.join(cwd, ".env"))[keyVar] ? ".env" : ".env.local");
@@ -114,12 +162,23 @@ export function detectProject(/** @type {string} */ cwd) {
 /** Is this file in git? Then .gitignore does nothing for it, and a secret written in it is no secret. */
 export const inGit = (/** @type {string} */ cwd, /** @type {string} */ file) => spawnSync("git", ["ls-files", "--error-unmatch", "--", file], { cwd, stdio: "ignore" }).status === 0;
 
+/** Electron and NW.js pack the project's folder into the app, and Flutter whatever its pubspec lists, often the .env. */
+const packedIntoApp = (/** @type {string} */ cwd, /** @type {any} */ pkg) => ["electron", "nw"].some((n) => n in { ...pkg?.dependencies, ...pkg?.devDependencies }) || isFlutter(cwd);
+
+export const isFlutter = (/** @type {string} */ cwd) => exists(path.join(cwd, "pubspec.yaml")) && /^\s*(sdk:\s*)?flutter\b/m.test(read(path.join(cwd, "pubspec.yaml")));
+
 /**
  * Some projects have their .env in git and what's secret in .env.local: it's how Symfony does it. Our keys go there too
  * then, unless they're in .env already. In a few Python projects .env is a folder, with a virtual environment in it.
+ * A folder that gets handed out holds no keys at all, unless somebody has put ours there before.
  */
 function withPrivateEnv(/** @type {Project} */ p) {
-  if (p.envFile === ".env" && !readEnv(path.join(p.cwd, ".env"))[p.keyVar] && (p.site?.id === "symfony" || isFolder(path.join(p.cwd, ".env")) || inGit(p.cwd, ".env"))) p.envFile = ".env.local";
+  if (!p.open && packedIntoApp(p.cwd, readPackageJson(p.cwd))) {
+    p.open = "app";
+    if (p.site?.id === "html" && !isFlutter(p.cwd)) p.label = "an Electron app";
+  }
+  if (p.open) p.envFile = [".env.local", ".env"].find((f) => readEnv(path.join(p.cwd, f))[p.secretVar]) ?? "";
+  else if (p.envFile === ".env" && !readEnv(path.join(p.cwd, ".env"))[p.keyVar] && (p.site?.id === "symfony" || isFolder(path.join(p.cwd, ".env")) || inGit(p.cwd, ".env"))) p.envFile = ".env.local";
   return p;
 }
 
@@ -148,8 +207,9 @@ function recognise(/** @type {string} */ cwd) {
 }
 
 /**
- * Where a Vue, Svelte, Angular, SvelteKit, Nuxt or Astro app starts in the browser, or null when we can't tell.
- * @returns {{ file: string, how: "module" | "plugin" | "pages" } | null}
+ * Where a Vue, Svelte, Angular, SvelteKit, Nuxt or Astro app starts in the browser, or one on an older React. Null when
+ * we can't tell.
+ * @returns {{ file: string, how: "module" | "plugin" | "pages" | "hand" } | null}
  */
 export function webEntry(/** @type {Project} */ p) {
   const first = (/** @type {string[]} */ names) => firstExisting(p.cwd, names);
@@ -161,6 +221,11 @@ export function webEntry(/** @type {Project} */ p) {
   }
   if (p.label === "SvelteKit") return { file: first(["src/hooks.client.ts", "src/hooks.client.js"]) ?? `src/hooks.client.${p.ts ? "ts" : "js"}`, how: "module" };
   if (p.label === "Astro") return findPages(p.cwd, undefined, /\.astro$/).some((x) => x.closes) ? { file: "", how: "pages" } : null;
+  if (p.label.startsWith("Next.js")) return { file: "", how: "hand" }; // it only starts in the browser, inside a component
+  if (/^React \d/.test(p.label)) {
+    const file = first(["main", "index"].flatMap((n) => ["tsx", "jsx", "ts", "js"].map((e) => `src/${n}.${e}`)));
+    return file ? { file, how: "module" } : null;
+  }
   if (p.label === "Angular") return first(["src/main.ts"]) ? { file: "src/main.ts", how: "module" } : null;
   const html = first(["index.html", "src/index.html"]);
   const tag = html && [...read(path.join(p.cwd, html)).matchAll(/<script\b[^>]*>/gi)].map((m) => m[0]).find((t) => /type=["']?module/i.test(t) && /\bsrc=/i.test(t));
@@ -257,13 +322,7 @@ function detectSite(/** @type {string} */ cwd, /** @type {any} */ pkg = null) {
   const plain = !found && docs.some((p) => /^(public\/|www\/|site\/|src\/|web\/|htdocs\/|html\/|docs\/|app\/)?[^/]+$/.test(p.rel));
   if (!found?.certain && !(found ? docs.length : plain)) return null;
 
-  const separate = !found || found.id === "php";
-  const site = {
-    id: found?.id ?? "html",
-    served: found?.id === "wordpress" || found?.id === "extension" || (separate && d.names.some((n) => /^index\.(html?|php)$/i.test(n))) || (!found && docs.some((p) => !p.rel.includes("/"))),
-    separate,
-    pages,
-  };
+  const id = found?.id ?? "html";
   return {
     certain: Boolean(found?.certain),
     project: {
@@ -275,28 +334,39 @@ function detectSite(/** @type {string} */ cwd, /** @type {any} */ pkg = null) {
       src: false,
       sdk: "",
       pm: "npm",
-      envFile: site.served ? homeEnvFor(taggedKeys(pages)[0]) : ".env",
+      envFile: ".env",
+      open: id === "extension" ? "store" : id === "wordpress" || (!found?.certain && handedOut(d, id, docs)) ? "site" : "",
       keyVar: "YOUASKED_KEY",
       secretVar: "YOUASKED_SECRET_KEY",
       apiVar: "YOUASKED_API_URL",
       keyExpr: "",
       apiExpr: "",
-      site,
+      site: { id, separate: !found || id === "php", pages },
     },
   };
+}
+
+/** Where a PHP project keeps what visitors may open, when that's not the whole folder. */
+const DOCROOTS = ["public", "web", "htdocs", "httpdocs", "public_html", "www", "webroot", "html"];
+
+/** Servers that read their pages themselves. Nobody but them opens this folder, so a page at its root says nothing. */
+const READS_ITS_OWN = /^(flask|fastapi|express|node|spring|java)$/;
+
+/** Does a web server hand this folder out as it is? Then anybody can open any file in it, the .env too. */
+function handedOut(/** @type {Folder} */ d, /** @type {string} */ id, /** @type {import("./pages.js").Page[]} */ docs) {
+  if (d.names.some((n) => /^index\.(html?|php)$/i.test(n)) && !READS_ITS_OWN.test(id)) return true;
+  if (id === "php") return !DOCROOTS.some((dir) => d.has(`${dir}/index.php`) || d.has(`${dir}/index.html`));
+  return !READS_ITS_OWN.test(id) && docs.some((p) => !p.rel.includes("/"));
 }
 
 /** A server we know with no pages in it, so what people see is made elsewhere. Its name, or "". */
 export const serverWithoutPages = (/** @type {string} */ cwd) => SITES.find((s) => !s.certain && s.is(folder(cwd, readPackageJson(cwd))))?.label ?? "";
 
-/** The publishable keys written into these pages, without repeats. */
-export const taggedKeys = (/** @type {import("./pages.js").Page[]} */ pages) => [...new Set(pages.map((p) => p.key).filter(Boolean))];
-
 const homeDir = () => path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), "youasked");
 
 /**
- * The keys of a site whose own folder is public. They're kept in your home folder instead, in a file named after the
- * publishable key, which is written in the pages. "" when there's no key yet.
+ * The keys of a folder that gets handed out. They're kept in your home folder instead, in a file named after the
+ * publishable key, which is written in the pages or the code. "" when there's no key yet.
  */
 export const homeEnvFor = (/** @type {string | undefined} */ key) => (key ? path.join(homeDir(), `${key.replace(/^ya_pub_/, "")}.env`) : "");
 
@@ -368,11 +438,11 @@ export function detectNative(/** @type {string} */ cwd) {
 /** Any other folder, for `init --keys-only`: it makes the app and says what to paste. */
 export function unrecognised(/** @type {string} */ cwd) {
   const { names } = folder(cwd, null);
-  const served = names.some((n) => /^(index\.html?|.+\.php|\.htaccess)$/i.test(n));
+  const served = names.some((n) => /^(.+\.(html?|php)|\.htaccess)$/i.test(n));
   return withPrivateEnv({
     cwd, kind: "unknown", label: "", pkg: { name: path.basename(cwd) }, ts: false, src: false, sdk: "", pm: "npm",
     envFile: ".env", keyVar: "YOUASKED_KEY", secretVar: "YOUASKED_SECRET_KEY", apiVar: "YOUASKED_API_URL", keyExpr: "", apiExpr: "",
-    ...(served && { site: { id: "unknown", served, separate: true, pages: [] } }),
+    ...(served && { open: "site", site: { id: "unknown", separate: true, pages: [] } }),
   });
 }
 
@@ -434,7 +504,7 @@ export function upsertEnv(/** @type {string} */ file, /** @type {Record<string, 
     // An empty `KEY=` line gets filled in place instead of duplicated.
     const empty = new RegExp(`^(\\s*(?:export\\s+)?${k}\\s*=).*$`, "m");
     if (empty.test(text)) text = text.replace(empty, (_, start) => `${start}${v}`);
-    else text += `${text && !text.endsWith("\n") ? "\n" : ""}${note && !added.length ? `# ${note}\n` : ""}${k}=${v}\n`;
+    else text += `${text && !text.endsWith("\n") ? "\n" : ""}${note && !added.length && !text.includes(note) ? `# ${note}\n` : ""}${k}=${v}\n`;
     added.push(k);
   }
   if (added.length) fs.writeFileSync(file, text, { mode: 0o600 });

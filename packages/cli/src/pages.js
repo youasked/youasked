@@ -1,7 +1,7 @@
 // Pages written as HTML or a server's templates: which file every page is built from, and the script tag that goes in it.
 import fs from "node:fs";
 import path from "node:path";
-import { quietNotes, quietPage } from "./quiet.js";
+import { phpOf, quietNotes, quietPage } from "./quiet.js";
 
 /**
  * A page or template. `closes` counts the places where its body ends, `open` says no tag of its own says so, `part` that
@@ -18,25 +18,29 @@ const INDENTED = /\.(haml|slim|pug|jade)$/i;
 
 /** Other people's code, built output, caches and tests. */
 export const SKIP =
-  /^(node_modules|bower_components|vendor|venv|env|virtualenv|site-packages|__pycache__|dist|build|_build|_site|out|target|bin|obj|deps|tmp|temp|logs?|cache|storage|coverage|staticfiles|collected_static|tests?|specs?|__tests__|e2e|cypress|fixtures|wp-admin|wp-includes|locales?|errors?|e?mails?|mailers?|\..*)$/i;
+  /^(node_modules|bower_components|vendor|venv|env|virtualenv|site-packages|__pycache__|dist|build|_build|_site|out|target|bin|obj|deps|tmp|temp|logs?|cache|storage|coverage|staticfiles|collected_static|tests?|specs?|__tests__|e2e|cypress|fixtures|wp-admin|wp-includes|locales?|errors?|e?mails?([-_.]?(templates?|layouts?|views?|html|partials?))?|templates?[-_.]?e?mails?|mailers?|\..*)$/i;
 
-/** Pages people don't browse: errors, emails, and the files search engines ask for. */
-const NOT_A_PAGE = /^(4\d\d|5\d\d|errors?|offline|maintenance|google[0-9a-f]{8,}|yandex_\w+|bingsiteauth)\b|e?mail(er)?\b/i;
+/** Pages people don't browse: errors, and the files search engines ask for. */
+const NOT_A_PAGE = /^(4\d\d|5\d\d|errors?|offline|maintenance|google[0-9a-f]{8,}|yandex_\w+|bingsiteauth)\b/i;
+/** A name like order_email.html, email-confirm.html or VerifyEmail.html. */
+const MAIL = /(^|[-_. ])([Ee]?[Mm]ails?|[Mm]ailers?)(?=[-_. A-Z])|[Ee]mail(?=[A-Z.])/;
+/** Mail programs run no scripts and load no styles, bar a font. So with one of those, it's a page about email. */
+const BROWSED = /<script\b(?![^>]*ld\+json)|<link\b(?=[^>]*\bstylesheet\b)(?![^>]*\bfonts?\.)|<\?[^?]*\b(include|require)(_once)?\b/i;
 /** Templates that end up on paper or in an inbox. On a site of finished pages, a name like this is just a page. */
 const PRINTED = /newsletter|invoice|receipt|(^|[_-])(pdf|print)\b/i;
 
 /**
- * Where the tag can go: just before </body>, and not one in a comment, a script or a line of PHP. HTML lets you leave that
- * tag out, and the page then ends with </html> or with the file. In Haml, Slim and Pug it's below the last line inside
+ * Where the tag can go: just before </body> (</h:body> in JSF), and not one in a comment, a script or a line of PHP. HTML
+ * lets you leave that tag out, and the page then ends with </html> or with the file. In Haml, Slim and Pug it's below the last line inside
  * `body`. An empty list means it isn't a whole page.
  * @returns {{ at: number, margin?: string }[]}
  */
 function bodyEnds(/** @type {string} */ text, /** @type {string} */ file) {
   if (INDENTED.test(file)) return indentedEnds(text);
   const open = leftOut(text);
-  if (!open && !/<\/body\s*>/i.test(text)) return [];
+  if ((!open && !/<\/(h:)?body\s*>/i.test(text)) || sendsFile(text)) return [];
   const page = quietPage(text);
-  const ends = [...page.matchAll(/<\/body\s*>/gi)].map((m) => ({ at: m.index }));
+  const ends = [...page.matchAll(/<\/(?:h:)?body\s*>/gi)].map((m) => ({ at: m.index }));
   if (ends.length || !open) return ends;
   const html = page.search(/<\/html\s*>/i);
   if (html < 0 && text.lastIndexOf("<?") > text.lastIndexOf("?>")) return []; // the file ends in the middle of its PHP
@@ -44,7 +48,7 @@ function bodyEnds(/** @type {string} */ text, /** @type {string} */ file) {
 }
 
 /** A page from top to bottom that never mentions its body, like the ones in Flask's own tutorial. */
-const leftOut = (/** @type {string} */ text) => /^(\ufeff|\xef\xbb\xbf)?\s*<(!doctype html|html)\b/i.test(text) && !/<\/?body\b/i.test(text);
+const leftOut = (/** @type {string} */ text) => /^(\ufeff|\xef\xbb\xbf)?\s*<(!doctype html|html)\b/i.test(text) && !/<\/?(h:)?body\b/i.test(text);
 
 /** @returns {{ at: number, margin: string }[]} */
 function indentedEnds(/** @type {string} */ text) {
@@ -69,9 +73,27 @@ function indentedEnds(/** @type {string} */ text) {
     });
 }
 
+/**
+ * Does this PHP file send something else than a page: a table for Excel, a feed, a download? Not when it only does that
+ * inside an `if`, because then the rest is still a page.
+ */
+function sendsFile(/** @type {string} */ text) {
+  if (!/\bheader\s*\(/i.test(text)) return false;
+  const php = phpOf(text);
+  const other = /\bheader\s*\(\s*["']\s*Content-(?:Type\s*:\s*(?:application\/(?!xhtml)|text\/(?!html)|image\/|audio\/|video\/)|Disposition\s*:\s*attachment)/gi;
+  const count = (/** @type {string} */ s, /** @type {string} */ c) => s.split(c).length;
+  return [...php.matchAll(other)].some((m) => {
+    const before = php.slice(0, m.index).replace(/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\/\*[\s\S]*?\*\/|(?:\/\/|#(?!\[))[^\r\n]*/g, "");
+    return count(before, "{") <= count(before, "}");
+  });
+}
+
 /** Thymeleaf pages that sit inside a layout, or only hold pieces for other pages, are written as whole pages all the same. */
 const isPart = (/** @type {string} */ text) =>
   /<html\b[^>]*\b(th:(replace|insert|include)|layout:decorate)\s*=/i.test(text) || (/\bth:fragment\s*=/i.test(text) && !/<html\b[^>]*\bth:fragment\s*=/i.test(text));
+
+/** Our tag, wherever its script is served from. A data-app-key alone won't do: Dropbox's button has one too. */
+export const OURS = /["'/]@youasked\/js\b|\byouasked(\.min)?\.js\b|\bdata-app-key\s*=\s*["']?ya_pub_/i;
 
 /**
  * Every page and template in the project, nearest first. `skip` leaves out folders that are an app of their own.
@@ -98,8 +120,8 @@ export function findPages(cwd, skip = () => false, kind = PAGE) {
         try {
           if (fs.statSync(abs).size > 1_000_000) continue;
           const text = fs.readFileSync(abs, "latin1");
-          const ours = /@youasked\/js|\bdata-app-key\s*=/i;
-          const tagged = ours.test(text) && ours.test(quietNotes(text));
+          if (MAIL.test(e.name) && !BROWSED.test(text)) continue;
+          const tagged = OURS.test(text) && OURS.test(quietNotes(text));
           out.push({
             rel: path.relative(cwd, abs).split(path.sep).join("/"),
             abs,
@@ -120,6 +142,13 @@ export function findPages(cwd, skip = () => false, kind = PAGE) {
 
 /** What frameworks and people call the page that all others are built from, most telling first. */
 const LAYOUTS = ["base", "baseof", "layout", "application", "root", "app", "master", "default", "main", "site", "theme", "shell", "skeleton", "wrapper", "footer"];
+
+/** How many pages end with this footer. */
+const endWith = (/** @type {Page} */ footer, /** @type {Page[]} */ pages) => {
+  const name = path.posix.basename(footer.rel).split(".")[0].replace(/^_+|[^\w-]/g, "");
+  const brings = new RegExp(`(?:\\binclude\\w*|\\bpartial|\\btemplate|\\brender|\\brequire|\\bparse|\\{\\{\\{?>)[^\\r\\n]*?(?<!\\w)_*${name}(?!\\w)`, "i");
+  return pages.filter((p) => !p.closes && brings.test(fs.readFileSync(p.abs, "latin1"))).length;
+};
 
 /**
  * Where the tag goes: the one page the others are built from, or every page when each is a document of its own.
@@ -148,7 +177,10 @@ export function choosePages(pages, { separate }) {
       const top = Math.min(...named.map(deep));
       const nearest = named.filter((p) => deep(p) === top);
       edit = nearest.length === 1 ? nearest : [];
-    } else if (docs.length > 12) edit = [];
+      // Most pages are whole ones, and only a few end with this footer. Then they all get the line, and so does it.
+      if (LAYOUTS[best] === "footer" && edit.length && endWith(edit[0], pages) < docs.length - 1) edit = docs;
+    }
+    if (edit.length > 12) edit = [];
   }
   edit = edit.length > 40 ? [] : edit.filter((p) => p.closes === 1);
   return { edit, rest: docs.filter((p) => !edit.includes(p)) };
@@ -165,7 +197,7 @@ export function scriptTag({ key, accent, api, file = "" }) {
   const attrs = [`src="${/\.(cshtml|vbhtml|razor)$/i.test(file) ? src.replace(/@/g, "@@") : src}"`, `data-app-key="${key}"`, 'data-label="Ask us"'];
   if (accent) attrs.push(`data-accent="${accent}"`);
   if (api) attrs.push(`data-api-url="${api}"`);
-  return `<script ${attrs.join(" ")} defer></script>`;
+  return `<script ${attrs.join(" ")} ${/\.xhtml$/i.test(file) ? 'defer="defer"' : "defer"}></script>`;
 }
 
 /** The page with the tag (one line or several) where its body ends, or null when that isn't exactly one place. */

@@ -3,8 +3,8 @@
 
 const blank = (/** @type {string} */ s) => s.replace(/[^\r\n]/g, " ");
 
-/** Comments, strings and templates. A quote inside JSX text (don't) opens no string, because strings end on their line. */
-const JS = /"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|`(?:\\[\s\S]|[^`\\])*`|\/\*[\s\S]*?\*\/|(?<![:\\])\/\/[^\r\n]*/g;
+/** Comments, strings and templates. An apostrophe in JSX text (don't) opens no string: it follows a letter. */
+const JS = /"(?:\\.|[^"\\\r\n])*"|(?<!\w)'(?:\\.|[^'\\\r\n])*'|`(?:\\[\s\S]|[^`\\])*`|\/\*[\s\S]*?\*\/|(?<![:\\])\/\/[^\r\n]*/g;
 
 /** JavaScript, TypeScript or JSX without what its comments, templates and strings say. `strings: true` keeps "…" and '…' readable. */
 export const quietCode = (/** @type {string} */ code, { strings = false } = {}) =>
@@ -19,6 +19,9 @@ const NOTES = /<!--(?!\[if\b)[\s\S]*?-->|\{\{!--[\s\S]*?--\}\}|\{\{--[\s\S]*?--\
 
 /** PHP from <? to ?>, or to the end of the file. A ?> in one of its strings doesn't end it, one in a // comment does. */
 const PHP = /<\?(?!xml\b)(?:<<<[ \t]*(["']?)(\w+)\1\r?\n[\s\S]*?\n[ \t]*\2\b|\/\*[\s\S]*?(?:\*\/|$)|(?:\/\/|#(?!\[))(?:(?!\?>)[^\r\n])*|'(?:\\[\s\S]|[^'\\])*(?:'|$)|"(?:\\[\s\S]|[^"\\])*(?:"|$)|\?(?!>)|[^?'"/#<]+|[/#<])*(?:\?>|$)/g;
+
+/** Only the PHP of a page. */
+export const phpOf = (/** @type {string} */ page) => (page.match(PHP) ?? []).join("\n");
 
 /** Code of ERB, EJS, JSP and ASP pages, and scripts, which carry pages of their own when they open a window to print. */
 const CODE = /<%[\s\S]*?%>|<script\b[\s\S]*?<\/script\s*>/gi;

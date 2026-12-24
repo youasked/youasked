@@ -5,8 +5,9 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { DEFAULT_API } from "./api.js";
-import { detect, ensureIgnored, homeEnvFor, inGit, readEnv, shown, taggedKeys, upsertEnv } from "./project.js";
+import { detect, ensureIgnored, homeEnvFor, inGit, readEnv, shown, upsertEnv } from "./project.js";
 import { bad, bold, cyan, dim, ok, say, warn } from "./ui.js";
+import { envFileOf, findWiring } from "./wiring.js";
 
 const SECRET = "YOUASKED_SECRET_KEY";
 
@@ -42,7 +43,8 @@ const page = (/** @type {string} */ title, /** @type {string} */ text) =>
 
 /**
  * @param {{ api: string, dashboard: string, cwd: string, file?: string, publicKey?: string, only?: boolean, signal?: AbortSignal, from?: "watch" | "init" }} opts
- *   only: it has to be the app `publicKey` belongs to, because this project already uses that key.
+ *   only: it has to be the app `publicKey` belongs to, because this project already uses that key. file: "" for a file in
+ *   the home folder, named after the app that gets picked.
  * @returns {Promise<string>} the secret key
  */
 export async function connect({ api, dashboard, cwd, file = ".env.local", publicKey, only = false, signal, from = "watch" }) {
@@ -54,11 +56,11 @@ export async function connect({ api, dashboard, cwd, file = ".env.local", public
   const verifier = crypto.randomBytes(32).toString("base64url");
   const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
 
-  /** @type {(v: { key: string, name: string }) => void} */
+  /** @type {(v: { key: string, name: string, app: string }) => void} */
   let done;
   /** @type {(e: Error) => void} */
   let stop;
-  const result = /** @type {Promise<{ key: string, name: string }>} */ (new Promise((a, b) => ((done = a), (stop = b))));
+  const result = /** @type {Promise<{ key: string, name: string, app: string }>} */ (new Promise((a, b) => ((done = a), (stop = b))));
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     const reply = (/** @type {number} */ status, /** @type {string} */ title, /** @type {string} */ text) => res.writeHead(status, { "content-type": "text/html; charset=utf-8", connection: "close" }).end(page(title, text));
@@ -84,11 +86,11 @@ export async function connect({ api, dashboard, cwd, file = ".env.local", public
       return stop(new Error(`${name} isn't the app this project uses. Nothing was saved. Run ${cyan("npx youasked connect")} and pick the right one.`));
     }
     res.writeHead(302, { location: `${dashboard}/a/${encodeURIComponent(body.app.id)}/${from === "init" ? "install" : "today"}`, connection: "close" }).end();
-    done({ key: body.secretKey, name });
+    done({ key: body.secretKey, name, app: String(body.app.publicKey ?? "") });
   });
   await /** @type {Promise<void>} */ (new Promise((a, b) => (server.once("error", b), server.listen(0, "127.0.0.1", () => a()))));
   const { port } = /** @type {import("node:net").AddressInfo} */ (server.address());
-  const q = new URLSearchParams({ port: String(port), state, challenge, folder: path.basename(cwd).slice(0, 60), file: shown(file), ...(publicKey ? { app: publicKey.replace(/^ya_pub_/, "") } : {}), ...(from === "init" ? { for: "init" } : {}) });
+  const q = new URLSearchParams({ port: String(port), state, challenge, folder: path.basename(cwd).slice(0, 60), file: file ? shown(file) : "~/.config/youasked", ...(publicKey ? { app: publicKey.replace(/^ya_pub_/, "") } : {}), ...(from === "init" ? { for: "init" } : {}) });
   const link = `${dashboard}/connect-cli?${q}`;
   say(from === "init" ? `  Opening your browser to save the app's secret key here. Tap Connect.` : `  This folder isn't connected to YouAsked yet. Opening your browser: pick the app and tap Connect.`);
   say(`  ${dim("If it didn't open:")} ${cyan(link)}\n`);
@@ -98,11 +100,12 @@ export async function connect({ api, dashboard, cwd, file = ".env.local", public
   const quit = () => stop(new Error("Stopped."));
   signal?.addEventListener("abort", quit, { once: true });
   try {
-    const { key, name } = await result;
-    if (path.isAbsolute(file)) fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-    else ensureIgnored(cwd, file);
-    upsertEnv(path.resolve(cwd, file), { [SECRET]: key });
-    ok(`Connected to ${name}. The key is in ${shown(file)}, ${path.isAbsolute(file) ? "outside your website's folder" : "which git ignores"}.\n`);
+    const { key, name, app } = await result;
+    const to = file || homeEnvFor(app || publicKey || key.replace("ya_sec_", ""));
+    if (path.isAbsolute(to)) fs.mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
+    else ensureIgnored(cwd, to);
+    upsertEnv(path.resolve(cwd, to), { [SECRET]: key });
+    ok(`Connected to ${name}. The key is in ${shown(to)}, ${path.isAbsolute(to) ? "outside this folder" : "which git ignores"}.\n`);
     return key;
   } finally {
     clearTimeout(timer);
@@ -115,10 +118,10 @@ export async function connect({ api, dashboard, cwd, file = ".env.local", public
 export async function connectCommand({ flags, cwd }) {
   const api = String(flags.api || process.env.YOUASKED_API_URL || DEFAULT_API).replace(/\/$/, "");
   const project = detect(cwd);
-  const file = project?.envFile || ".env.local";
+  const file = project ? envFileOf(project) : ".env.local";
   say(`\n${bold("YouAsked")} ${dim("· connect this folder")}`);
   try {
-    if (project?.site?.served && !project.envFile) throw new Error(`These pages don't have the widget yet. Run ${cyan("npx youasked init")} first.`);
+    if (!file) throw new Error(`The widget isn't here yet. Run ${cyan("npx youasked init")} first.`);
     if (findKey([cwd])) return ok(`This folder already has a secret key. ${cyan("npx youasked doctor")} checks it.\n`);
     if (!canConnect()) throw new Error(`No browser here. Make a key on the app's Install page and put it in ${shown(file)} as ${SECRET}. Keep it out of git.`);
     const dashboard = await dashboardOf(api);
@@ -157,11 +160,11 @@ export async function secretFor({ api, cwd, file, publicKey }) {
 /** The app's public key, if this project already has the widget: it tells the dashboard which app to suggest. */
 export function findPublicKey(/** @type {string[]} */ dirs, /** @type {string[]} */ files) {
   for (const d of dirs) for (const f of files) for (const v of Object.values(readEnv(path.join(d, f)))) if (/^ya_pub_\w+$/.test(v)) return v;
-  return dirs.map(inPages).find(Boolean);
+  for (const p of dirs.map(detect)) {
+    const [written] = p ? findWiring(p).keys : [];
+    if (written) return written;
+  }
 }
-
-/** The key written in a site's pages, or undefined. */
-const inPages = (/** @type {string} */ dir) => taggedKeys(detect(dir)?.site?.pages ?? [])[0];
 
 const ENV_FILES = [".env.local", ".env", ".env.development.local", ".env.development", ".dev.vars"];
 
@@ -171,9 +174,9 @@ function findKey(/** @type {string[]} */ dirs) {
     const v = readEnv(path.join(d, f)).YOUASKED_SECRET_KEY;
     if (v) return v;
   }
-  for (const d of dirs) {
-    const outside = homeEnvFor(inPages(d));
-    const v = outside && readEnv(outside).YOUASKED_SECRET_KEY;
+  for (const p of dirs.map(detect)) {
+    const outside = p?.open && envFileOf(p);
+    const v = outside && readEnv(path.resolve(p.cwd, outside)).YOUASKED_SECRET_KEY;
     if (v) return v;
   }
   return "";
@@ -190,5 +193,7 @@ export async function projectKey({ api, cwd, root, signal }) {
   if (key) throw new Error("YOUASKED_SECRET_KEY in this project isn't a YouAsked secret key. They start with ya_sec_. Remove that line and run this again to connect.");
   if (process.env.CI) throw new Error("No YOUASKED_SECRET_KEY here. Set it as an environment variable.");
   if (!dashboard) throw new Error(`Couldn't reach ${api}. Check your connection and try again.`);
-  return { key: await connect({ api, dashboard, cwd, publicKey: findPublicKey([cwd, root], ENV_FILES), signal }), dashboard };
+  const p = detect(cwd);
+  const file = p?.open ? envFileOf(p) : ".env.local";
+  return { key: await connect({ api, dashboard, cwd, file, publicKey: findPublicKey([cwd, root], ENV_FILES), signal }), dashboard };
 }

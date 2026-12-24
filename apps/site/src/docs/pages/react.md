@@ -18,7 +18,7 @@ It recognises Vite, TanStack Start, Remix, React Router and Create React App, cr
 install @youasked/react
 ```
 
-React 18 or later. The package is ESM and works in any bundler.
+React 18 or later. The package is ESM and works in any bundler. On React 16 or 17, use [`@youasked/js`](/docs/web) instead: it brings its own renderer, and `npx youasked init` picks it for you.
 
 On shadcn/ui, this installs it and adds a `FeatureRequests` component to wrap your app in. It follows your theme [on its own](/docs/theming#auto):
 

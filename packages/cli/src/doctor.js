@@ -1,10 +1,11 @@
 // `youasked doctor` and `youasked open`.
 import path from "node:path";
 import { DEFAULT_API, checkMode, checkSecretKey, roundTrip } from "./api.js";
-import { detect, exists, hasDependency, inGit, readEnv, savedClaimLink, shown, unrecognised } from "./project.js";
+import { detect, exists, HANDED_OUT, hasDependency, inGit, readEnv, savedClaimLink, shown, unrecognised } from "./project.js";
 import { bad, bold, cyan, dim, ok, say, warn } from "./ui.js";
 import { findPolicy } from "./wire.js";
-import { findWiring } from "./wiring.js";
+import { envFileOf, findWiring, missingInKotlin } from "./wiring.js";
+import { missingInSwift } from "./xcode.js";
 
 /** Env values from the project's env files, then the real environment. A site carries its publishable key in its pages. */
 function loadKeys(/** @type {import("./project.js").Project} */ p, /** @type {string} */ written) {
@@ -28,6 +29,7 @@ export async function doctor({ flags, cwd }) {
   const fail = (/** @type {string} */ m) => (failures++, bad(m));
 
   const wiring = findWiring(p);
+  p.envFile = envFileOf(p, wiring);
   const wired = wiring.own.length || wiring.used.length ? { file: wiring.own[0] ?? wiring.used[0], key: wiring.keys[0] ?? "" } : null;
   const { get, leaked } = loadKeys(p, wired?.key ?? "");
   const pub = get(p.keyVar);
@@ -41,9 +43,11 @@ export async function doctor({ flags, cwd }) {
   else fail(`${p.keyVar} is missing. Run ${cyan("npx youasked init")}${p.envFile ? ` or add it to ${keysAt}` : ""}.`);
   if (inCode && wired?.key && pub && wired.key !== pub) fail(`${wired.file} has a different publishable key than ${keysAt}. Keep the one for this app.`);
 
+  const lying = p.open && !path.isAbsolute(p.envFile) && readEnv(path.resolve(cwd, p.envFile))[p.secretVar];
   if (leaked) fail(`${leaked} is in git, so everyone who can see your code has your secret key. Take it out with git rm --cached ${leaked}, then rotate the key in your dashboard's settings.`);
+  if (lying) warn(`Your secret key is in ${p.envFile}, ${HANDED_OUT[p.open || "site"]}. Take that line out and run ${cyan("npx youasked connect")}: it keeps the key in your home folder instead.`);
   if (sec.startsWith("ya_sec_")) ok(`${p.secretVar} is set`);
-  else if (p.site?.served) say(`  ${dim("No secret key here, and these pages don't need one.")}`);
+  else if (p.open && p.open !== "app") say(`  ${dim("No secret key here, and these pages don't need one.")}`);
   else warn(`${p.secretVar} is not set. Signed-in users and your agent need it: ${cyan("npx youasked connect")} saves it.`);
 
   // The widget package for this kind of project: @youasked/react, @youasked/react-native or @youasked/js.
@@ -55,8 +59,12 @@ export async function doctor({ flags, cwd }) {
   }
 
   const more = p.site ? wiring.own.length - 1 : 0;
+  const missing = !wired ? [] : p.kind === "ios" ? missingInSwift(cwd) : p.kind === "android" ? missingInKotlin(cwd) : [];
   if (wiring.idle) fail(`${wiring.own[0]} isn't used anywhere yet, so nobody sees the widget. Put <FeatureRequests> from it around your app, where the app starts.`);
-  else if (wired) ok(`The widget is in ${wired.file}${more ? ` and ${more} more` : ""}`);
+  else if (wired) {
+    ok(`The widget ${p.kind === "ios" || p.kind === "android" ? "starts" : "is"} in ${wired.file}${more ? ` and ${more} more` : ""}`);
+    missing.forEach(fail);
+  }
   else {
     unseen = true;
     warn(`Couldn't find the widget in your ${p.kind === "site" ? "pages" : "code"}. ${LOOKED_FOR[p.kind] ?? LOOKED_FOR.react}`);

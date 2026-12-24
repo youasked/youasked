@@ -74,11 +74,14 @@ function likeThese(/** @type {string} */ code, /** @type {string} */ line) {
   return own.some((l) => l.includes(";")) ? quoted : quoted.replace(/;$/, "");
 }
 
-/** JSX on lines of its own between two parentheses, moved one level into <FeatureRequests>, or null for anything else. */
-function nest(/** @type {string} */ inner) {
+/**
+ * JSX on lines of its own between two parentheses, moved one level into <FeatureRequests>, or null for anything else.
+ * `plain` is the same without its comments, because one after the last tag stays outside.
+ */
+function nest(/** @type {string} */ inner, /** @type {string} */ plain) {
   const pad = /\n([ \t]*)\S/.exec(inner)?.[1];
-  const end = /** @type {RegExpExecArray} */ (/,?\s*$/.exec(inner))[0];
-  const jsx = inner.slice(0, inner.length - end.length);
+  const jsx = inner.slice(0, /** @type {RegExpExecArray} */ (/,?\s*$/.exec(plain)).index);
+  const end = inner.slice(jsx.length);
   if (pad === undefined || !/^\s*</.test(jsx) || !jsx.endsWith(">")) return null;
   const eol = inner.includes("\r\n") ? "\r\n" : "\n";
   const unit = pad.includes("\t") ? "\t" : "  ";
@@ -96,7 +99,7 @@ export function wrapRendered(/** @type {string} */ code) {
   const to = closing(plain, from);
   if (to < 0) return null;
   const inner = code.slice(from + 1, to);
-  const wrapped = /^<[^\n]*>$/.test(inner) ? `<FeatureRequests>${inner}</FeatureRequests>` : nest(inner);
+  const wrapped = /^<[^\n]*>$/.test(plain.slice(from + 1, to)) ? `<FeatureRequests>${inner}</FeatureRequests>` : nest(inner, plain.slice(from + 1, to));
   return wrapped === null ? null : code.slice(0, from + 1) + wrapped + code.slice(to);
 }
 
@@ -135,20 +138,22 @@ export function wrapRoot(/** @type {string} */ code) {
   const start = inline ?? (name && new RegExp(`^(?:function ${name}\\s*|const ${name}\\b[^=\\n]*=\\s*(?:function\\s*)?)\\(`, "m").exec(plain));
   if (!name || !start || !/^[A-Z]/.test(name)) return null;
   const args = closing(plain, start.index + start[0].length - 1);
-  const open = plain.indexOf("{", args);
-  const end = args < 0 || open < 0 ? -1 : closing(plain, open);
-  if (end < 0) return null;
-  const shown = shows(plain, open, end);
+  if (args < 0) return null;
+  // `() => <Main />` has no body to look into, and the next brace in the file belongs to something else.
+  const open = args + (/^\)\s*(?::[^={}()]*)?(?:=>\s*)?(?=\{)/.exec(plain.slice(args))?.[0].length ?? 0);
+  const end = plain[open] === "{" ? closing(plain, open) : -1;
+  const shown = end < 0 ? [] : shows(plain, open, end);
   const one = shown.length === 1 && shown[0].jsx ? shown[0] : null;
   if (one?.paren) {
     const from = plain.indexOf("(", one.at);
     const to = closing(plain, from);
-    const nested = to < 0 ? null : nest(code.slice(from + 1, to));
+    const nested = to < 0 ? null : nest(code.slice(from + 1, to), plain.slice(from + 1, to));
     if (nested !== null) return code.slice(0, from + 1) + nested + code.slice(to);
   }
   const at = one ? code.lastIndexOf("\n", one.at) + 1 : 0;
   const line = one && !one.paren ? /^([ \t]*)return[ \t]+(<.*>);?[ \t]*\r?$/m.exec(code.slice(at)) : null;
-  if (line?.index === 0) {
+  // `return <Nav>` may go on for more lines. When it's all there, the component ends next.
+  if (line?.index === 0 && /^[ \t]*return[^\r\n]*(;[ \t]*(\r?\n|$)|\s*\})/.test(plain.slice(at))) {
     const [all, pad, jsx] = line;
     return `${code.slice(0, at)}${pad}return (\n${pad}  <FeatureRequests>\n${pad}    ${jsx}\n${pad}  </FeatureRequests>\n${pad})${all.trimEnd().endsWith(";") ? ";" : ""}${code.slice(at + all.length)}`;
   }

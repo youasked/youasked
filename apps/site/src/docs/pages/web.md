@@ -23,7 +23,7 @@ When it can't tell which page the others are built from, it changes none and pri
 
 **No account, email or card.** It sends us your app's name, the kind of project and which tool ran it, and nothing about your code. The app answers on your own computer only until you open the link it prints and sign in.
 
-**Where the keys go:** in `.env`, which it keeps out of git, or in `.env.local` when your `.env` is in git on purpose. On a site of plain pages, everything in the folder ends up on the web, so they go in `~/.config/youasked` instead.
+**Where the keys go:** in `.env`, which it keeps out of git, or in `.env.local` when your `.env` is in git on purpose. On a site of plain pages, or a PHP site without a `public` folder, everything in the folder can be opened on the web, so they go in `~/.config/youasked` instead.
 
 It runs on Node 18 or later, whatever your site is written in. No Node? Paste the tag.
 

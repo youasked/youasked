@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { DEFAULT_API, runBy, signup, checkPublicKey } from "./api.js";
+import { DEFAULT_API, checkMode, runBy, signup } from "./api.js";
 import { detectAuth } from "./auth.js";
 import { secretFor } from "./connect.js";
 import { addImport, editFile, mode, wrapRendered, wrapRoot, writeNew } from "./files.js";
@@ -10,7 +10,7 @@ import { findLook, sources } from "./look.js";
 import { nameOf } from "./name.js";
 import { scriptTag } from "./pages.js";
 import { quietCode } from "./quiet.js";
-import { appsBelow, detect, ensureIgnored, exists, firstExisting, hasDependency, homeEnvFor, inGit, installCommand, read, readEnv, serverWithoutPages, shown, unrecognised, upsertEnv } from "./project.js";
+import { appsBelow, detect, ensureIgnored, exists, firstExisting, HANDED_OUT, hasDependency, homeEnvFor, inGit, installCommand, isFlutter, pagesBeside, read, readEnv, rootLayouts, savedClaimLink, serverWithoutPages, shown, unrecognised, upsertEnv } from "./project.js";
 import {
   AGENTS_MARKER,
   agentsSection,
@@ -20,12 +20,13 @@ import {
   identityRouteApp,
   identityRoutePages,
   providerComponent,
+  pagesAppFile,
   skillMd,
 } from "./templates.js";
 import { bold, bad, codeBlock, cyan, dim, green, makePrompter, ok, say, showDiff, showKey, step, warn, yellow } from "./ui.js";
 import { addToSite, sayPolicy, wireWeb } from "./wire.js";
-import { findWiring } from "./wiring.js";
-import { addToXcode, alsoOn, packageSteps, startInApp, swiftFiles, xcodeApps } from "./xcode.js";
+import { envFileOf, findWiring } from "./wiring.js";
+import { addToXcode, alsoOn, isUIKit, packageSteps, startInApp, xcodeApps } from "./xcode.js";
 
 /** @typedef {import("./project.js").Project} Project */
 /** @typedef {"floating" | "askbar" | "card" | "settings" | "page"} Entry */
@@ -46,6 +47,11 @@ export async function init({ flags, cwd }) {
   say(`\n${bold("YouAsked")} ${dim("· feature requests your users can vote on")}`);
 
   const found = detect(cwd);
+  if (isFlutter(cwd) && !keysOnly) {
+    noWidgetFor("This is a Flutter app", "Flutter");
+    say(`    Only want it in the web version? ${cyan("npx youasked init --keys-only")} prints one line for web/index.html.\n`);
+    return;
+  }
   const apps = (!found || found.kind === "unknown") && !keysOnly ? appsBelow(cwd) : [];
   if (apps.length) {
     bad(`${found ? "This is the root of a monorepo" : "The project is a folder further down"}. Run it in the folder of the app your users see:`);
@@ -65,10 +71,8 @@ export async function init({ flags, cwd }) {
   const project = found ?? unrecognised(cwd);
   const elsewhere = project.kind === "ios" && !keysOnly ? xcodeApps(cwd) : [];
   if (elsewhere.length && elsewhere.every((a) => a.on.length && !a.on.includes("iPhone"))) {
-    bad(`${bold(elsewhere[0].name)} runs on ${elsewhere[0].on.join(" and ")}. YouAsked has widgets for iPhone and iPad, Android, React Native and websites, and none for ${elsewhere[0].on.join(" or ")} yet.`);
-    say(`    What works today: put the widget on a page of your website (${cyan("npx youasked init")} in that folder), and open that page from a button or a menu in your app.\n`);
-    process.exitCode = 1;
-    return;
+    noWidgetFor(`${bold(elsewhere[0].name)} runs on ${elsewhere[0].on.join(" and ")}`, elsewhere[0].on.join(" or "));
+    return say("");
   }
   const onNpm = Boolean(project.sdk) && project.kind !== "ios" && project.kind !== "android";
   say(found ? `  Found ${bold(project.label)}${onNpm ? ` ${dim(`(${project.pm})`)}` : ""}` : "  Any project works with keys only.");
@@ -87,18 +91,21 @@ export async function init({ flags, cwd }) {
     // ------------------------------------------------------------ keys
     next("Your app");
     const wiring = findWiring(project);
+    project.envFile = envFileOf(project, wiring);
     let { publicKey, secretKey, from } = setupKeys(project, flags, api, wiring.keys);
     let dashboardUrl = "https://app.youasked.dev";
     let claimUrl = "";
 
     if (publicKey) {
-      if (flags.key === undefined && !(await ask.confirm(`${from} already ${from === project.envFile ? "has" : "have"} a YouAsked key. Keep using it?`, true))) {
+      if (flags.key === undefined && !(await ask.confirm(`${from} already ${from.startsWith("Your ") ? "have" : "has"} a YouAsked key. Keep using it?`, true))) {
         throw new Error("Setup cancelled. Check the intended app in the dashboard before retrying.");
       }
-      const valid = await checkPublicKey(api, publicKey);
-      if (valid === false) throw new Error(`${api} doesn't know that publishable key.`);
-      if (valid === null) warn(`Couldn't reach ${api} to check the key. Carrying on.`);
+      const state = await checkMode(api, publicKey);
+      if (state === "invalid") throw new Error(`${api} doesn't know that publishable key.`);
+      if (state === null) warn(`Couldn't reach ${api} to check the key. Carrying on.`);
       ok("Using your existing app");
+      // Nobody has turned it on yet, and the first run may have scrolled away.
+      if (state === "test") claimUrl = savedClaimLink(project);
     } else {
       if (flags.name === true) throw new Error('Pass --name with a value, like --name "Plantpal".');
       const name = typeof flags.name === "string" ? flags.name : await ask.text("App name?", nameOf(project));
@@ -126,14 +133,19 @@ export async function init({ flags, cwd }) {
     const vars = { [project.keyVar]: publicKey };
     if (secretKey) vars[project.secretVar] = secretKey;
     if (customApi) vars[project.apiVar] = api;
-    // This folder is what visitors are handed, so its keys live in the home folder. No secret, no need for a file.
-    const outside = Boolean(project.site?.served);
-    const why = project.site?.id === "extension" ? "because this folder is what goes to the store" : "because anything in this folder ends up on your website";
-    if (outside) project.envFile = secretKey ? homeEnvFor(publicKey) : "";
+    // What's in this folder gets handed out, so its keys live in the home folder, unless an earlier setup put them here.
+    const outside = Boolean(project.open) && (!project.envFile || path.isAbsolute(project.envFile));
+    const why = HANDED_OUT[project.open || "site"].replace("and", "because");
+    // Pages have no use for the secret key, so without one there's no need for a file. An app made on the website gives out
+    // the publishable key only, and the other one comes last, below.
+    const pagesOnly = outside && project.open !== "app";
+    let needsSecret = !secretKey && !pagesOnly && flags.key !== undefined;
+    if (outside) project.envFile = secretKey || needsSecret ? homeEnvFor(publicKey) : "";
     const envFile = shown(project.envFile);
     const envPath = path.resolve(cwd, project.envFile);
     const claimNote = claimUrl && `YouAsked. To turn it on for your users, open this link and sign in (free, no card): ${claimUrl}`;
-    if (dry) say(outside ? `  Would keep its keys in ${bold("~/.config/youasked")}, ${why}.` : `  Would write ${Object.keys(vars).join(", ")} to ${bold(envFile)} and keep it out of git.`);
+    if (dry && outside) envFile && say(`  Would keep its keys in ${bold("~/.config/youasked")}, ${why}.`);
+    else if (dry) say(`  Would write ${Object.keys(vars).join(", ")} to ${bold(envFile)} and keep it out of git.`);
     else if (envFile) {
       const envExisted = exists(envPath);
       const example = !outside && ![".env", ".env.local"].some((f) => exists(path.join(cwd, f))) && firstExisting(cwd, [".env.example", ".env.sample", ".env.dist", ".env.template"]);
@@ -158,7 +170,8 @@ export async function init({ flags, cwd }) {
         if (!outside) throw err;
         project.envFile = "";
         secretKey = "";
-        warn(`Couldn't write to ${envFile}, so its secret key isn't saved. Nothing on your pages needs it. Make a new one in the dashboard if you ever do.`);
+        needsSecret = false;
+        warn(`Couldn't write to ${envFile}, so the secret key isn't saved. The widget doesn't need it. Make a new one in the dashboard if you ever do.`);
       }
       if (!outside && !inGit(cwd, project.envFile)) {
         const ig = ensureIgnored(cwd, project.envFile);
@@ -168,10 +181,8 @@ export async function init({ flags, cwd }) {
         } else ok(`${envFile} is already git-ignored`);
       }
     }
-    // An app made on the website: the dashboard gives out the publishable key only, and the other one comes last, below.
-    // Plain pages have no use for it.
-    const needsSecret = !secretKey && !outside && flags.key !== undefined;
-    if (!secretKey && !needsSecret && !outside) warn(`No secret key here. Signed-in users and your agent need it: ${cyan("npx youasked connect")} saves it.`);
+    if (project.open && !outside && secretKey) warn(`Your secret key is in ${envFile}, ${HANDED_OUT[project.open]}. Take that line out and run ${cyan("npx youasked connect")}: it keeps the key in your home folder instead.`);
+    if (!secretKey && !needsSecret && !pagesOnly) warn(`No secret key here. Signed-in users and your agent need it: ${cyan("npx youasked connect")} saves it.`);
     if (needsSecret && dry) say(`  Would open your browser once, to save the app's secret key in ${bold(envFile)} too.`);
 
     if (keysOnly) {
@@ -210,10 +221,17 @@ export async function init({ flags, cwd }) {
     } else {
       const [cmd, args] = installCommand(project.pm, project.sdk);
       say(`  ${dim("$")} ${cmd} ${args.join(" ")}`);
-      if (run(cmd, args, cwd)) ok(`Installed ${project.sdk}`);
-      else {
-        warn(`The install failed. Run it yourself: ${cyan(installLine(project))}`);
+      if (!run(cmd, args, cwd)) {
+        // Code that imports a package that isn't there would only break the app.
+        bad(`${cmd} couldn't install ${project.sdk}, and says why above. Your code is untouched.`);
+        say(`    Once ${cyan(installLine(project))} works, run ${cyan("npx youasked init")} again. It goes on with this app.`);
+        if (project.pm === "npm") say(`    ${dim(`Does it say ERESOLVE? Then packages you already had don't agree with each other, and adding --legacy-peer-deps gets past that.`)}`);
+        if (claimUrl) sayClaim(claimUrl, envFile);
+        say("");
+        process.exitCode = 1;
+        return;
       }
+      ok(`Installed ${project.sdk}`);
     }
     if (project.kind === "expo" && !flags["no-install"] && !dry) {
       // Optional peers: a remembered anonymous id across restarts, and haptics on vote and ship.
@@ -325,7 +343,7 @@ export async function init({ flags, cwd }) {
     const skillRel = ".claude/skills/youasked/SKILL.md";
     if (exists(path.join(cwd, skillRel))) {
       ok(`${skillRel} already there`);
-    } else if (outside && !exists(path.join(cwd, ".claude"))) {
+    } else if (pagesOnly && !exists(path.join(cwd, ".claude"))) {
       say(`  ${dim(`Nothing added, ${why}.`)}`);
     } else if (await ask.confirm("Add a Claude Code skill (.claude/skills/youasked) so your agent knows how to use YouAsked?", true)) {
       writeNew(cwd, skillRel, skillMd(project.kind), changes);
@@ -375,7 +393,7 @@ export async function init({ flags, cwd }) {
         ? `Start the app (${cyan("npx expo start")}) and tap the round button in the corner. Ask for something (it counts as your vote). Expo Go and development builds are its test mode.`
         : native
           ? "Run a debug build (it's in test mode) and tap the bubble in the corner. Add a request (it counts as your vote)."
-          : `${outside ? "Open your page in a browser, straight from the folder or on localhost," : project.kind === "site" ? "Open your site on localhost" : "Start your dev server"} and look for the button in the corner. Add a request (it counts as your vote).`,
+          : `${project.open === "app" ? "Start your app" : outside ? "Open your page in a browser, straight from the folder or on localhost," : project.kind === "site" ? "Open your site on localhost" : "Start your dev server"} and look for the button in the corner. Add a request (it counts as your vote).`,
     );
     if (secretKey) say(`     No browser to hand? ${cyan("npx youasked doctor --send")} sends a test request from here and removes it again.`);
     if (claimUrl) sayClaim(claimUrl, envFile, `${++count}. `);
@@ -397,6 +415,13 @@ export async function init({ flags, cwd }) {
   } finally {
     ask.close();
   }
+}
+
+/** For apps we can't put a widget in yet: what does work, and that nothing was made. */
+function noWidgetFor(/** @type {string} */ app, /** @type {string} */ what) {
+  bad(`${app}. YouAsked has widgets for iPhone and iPad, Android, React Native and websites, and none for ${what} yet.`);
+  say(`    What works today: put the widget on a page of your website (${cyan("npx youasked init")} in that folder), and open that page from a button or a menu in your app.`);
+  process.exitCode = 1;
 }
 
 /** The one step only the developer can do. */
@@ -424,6 +449,12 @@ function setupKeys(/** @type {Project} */ p, /** @type {Record<string, string | 
     if (saved[keyVar] === undefined) from = mine;
     saved[keyVar] ??= written[0];
     if (saved[keyVar] !== written[0]) throw new Error(`${mine} and ${envFile} have different YouAsked keys. Keep the one for this app, then run this again.`);
+  }
+  // A folder that gets handed out may have had its publishable key in an env file of its own before.
+  const before = p.open && saved[keyVar] === undefined && [".env.local", ".env"].find((f) => readEnv(path.join(p.cwd, f))[keyVar]);
+  if (before) {
+    from = before;
+    saved[keyVar] = readEnv(path.join(p.cwd, before))[keyVar];
   }
   const pub = saved[keyVar];
   const sec = saved[secretVar];
@@ -564,29 +595,13 @@ function alreadyIn(/** @type {import("./wiring.js").Wiring} */ { own, used, idle
   return true;
 }
 
-/** The layouts in a Next.js app that hold the page itself, <html> and all. With languages in the address it's app/[locale]/layout.tsx. */
-function rootLayouts(/** @type {string} */ cwd) {
-  const queue = ["app", "src/app"];
-  const found = [];
-  for (let i = 0; i < queue.length && i < 400; i++) {
-    let entries;
-    try {
-      entries = fs.readdirSync(path.join(cwd, queue[i]), { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    for (const e of entries) {
-      if (e.isDirectory() && e.name !== "api") queue.push(`${queue[i]}/${e.name}`);
-      else if (/^layout\.(tsx|jsx|js)$/.test(e.name)) found.push(`${queue[i]}/${e.name}`);
-    }
-  }
-  const whole = found.filter((f) => /<html\b/i.test(quietCode(read(path.join(cwd, f)))));
-  return whole.length ? whole : found.slice(0, 1);
-}
+/** `pages/_app`, which every page of the pages router goes through. */
+const pagesApp = (/** @type {string} */ cwd) => firstExisting(cwd, ["pages/_app.tsx", "pages/_app.jsx", "pages/_app.js", "src/pages/_app.tsx", "src/pages/_app.jsx", "src/pages/_app.js"]);
+const PAGES = { targets: [/<Component\s+\{\.\.\.pageProps\}\s*\/>/g], what: "<Component {...pageProps} />", hostHint: "pages/_app.tsx" };
 
 /**
  * Creates the provider component and wraps the app in it.
- * @returns {boolean} whether the app is now wrapped
+ * @returns {boolean} whether it's there now, wrapped around the app or for the developer to wrap. Not when it already was.
  */
 function wireProvider(/** @type {Project} */ p, { key, entries, identity, api, look, changes, manual, wiring }) {
   const { cwd, kind } = p;
@@ -601,13 +616,7 @@ function wireProvider(/** @type {Project} */ p, { key, entries, identity, api, l
     plan = { host: others.length ? null : (host ?? null), dir: p.src ? "src/components" : "components", targets: [children], what: "{children}", hostHint: host ?? "app/layout.tsx" };
     if (others.length) say(`  ${dim(`This app has ${others.length + 1} root layouts: ${[host, ...others].join(", ")}.`)}`);
   } else if (kind === "next-pages") {
-    plan = {
-      host: firstExisting(cwd, ["pages/_app.tsx", "pages/_app.jsx", "pages/_app.js", "src/pages/_app.tsx", "src/pages/_app.jsx", "src/pages/_app.js"]),
-      dir: p.src ? "src/components" : "components",
-      targets: [/<Component\s+\{\.\.\.pageProps\}\s*\/>/g],
-      what: "<Component {...pageProps} />",
-      hostHint: "pages/_app.tsx",
-    };
+    plan = { host: pagesApp(cwd), dir: p.src ? "src/components" : "components", ...PAGES };
   } else if (kind === "remix") {
     plan = {
       host: firstExisting(cwd, ["app/root.tsx", "app/root.jsx", "app/root.js"]),
@@ -637,41 +646,43 @@ function wireProvider(/** @type {Project} */ p, { key, entries, identity, api, l
     accent: accentFrom(p, look),
     identityPath: kind === "next-app" ? `${p.src ? "src/" : ""}app/api/youasked/identity/route` : `${p.src ? "src/" : ""}pages/api/youasked/identity`,
   });
+  if (wiring.theirs.length) {
+    // Theirs may show something else entirely, so ours goes by another name, and by hand.
+    const other = `${plan.dir}/youasked.${ext}`;
+    warn(`Your project has a FeatureRequests of its own, in ${wiring.theirs[0]}, so I haven't touched your code.`);
+    manual.push(`Save this as ${other}, and put <YouAskedWidget> from it around ${plan.what} in ${plan.host ?? plan.hostHint}:\n\n${source.replace(/\bFeatureRequests\b/g, "YouAskedWidget")}`);
+    return true;
+  }
   const fresh = !exists(path.join(cwd, compRel));
   const wrote = writeNew(cwd, compRel, source, changes);
   if (!fresh && !wrote && identity) {
     manual.push(`${compRel} already exists with different contents, so I left it. Make sure it wraps your app in <YouAsked appKey="${key}">. Reference:\n\n${source}`);
   }
 
-  const wrapLine = (/** @type {string} */ what) => `wrap ${what} in <FeatureRequests>`;
-  const manualWrap = (/** @type {string} */ file) =>
-    manual.push(
-      `In ${file}, import FeatureRequests from ${compRel.replace(/\.\w+$/, "")} and ${wrapLine(plan.what)}:\n\nimport { FeatureRequests } from "${specifierFor(plan.host ?? (kind === "react" ? "src/index.js" : plan.hostHint))}";\n\n<FeatureRequests>\n  ${plan.what}\n</FeatureRequests>`,
-    );
   const specifierFor = (/** @type {string} */ host) => specifier(cwd, path.join(cwd, host), compRel.replace(/\.\w+$/, ""));
-
-  if (!plan.host) {
-    warn(exists(path.join(cwd, plan.hostHint)) ? "Which of them should have it is up to you." : `Couldn't find ${plan.hostHint}.`);
-    manualWrap(plan.hostHint);
-    return false;
-  }
-  const spec = specifierFor(plan.host);
-  const done = editFile(
-    cwd,
-    plan.host,
-    (code) => {
+  const wrap = (/** @type {Pick<typeof plan, "host" | "targets" | "what" | "hostHint">} */ { host, targets, what, hostHint }) => {
+    // Next.js works without a pages/_app, and this one only adds the widget to what it does by itself.
+    if (!host && what === PAGES.what && pagesBeside(cwd) && !["pages", "src/pages"].some((d) => exists(path.join(cwd, d)) && fs.readdirSync(path.join(cwd, d)).some((n) => n.startsWith("_app.")))) {
+      const made = `${exists(path.join(cwd, "src/pages")) ? "src/" : ""}pages/_app.${ext}`;
+      writeNew(cwd, made, pagesAppFile(specifierFor(made), ext === "tsx"), changes);
+      return;
+    }
+    const wrapped = (/** @type {string} */ code) => {
       if (/<FeatureRequests[\s>]/.test(quietCode(code))) return code;
       // One clear place, or else everything the app starts with.
-      const wrapped = plan.targets.map((t) => wrapOnce(code, t)).find((w) => w !== null) ?? (plan.what === "<App />" ? wrapRendered(code) : null);
-      return wrapped === null ? null : addImport(wrapped, `import { FeatureRequests } from "${spec}";`);
-    },
-    changes,
-  );
-  if (!done) {
-    warn(`Couldn't safely edit ${plan.host} (expected exactly one place to wrap).`);
-    manualWrap(plan.host);
-    return false;
-  }
+      const next = targets.map((t) => wrapOnce(code, t)).find((w) => w !== null) ?? (what === "<App />" ? wrapRendered(code) : null);
+      return next === null ? null : addImport(next, `import { FeatureRequests } from "${specifierFor(/** @type {string} */ (host))}";`);
+    };
+    if (host && editFile(cwd, host, wrapped, changes)) return;
+    if (host) warn(`Couldn't safely edit ${host} (expected exactly one place to wrap).`);
+    else warn(exists(path.join(cwd, hostHint)) ? "Which of them should have it is up to you." : `Couldn't find ${hostHint}.`);
+    manual.push(
+      `In ${host ?? hostHint}, import FeatureRequests from ${compRel.replace(/\.\w+$/, "")} and wrap ${what} in <FeatureRequests>:\n\nimport { FeatureRequests } from "${specifierFor(host ?? (kind === "react" ? "src/index.js" : hostHint))}";\n\n<FeatureRequests>\n  ${what}\n</FeatureRequests>`,
+    );
+  };
+  wrap(plan);
+  // An app halfway between Next's two routers has pages in both, and neither shows what wraps the other.
+  if (kind === "next-app" && pagesBeside(cwd)) wrap({ ...PAGES, host: pagesApp(cwd) });
   return true;
 }
 
@@ -688,7 +699,7 @@ function addExpoProvider(/** @type {Project} */ p, { key, floating, api, look, c
   const rel = `${dir}/FeatureRequests.${p.ts ? "tsx" : "jsx"}`;
   const names = ["app/_layout", "src/app/_layout", "App", "src/App"];
   const layout = firstExisting(p.cwd, names.flatMap((n) => ["tsx", "jsx", "js"].map((e) => `${n}.${e}`)));
-  if (alreadyIn(wiring, exists(path.join(p.cwd, rel)) ? layout : null, changes)) return true;
+  if (alreadyIn(wiring, exists(path.join(p.cwd, rel)) ? layout : null, changes)) return;
   const props = [`appKey={${p.keyExpr} || "${key}"}`, `trigger="${floating ? "floating" : "none"}"`];
   const offset = floating ? aboveTabs(p) : "";
   if (offset) props.push(`offset={${offset}}`);
@@ -696,28 +707,28 @@ function addExpoProvider(/** @type {Project} */ p, { key, floating, api, look, c
   const accent = accentFrom(p, look);
   if (accent) props.push(`appearance={{ accent: ${JSON.stringify(accent)} }}`);
   const typed = p.ts ? ": { children: React.ReactNode }" : "";
-  writeNew(
-    p.cwd,
-    rel,
-    `${offset.includes("Platform") ? 'import { Platform } from "react-native";\n' : ""}import { YouAsked } from "@youasked/react-native";
+  const source = `${offset.includes("Platform") ? 'import { Platform } from "react-native";\n' : ""}import { YouAsked } from "@youasked/react-native";
 
 // Feature requests: people ask and vote inside the app, and hear when what they asked for ships.
 // The key is made to be public. It's written here so store builds have it too, where .env.local never goes.
 export function FeatureRequests({ children }${typed}) {
   return <YouAsked ${props.join(" ")}>{children}</YouAsked>;
 }
-`,
-    changes,
-  );
+`;
+  if (wiring.theirs.length) {
+    warn(`Your project has a FeatureRequests of its own, in ${wiring.theirs[0]}, so I haven't touched your code.`);
+    manual.push(`Save this as ${dir}/YouAskedWidget.${p.ts ? "tsx" : "jsx"}, and put <YouAskedWidget> from it around what ${layout ?? "your root component"} returns:\n\n${source.replace(/\bFeatureRequests\b/g, "YouAskedWidget")}`);
+    return;
+  }
+  writeNew(p.cwd, rel, source, changes);
   const line = `import { FeatureRequests } from "${specifier(p.cwd, path.join(p.cwd, layout ?? "App.js"), rel.replace(/\.\w+$/, ""))}";`;
   const wrap = (/** @type {string} */ code) => {
     const wrapped = wrapRoot(code);
     return wrapped === null || wrapped === code ? wrapped : addImport(wrapped, line);
   };
-  if (layout && editFile(p.cwd, layout, wrap, changes)) return true;
+  if (layout && editFile(p.cwd, layout, wrap, changes)) return;
   if (layout) warn(`Couldn't safely edit ${layout}.`);
   manual.push(`Wrap your root ${layout ? `in ${layout}` : "component"} so every screen can open the sheet:\n\n${line}\n\n<FeatureRequests>\n  {/* your navigator */}\n</FeatureRequests>`);
-  return false;
 }
 
 function addIdentityRoute(/** @type {Project} */ p, changes, /** @type {import("./auth.js").Auth | null} */ auth) {
@@ -780,7 +791,7 @@ function printNative(/** @type {Project} */ p, /** @type {{ key: string, api: st
     else if (!packaged || !startInApp(p.cwd, configure, changes)) {
       say(`  ${dim("These lines are for you. They're in the list at the end.")}`);
       manual.push(
-        swiftFiles(p.cwd).some((f) => /\bUIApplicationDelegate\b/.test(f.code)) && !swiftFiles(p.cwd).some((f) => /:\s*App\s*\{/.test(f.code))
+        isUIKit(p.cwd)
           ? `Configure once in application(_:didFinishLaunchingWithOptions:), and open it from a button:\n\nimport SwiftUI\nimport YouAsked\n\n${configure}\n\n// in a view controller\npresent(UIHostingController(rootView: YAFeatureBoard()), animated: true)`
           : `Configure once and add the modifier to your root view:\n\n${alsoOn(p.cwd).length ? IOS_ONLY(configure) : `import YouAsked\n\n@main struct MyApp: App {\n    init() { ${configure} }\n    var body: some Scene {\n        WindowGroup { ContentView().youAsked() }\n    }\n}`}`,
       );
@@ -799,11 +810,16 @@ function printNative(/** @type {Project} */ p, /** @type {{ key: string, api: st
   manual.push(`Keep the secret key (${p.secretVar}, saved in ${p.envFile} when there is one) on your server. Never ship it in the app.`);
 }
 
-/** A Vue, Svelte, Angular, Nuxt or Astro app whose starting file we couldn't find or read. */
+/** A Vue, Svelte, Angular, Nuxt or Astro app whose starting file we couldn't find or read, or Next.js with an older React. */
 function printWeb(/** @type {Project} */ p, /** @type {import("./wire.js").How} */ { key, accent, api, manual }) {
   const where = { Nuxt: "a client plugin (plugins/youasked.client.ts)", Angular: "src/main.ts", SvelteKit: "src/hooks.client.ts", Astro: "a <script> in your base layout" }[p.label] ?? "the file that starts your app, like src/main.ts";
   const extra = `${accent ? `, appearance: { accent: ${JSON.stringify(accent)} }` : ""}${api ? `, apiUrl: ${JSON.stringify(api)}` : ""}`;
-  manual.push(`Start it in ${where}. The key in it is made to be public:\n\nimport youasked from "@youasked/js";\n\nyouasked.init({ appKey: "${key}", label: "Ask us"${extra} });`);
+  const call = `youasked.init({ appKey: "${key}", label: "Ask us"${extra} });`;
+  manual.push(
+    p.label.startsWith("Next.js")
+      ? `Start it in your pages/_app, inside the component. The key in it is made to be public:\n\nuseEffect(() => {\n  import("@youasked/js").then(({ default: youasked }) => {\n    ${call}\n  });\n}, []);`
+      : `Start it in ${where}. The key in it is made to be public:\n\nimport youasked from "@youasked/js";\n\n${call}`,
+  );
 }
 
 const ELEMENTS = `<a href="#" data-youasked-open>Request a feature</a>\n<youasked-feature-card limit="3"></youasked-feature-card>`;

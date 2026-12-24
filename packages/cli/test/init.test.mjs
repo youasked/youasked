@@ -16,6 +16,7 @@ import { findLook } from "../src/look.js";
 import { nameOf } from "../src/name.js";
 import { detect, detectProject, isIgnored } from "../src/project.js";
 import { themeInUse } from "../src/wire.js";
+import { findWiring } from "../src/wiring.js";
 import { addPackage, appFile, startApp } from "../src/xcode.js";
 
 const BIN = fileURLToPath(new URL("../bin/youasked.js", import.meta.url));
@@ -380,6 +381,55 @@ test("a secret key never goes in a file that git has", async () => {
   assert.doesNotMatch(checked.out, /ya_sec_/);
 });
 
+test("nothing secret goes in a folder that gets handed out: a website's, or one that's packed into an app", async () => {
+  const vite = { dependencies: { react: "19" }, devDependencies: { vite: "7", electron: "38" } };
+  const main = { "src/main.jsx": 'import App from "./App";\ncreateRoot(el).render(<App />);\n' };
+  /** @type {Record<string, [Record<string, any>, boolean, RegExp]>} */
+  const cases = {
+    "php-home": [{ "home.php": doc(), "login.php": doc() }, false, /because anything in this folder can end up on your website/],
+    "php-root": [{ "public/index.php": doc(), "src/db.php": "<?php" }, true, /to \.env/],
+    "html-python": [{ "index.html": doc(), "requirements.txt": "requests\n" }, false, /can end up on your website/],
+    "html-go": [{ "home.html": doc(), "go.mod": "module x\n" }, false, /can end up on your website/],
+    "flask-root": [{ "index.html": doc(), "requirements.txt": "flask\n" }, true, /to \.env/],
+    forge: [{ "package.json": { devDependencies: { electron: "38" } }, "src/index.html": doc(), "src/index.js": "" }, false, /Found an Electron app[\s\S]*because anything in this folder can end up inside your app/],
+    "electron-vite": [{ "package.json": vite, ...main }, false, /can end up inside your app/],
+  };
+  for (const [name, [files, inside, says]] of Object.entries(cases)) {
+    const dir = project(`open-${name}`, files);
+    const env = { XDG_CONFIG_HOME: path.join(root, `home-${name}`) };
+    const { code, out } = await run(dir, ["init", "--yes", "--no-install"], { env });
+    assert.equal(code, 0, out);
+    assert.match(out, says, name);
+    const made = snapshot(dir);
+    assert.equal(Object.values(made).some((text) => text.includes("ya_sec_def")), inside, name);
+    // It's found again: nothing new is made, and doctor has the key too.
+    const again = await run(dir, ["init", "--yes", "--no-install"], { env });
+    assert.equal(calls.some((c) => c.url === "/v1/signup"), false, again.out);
+    assert.deepEqual(snapshot(dir), made, name);
+    if (inside || name === "forge") assert.match((await run(dir, ["doctor"], { env })).out, /YOUASKED_SECRET_KEY is set[\s\S]*Secret key works/, name);
+  }
+  // Set up before we knew: it goes on with the keys it finds, and says what's wrong with where they are.
+  const before = project("open-before", { "package.json": vite, ...main, ".env.local": "VITE_YOUASKED_KEY=ya_pub_abc\nYOUASKED_SECRET_KEY=ya_sec_def\n", ".gitignore": ".env.local\n" });
+  const kept = await run(before, ["init", "--yes", "--no-install"]);
+  assert.equal(kept.code, 0, kept.out);
+  assert.match(kept.out, /Your secret key is in \.env\.local, and anything in this folder can end up inside your app\. Take that line out/);
+  assert.match((await run(before, ["doctor"])).out, /Your secret key is in \.env\.local/);
+
+  // The browser hands the key over into the home folder too.
+  const web = project("open-connect", { "package.json": vite, ...main });
+  const asked = await run(web, ["init", "--yes", "--no-install", "--key", "ya_pub_mine"], { tap: () => ({ code: "one-time" }) });
+  assert.match(asked.out, /Connected to Plantpal\. The key is in .*mine\.env, outside this folder/);
+  assert.ok(!Object.values(snapshot(web)).some((text) => text.includes("ya_sec_")));
+  assert.match((await run(web, ["doctor"])).out, /YOUASKED_SECRET_KEY is set/);
+
+  const flutter = project("open-flutter", { "pubspec.yaml": "dependencies:\n  flutter:\n    sdk: flutter\nflutter:\n  assets:\n    - .env\n", "web/index.html": doc(), "ios/Runner.xcodeproj/project.pbxproj": "" });
+  const none = await run(flutter, ["init", "--yes"]);
+  assert.deepEqual([none.code, calls.length], [1, 0]);
+  assert.match(none.out, /This is a Flutter app\.[\s\S]*none for Flutter yet/);
+  await run(flutter, ["init", "--yes", "--keys-only"]);
+  assert.equal(snapshot(flutter)[".env"], undefined);
+});
+
 test("plain pages: every one of them, byte for byte, with the keys outside the folder", async () => {
   fs.rmSync(path.join(root, "home"), { recursive: true, force: true });
   const latin = Buffer.from("<body>\r\n\t<p>Caf\u00e9 \u00a3</p>\r\n</body>\r\n", "latin1");
@@ -458,6 +508,49 @@ test("Thymeleaf: pages inside a layout, and files with pieces for others, aren't
   assert.doesNotMatch(out, /welcome\.html|inputs\.html/);
 });
 
+test("emails and exports are left alone, whatever they're called, and a page about email isn't one", async () => {
+  const excel = (/** @type {string} */ before) => `<?php ${before}header("Content-Type: application/vnd.ms-excel"); ?>\n${doc()}`;
+  const site = project("mail", {
+    "index.php": doc(),
+    "email-marketing.html": doc().replace("</head>", '<link rel="stylesheet" href="style.css"></head>'),
+    "orders.php": `<?php if (isset($_POST["export"])) { header('Content-Disposition: attachment; filename="a.xls"'); exit; } // } ?>\n${doc()}`,
+    "email_confirm.html": doc(),
+    "VerifyEmail.html": doc().replace("</head>", '<link href="https://fonts.googleapis.com/css?family=Inter" rel="stylesheet"></head>'),
+    "email_templates/welcome.html": doc(),
+    "emailTemplates/reset.html": doc(),
+    "export.php": excel('$a = "{"; '),
+  });
+  await run(site, ["init", "--yes"]);
+  const tagged = Object.entries(snapshot(site)).filter(([, text]) => text.includes(TAG)).map(([f]) => f);
+  assert.deepEqual(tagged.sort(), ["email-marketing.html", "index.php", "orders.php"]);
+  const flask = project("mail-flask", { "app.py": "from flask import Flask", "templates/index.html": doc(), "templates/email_verification.html": doc() });
+  await run(flask, ["init", "--yes"]);
+  assert.ok(!snapshot(flask)["templates/email_verification.html"].includes(TAG));
+});
+
+test("a footer only counts when most pages end with it", async () => {
+  const pages = { "package.json": { dependencies: { express: "5", ejs: "3" } }, "views/partials/footer.ejs": "<footer></footer>\n</body>\n</html>\n" };
+  const few = project("foot-few", { ...pages, "views/index.ejs": doc(), "views/login.ejs": doc(), "views/oops.ejs": "<body>\n<%- include('partials/footer') %>\n" });
+  await run(few, ["init", "--yes"]);
+  const has = (/** @type {string} */ dir) => Object.entries(snapshot(dir)).filter(([, text]) => text.includes(TAG)).map(([f]) => f).sort();
+  assert.deepEqual(has(few), ["views/index.ejs", "views/login.ejs", "views/partials/footer.ejs"]);
+  const most = project("foot-most", { ...pages, "views/about.ejs": doc(), ...Object.fromEntries(["a", "b"].map((n) => [`views/${n}.ejs`, "<body>\n<%- include('partials/footer') %>\n"])) });
+  await run(most, ["init", "--yes"]);
+  assert.deepEqual(has(most), ["views/partials/footer.ejs"]);
+});
+
+test("JSF templates stay valid XML, and Dropbox's button isn't ours", async () => {
+  const jsf = project("jsf", { "pom.xml": "<project/>", "src/main/webapp/template.xhtml": '<!DOCTYPE html>\n<html xmlns:h="http://xmlns.jcp.org/jsf/html">\n<h:head></h:head>\n<h:body>\n  <ui:insert name="a"/>\n</h:body>\n</html>\n' });
+  await run(jsf, ["init", "--yes"]);
+  const page = snapshot(jsf)["src/main/webapp/template.xhtml"];
+  assert.ok(page.includes(`\n  ${TAG}`), page);
+  assert.match(page, / defer="defer"><\/script>\n<\/h:body>/);
+  const dropbox = '<script src="https://www.dropbox.com/static/api/2/dropins.js" id="dropboxjs" data-app-key="abc123"></script>';
+  const files = project("dropbox", { "index.html": doc().replace("</head>", `${dropbox}</head>`) });
+  await run(files, ["init", "--yes"]);
+  assert.ok(snapshot(files)["index.html"].includes(TAG) && snapshot(files)["index.html"].includes(dropbox));
+});
+
 test("a new .env doesn't get in the way of the project's own", async () => {
   const laravel = project("env-laravel", { artisan: "", ".env.example": "APP_NAME=Shop\nAPP_KEY=\n", ".gitignore": ".env\n", "resources/views/welcome.blade.php": doc() });
   assert.match((await run(laravel, ["init", "--yes"])).out, /Started \.env from \.env\.example/);
@@ -485,6 +578,80 @@ test("a package.json that doesn't say what makes the pages: nothing gets install
   assert.equal(flask.code, 1);
   assert.match(flask.out, /This is Flask, and I can't find any pages in it/);
   assert.equal(calls.length, 0);
+});
+
+test("when the package can't be installed, the code stays as it was, and the next run goes on from there", { skip: process.platform === "win32" }, async () => {
+  const dir = project("no-install", next());
+  const bin = project("no-install-bin", { npm: "#!/bin/sh\nexit 1\n" });
+  fs.chmodSync(path.join(bin, "npm"), 0o755);
+  const env = { PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+  const failed = await run(dir, ["init", "--yes"], { env });
+  assert.equal(failed.code, 1, failed.out);
+  assert.match(failed.out, /npm couldn't install @youasked\/react, and says why above\. Your code is untouched\.[\s\S]*npx youasked init[\s\S]*claim\?token=claim_xyz/);
+  assert.equal(snapshot(dir)["app/layout.tsx"], LAYOUT);
+  assert.match(snapshot(dir)[".env.local"], /ya_pub_abc/);
+  fs.writeFileSync(path.join(bin, "npm"), "#!/bin/sh\nexit 0\n");
+  const fine = await run(dir, ["init", "--yes"], { env });
+  assert.equal(fine.code, 0, fine.out);
+  assert.ok(!calls.some((c) => c.url === "/v1/signup"));
+  assert.match(snapshot(dir)["app/layout.tsx"], /<FeatureRequests>/);
+  assert.match(fine.out, /claim\?token=claim_xyz/, "the link is there again while nobody has claimed it");
+});
+
+test("an older React gets the build that brings its own, because our package needs 18", async () => {
+  const start = 'import React from "react";\nimport ReactDOM from "react-dom";\nimport App from "./App";\n\nReactDOM.render(<App />, document.getElementById("root"));\n';
+  const cra = project("react-17", { "package.json": { dependencies: { react: "^17.0.2", "react-dom": "^17.0.2", "react-scripts": "4" } }, "public/index.html": doc(), "src/index.js": start });
+  const { code, out } = await run(cra, ["init", "--yes", "--no-install"]);
+  assert.equal(code, 0, out);
+  assert.match(out, /Found React 17[\s\S]*npm install @youasked\/js/);
+  assert.equal(snapshot(cra)["src/index.js"], `${start.replace('"./App";\n', '"./App";\nimport youasked from "@youasked/js";\n')}\n// Feature requests: people ask and vote here, and hear when what they asked for ships. This key is made to be public.\nyouasked.init({ appKey: "ya_pub_abc", label: "Ask us", apiUrl: "${api}" });\n`);
+  const old = project("next-12", { "package.json": { dependencies: { next: "12", react: "17.0.2", "react-dom": "17.0.2" } }, "pages/_app.js": "export default function App({ Component, pageProps }) {\n  return <Component {...pageProps} />;\n}\n", "public/google123.html": doc() });
+  const said = await run(old, ["init", "--yes", "--no-install"]);
+  assert.match(said.out, /Found Next\.js with React 17[\s\S]*pages\/_app[\s\S]*useEffect\(\(\) => \{\s+(?:│ )?\s*import\("@youasked\/js"\)/);
+  assert.equal(detectProject(project("react-both", { "package.json": { dependencies: { react: "^16.8 || ^17 || ^18", vite: "5" } } }))?.kind, "vite");
+});
+
+test("a FeatureRequests of the project's own isn't taken for ours", async () => {
+  const own = "export function FeatureRequests() {\n  return <section>Our roadmap</section>;\n}\n";
+  const page = 'import { FeatureRequests } from "@/components/feature-requests";\nexport default function P() {\n  return <FeatureRequests />;\n}\n';
+  const dir = project("own-named", next({ "components/feature-requests.tsx": own, "app/roadmap/page.tsx": page }));
+  const { code, out } = await run(dir, ["init", "--yes", "--no-install"]);
+  assert.equal(code, 0, out);
+  assert.match(out, /Your project has a FeatureRequests of its own, in components\/feature-requests\.tsx, so I haven't touched your code/);
+  assert.match(out, /Save this as components\/youasked\.tsx, and put <YouAskedWidget> from it around \{children\} in app\/layout\.tsx:[\s\S]*export function YouAskedWidget/);
+  assert.deepEqual([snapshot(dir)["app/layout.tsx"], snapshot(dir)["components/feature-requests.tsx"]], [LAYOUT, own]);
+  assert.match((await run(dir, ["doctor"])).out, /Couldn't find the widget in your code/);
+  // Done by hand as it says, and doctor sees it.
+  fs.writeFileSync(path.join(dir, "components/youasked.tsx"), 'export function YouAskedWidget({ children }) {\n  return <YouAsked appKey="ya_pub_abc">{children}</YouAsked>;\n}\n');
+  assert.match((await run(dir, ["doctor"])).out, /The widget is in components\/youasked\.tsx/);
+  // Theirs from a package, in an Expo app. And ours beside theirs, each found by where it's imported from.
+  const expo = project("own-expo", { "package.json": { dependencies: { expo: "55" } }, "tsconfig.json": {}, "App.tsx": 'import { FeatureRequests } from "@acme/ui";\nexport default function App() {\n  return <FeatureRequests />;\n}\n' });
+  const said = await run(expo, ["init", "--yes", "--no-install"]);
+  assert.match(said.out, /has a FeatureRequests of its own, in App\.tsx[\s\S]*Save this as components\/YouAskedWidget\.tsx/);
+  assert.equal(snapshot(expo)["components/FeatureRequests.tsx"], undefined);
+  const both = project("own-both", next({ "app/layout.tsx": `import { FeatureRequests } from "../lib/feature-requests";\n${LAYOUT.replace("{children}", "<FeatureRequests>{children}</FeatureRequests>")}`, "lib/feature-requests.tsx": 'export function FeatureRequests({ children }) {\n  return <YouAsked appKey="ya_pub_abc">{children}</YouAsked>;\n}\n', "components/feature-requests.tsx": own, "app/roadmap/page.tsx": page }));
+  const wiring = findWiring(/** @type {any} */ (detect(both)));
+  assert.deepEqual([wiring.used, wiring.theirs, wiring.idle], [["app/layout.tsx"], ["components/feature-requests.tsx"], false]);
+});
+
+test("Next.js halfway between its two routers: the widget is in both", async () => {
+  const APP = "export default function App({ Component, pageProps }) {\n  return <Component {...pageProps} />;\n}\n";
+  const dir = project("next-both", next({ "pages/_app.tsx": APP, "pages/index.tsx": "" }));
+  await run(dir, ["init", "--yes", "--no-install"]);
+  const made = snapshot(dir);
+  assert.match(made["app/layout.tsx"], /<FeatureRequests>/);
+  assert.match(made["pages/_app.tsx"], /import \{ FeatureRequests \} from "@\/components\/feature-requests";[\s\S]*<FeatureRequests><Component \{\.\.\.pageProps\} \/><\/FeatureRequests>/);
+  await run(dir, ["init", "--yes", "--no-install"]);
+  assert.deepEqual(snapshot(dir), made);
+  // Without a pages/_app there's one now. A leftover error page or an API isn't a reason for it.
+  const bare = project("next-bare", next({ "pages/about.tsx": "" }));
+  await run(bare, ["init", "--yes", "--no-install"]);
+  assert.match(snapshot(bare)["pages/_app.tsx"], /<FeatureRequests>\n {6}<Component \{\.\.\.pageProps\} \/>\n {4}<\/FeatureRequests>/);
+  const left = project("next-left", next({ "pages/_error.tsx": "", "pages/api/hi.js": "" }));
+  await run(left, ["init", "--yes", "--no-install"]);
+  assert.equal(snapshot(left)["pages/_app.tsx"], undefined);
+  // Only an API or a sitemap in app/, and every page in pages/.
+  assert.equal(detectProject(project("next-api", { "package.json": { dependencies: { next: "16" } }, "app/api/hi/route.js": "", "pages/index.tsx": "" }))?.kind, "next-pages");
 });
 
 test("React with another bundler: wrapped where the app starts, with nothing that only works in one of them", async () => {
@@ -607,24 +774,69 @@ test("phone apps: the steps carry the key, and doctor finds it in the code", asy
   assert.ok(out.includes(`YouAsked.configure(appKey: "ya_pub_abc", apiURL: URL(string: "${api}")!)`), out);
   const before = await run(ios, ["doctor"]);
   assert.match(before.out, /Couldn't find the widget in your code. I looked for YouAsked\.configure/);
-  fs.writeFileSync(path.join(ios, "Ember/EmberApp.swift"), 'init() { YouAsked.configure(appKey: "ya_pub_abc") }');
+  const swift = 'import YouAsked\ninit() { YouAsked.configure(appKey: "ya_pub_abc") }\nContentView().youAsked()\n';
+  fs.writeFileSync(path.join(ios, "Ember/EmberApp.swift"), swift);
   const checked = await run(ios, ["doctor", "--send"]);
   assert.equal(checked.code, 0, checked.out);
-  assert.match(checked.out, /The widget is in Ember\/EmberApp\.swift/);
+  assert.match(checked.out, /The widget starts in Ember\/EmberApp\.swift/);
+  // The key in the code is one thing. Without the import, the package or anything that opens it, nobody sees a widget.
+  for (const [code, project, says] of /** @type {[string, string, RegExp][]} */ ([
+    [swift.replace("import YouAsked\n", ""), "", /Ember\/EmberApp\.swift uses YouAsked without import YouAsked/],
+    [swift.replace(".youAsked()", ""), "", /Nothing opens the widget yet\. Add \.youAsked\(\)/],
+    [swift, "// !$*UTF8*$!\n{ objects = {}; }", /The YouAsked package isn't in Ember\.xcodeproj yet\. In Xcode, choose File > Add Package Dependencies/],
+  ])) {
+    fs.writeFileSync(path.join(ios, "Ember/EmberApp.swift"), code);
+    fs.writeFileSync(path.join(ios, "Ember.xcodeproj/project.pbxproj"), project);
+    const said = await run(ios, ["doctor"]);
+    assert.equal(said.code, 1, said.out);
+    assert.match(said.out, says);
+    assert.match(said.out, /1 problem found/);
+  }
   const android = project("android", { "settings.gradle.kts": "", "app/src/main/AndroidManifest.xml": "" });
   const droid = await run(android, ["init", "--yes"]);
   assert.match(droid.out, /Found an Android project/);
   assert.ok(droid.out.includes(`YouAsked.configure(this, appKey = "ya_pub_abc", apiUrl = "${api}")`), droid.out);
+  const start = path.join(android, "app/src/main/java/App.kt");
+  fs.mkdirSync(path.dirname(start), { recursive: true });
+  fs.writeFileSync(start, 'YouAsked.configure(this, appKey = "ya_pub_abc")\n');
+  const half = await run(android, ["doctor"]);
+  assert.match(half.out, /library isn't in your Gradle files yet[\s\S]*Nothing opens the widget yet\. Wrap your UI in YouAskedHost[\s\S]*2 problems found/);
+  fs.appendFileSync(start, "setContent { YouAskedHost { AppContent() } }\n");
+  fs.writeFileSync(path.join(android, "app/build.gradle.kts"), 'implementation("com.github.youasked:youasked:0.1.0")');
+  assert.match((await run(android, ["doctor"])).out, /The widget starts in app\/src\/main\/java\/App\.kt\n[\s\S]*All good/);
 });
 
-/** A project file the way Xcode writes it, cut down to what an app needs. */
-const xcode = (apps = ["Ember"], builds = "IPHONEOS_DEPLOYMENT_TARGET = 18.0; SDKROOT = iphoneos;") => {
-  const t = (/** @type {string} */ a, /** @type {number} */ n) => `${a}000000000000000000000${n}`.slice(-24);
+/** An id in that file. */
+const t = (/** @type {string} */ a, /** @type {number} */ n) => `${a}000000000000000000000${n}`;
+
+/** A project file the way Xcode writes it, cut down to what an app needs. `exceptions` is a target the app's start is an exception for. */
+const xcode = (apps = ["Ember"], builds = "IPHONEOS_DEPLOYMENT_TARGET = 18.0; SDKROOT = iphoneos;", exceptions = "") => {
   return `// !$*UTF8*$!
 {
 	archiveVersion = 1;
 	objectVersion = 77;
 	objects = {
+
+${exceptions && `/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		${t("B", 0)} /* Exceptions */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				EmberApp.swift,
+			);
+			target = ${exceptions};
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+`}/* Begin PBXFileSystemSynchronizedRootGroup section */
+${apps.map((name, i) => `		${t("D", i)} /* ${name} */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				${t("B", i)} /* Exceptions */,
+			);
+			path = ${name};
+			sourceTree = "<group>";
+		};
+`).join("")}/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 ${apps.map((_, i) => `		${t("F", i)} /* Frameworks */ = {
@@ -634,16 +846,28 @@ ${apps.map((_, i) => `		${t("F", i)} /* Frameworks */ = {
 		};
 `).join("")}/* End PBXFrameworksBuildPhase section */
 
+/* Begin PBXGroup section */
+		${t("E", 1)} = {
+			isa = PBXGroup;
+			children = (
+${apps.map((name, i) => `				${t("D", i)} /* ${name} */,\n`).join("")}			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
 /* Begin PBXNativeTarget section */
 ${apps.map((name, i) => `		${t("A", i)} /* ${name} */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = ${t("C", 9)};
+			buildConfigurationList = ${t("C", name === "Watch" ? 7 : 9)};
 			buildPhases = (
 				${t("F", i)} /* Frameworks */,
 			);
+			fileSystemSynchronizedGroups = (
+				${t("D", i)} /* ${name} */,
+			);
 			name = ${name};
 			productName = ${name};
-			productType = "com.apple.product-type.application";
+			productType = "com.apple.product-type.${name.endsWith("Extension") ? "app-extension" : "application"}";
 		};
 `).join("")}/* End PBXNativeTarget section */
 
@@ -672,6 +896,13 @@ ${apps.map((name, i) => `				${t("A", i)} /* ${name} */,\n`).join("")}			);
 			};
 			name = Release;
 		};
+		${t("C", 6)} /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = watchos;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -685,6 +916,12 @@ ${apps.map((name, i) => `				${t("A", i)} /* ${name} */,\n`).join("")}			);
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				${t("C", 8)} /* Release */,
+			);
+		};
+		${t("C", 7)} = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				${t("C", 6)} /* Release */,
 			);
 		};
 /* End XCConfigurationList section */
@@ -712,12 +949,21 @@ test("an Xcode project gets the package and the code, and the steps when that's 
   const again = await run(dir, ["init", "--yes"]);
   assert.match(again.out, /The YouAsked package is already in Ember\.xcodeproj[\s\S]*It's already in Ember\/EmberApp\.swift/);
   assert.deepEqual(snapshot(dir), made);
-  assert.match((await run(dir, ["doctor"])).out, /The widget is in Ember\/EmberApp\.swift/);
+  assert.match((await run(dir, ["doctor"])).out, /The widget starts in Ember\/EmberApp\.swift\n[\s\S]*All good/);
+
+  // A watch app next to it has a start of its own, and its tabs aren't the iPhone's.
+  const wrist = project("ember-watch", { ...files, "Ember.xcodeproj/project.pbxproj": xcode(["Ember", "Watch"]), "Ember/RootView.swift": "", "Watch/WatchApp.swift": EMBER.replace("EmberApp", "WatchApp").replace("RootView()", "TabView { Text(\"a\") }") });
+  await run(wrist, ["init", "--yes"]);
+  assert.match(snapshot(wrist)["Ember/EmberApp.swift"], /YouAsked\.configure[\s\S]*\.youAsked\(\)\n/);
+  assert.doesNotMatch(snapshot(wrist)["Watch/WatchApp.swift"], /YouAsked/);
 
   // Two apps in one project, one that XcodeGen makes, a UIKit app, one whose first screen depends on something, one
   // for the Mac too, and one for an iOS we don't support.
   const steps = /In Xcode, choose File > Add Package Dependencies…, paste https:\/\/github\.com\/youasked\/youasked/;
-  const two = project("ember-two", { ...files, "Ember.xcodeproj/project.pbxproj": xcode(["Ember", "Watch"]) });
+  const two = project("ember-two", { ...files, "Ember.xcodeproj/project.pbxproj": xcode(["Ember", "Other"]) });
+  // The app's start is compiled into a share sheet too, or not into the app at all.
+  const shared = project("ember-shared", { ...files, "Ember.xcodeproj/project.pbxproj": xcode(["Ember", "ShareExtension"], undefined, t("A", 1)) });
+  const apart = project("ember-apart", { ...files, "Ember.xcodeproj/project.pbxproj": xcode(["Ember"], undefined, t("A", 0)) });
   const gen = project("ember-gen", { ...files, "project.yml": "targets:\n  Ember: {}\n" });
   const uikit = project("ember-uikit", { "Ember.xcodeproj/project.pbxproj": xcode(), "Ember/AppDelegate.swift": "@main class AppDelegate: UIResponder, UIApplicationDelegate {}" });
   const both = project("ember-both", { ...files, "Ember.xcodeproj/project.pbxproj": xcode(["Ember"], 'IPHONEOS_DEPLOYMENT_TARGET = 18.0; SDKROOT = auto; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";') });
@@ -728,6 +974,8 @@ test("an Xcode project gets the package and the code, and the steps when that's 
     [gen, false, /project\.yml and run it again:\n[\s\S]*- package: YouAsked/],
     [uikit, true, /didFinishLaunchingWithOptions[\s\S]*UIHostingController\(rootView: YAFeatureBoard\(\)\)/],
     [either, true, /Configure once and add the modifier to your root view/],
+    [shared, true, /Configure once and add the modifier to your root view/],
+    [apart, true, /Configure once and add the modifier to your root view/],
     [both, false, /your app runs on the Mac too: under General[\s\S]*#if os\(iOS\)\s+(?:│ )?import YouAsked/],
     [old, false, /It needs iOS 15, and Ember still supports iOS 14/],
   ])) {
@@ -757,6 +1005,19 @@ test("Swift: the start of the app, whatever its file looks like", () => {
     startApp('import SwiftUI\n\n@main struct A: App {\n  init() {\n    Other.start("{")\n  }\n  var body: some Scene {\n    WindowGroup("Main") { ContentView() }\n  }\n}\n', how),
     'import SwiftUI\nimport YouAsked\n\n@main struct A: App {\n  init() {\n    YouAsked.configure()\n    Other.start("{")\n  }\n  var body: some Scene {\n    WindowGroup("Main") { ContentView().youAsked() }\n  }\n}\n',
   );
+  // An init on one line, below the body, or with a word in front. Two of them, or one that takes something, are left alone.
+  const body = EMBER.slice(EMBER.indexOf("    ///"), EMBER.lastIndexOf("}"));
+  const app = (/** @type {string} */ inside) => EMBER.replace(body, inside);
+  const started = (/** @type {string} */ init) => `${init} {\n        YouAsked.configure()\n        Other.start()\n    }`;
+  const done = body.replace(".tint(.orange)", ".tint(.orange)\n                .youAsked()");
+  const start = (/** @type {string} */ inside) => startApp(app(inside), how)?.replace("import YouAsked\n", "");
+  assert.equal(start(`    init() { Other.start() }\n\n${body}`), app(`    ${started("init()")}\n\n${done}`));
+  assert.equal(start(`    init() {}\n\n${body}`), app(`    init() {\n        YouAsked.configure()\n    }\n\n${done}`));
+  assert.equal(start(`${body}\n    internal init() {\n        Other.start()\n    }\n`), app(`${done}\n    ${started("internal init()")}\n`));
+  assert.equal(start(`    init() { // first\n        Other.start()\n    }\n\n${body}`), app(`    ${started("init()").replace("{", "{ // first")}\n\n${done}`));
+  assert.equal(start(`    init(a: Int = 1) {}\n\n${body}`), undefined);
+  assert.equal(start(`    init() {}\n    init(a: Int) {}\n\n${body}`), undefined);
+  assert.equal(startApp(`${EMBER}extension EmberApp {\n    init(a: Int) { self.init() }\n}\n`, how), null);
   assert.equal(startApp(EMBER.replace("WindowGroup {", "WindowGroup {\n            Text(\"a\")"), how), null, "two views");
   assert.equal(startApp(EMBER.replace("        WindowGroup {", "        WindowGroup { Text(\"a\") }\n        WindowGroup {"), how), null, "two windows");
   assert.equal(appFile([{ rel: "a.swift", code: `/* ${EMBER} */` }]), null);
@@ -899,6 +1160,19 @@ test("an Expo app's root goes inside the widget: where it's returned, or as a wh
   assert.equal(wrapRoot(done), done);
 });
 
+test("React code that only looks finished isn't wrapped halfway", () => {
+  const moved = (/** @type {string} */ body) => `${body}\n\nexport default function WithFeatureRequests() {\n  return (\n    <FeatureRequests>\n      <App />\n    </FeatureRequests>\n  );\n}\n`;
+  const goesOn = "function App() {\n  return <Nav>\n    <Main />\n  </Nav>\n}";
+  assert.equal(wrapRoot(`export default ${goesOn}\n`), moved(goesOn));
+  const arrow = "const App = () => (<Main />);\n\nconst Other = () => {\n  return (\n    <Thing />\n  );\n};";
+  assert.equal(wrapRoot(`${arrow}\n\nexport default App;\n`), moved(arrow));
+  const root = (/** @type {string} */ last, inner = "<Main />") => `export default function App() {\n  return (\n    <Nav>\n      ${inner}\n    </Nav>${last}\n  );\n}\n`;
+  const inside = (/** @type {string} */ last, inner = "<Main />") => `export default function App() {\n  return (\n    <FeatureRequests>\n      <Nav>\n        ${inner}\n      </Nav>\n    </FeatureRequests>${last}\n  );\n}\n`;
+  assert.equal(wrapRoot(root(" // not <Main>")), inside(" // not <Main>"));
+  const said = "<Text>Don't</Text><Text style={{ a: 'x' }}>{f('(')}</Text>";
+  assert.equal(wrapRoot(root("", said)), inside("", said));
+});
+
 test("React apps that start with a router, TanStack Start's root, or a component of any name get the widget too", async () => {
   const main = (/** @type {string} */ shown) => `import { createRoot } from 'react-dom/client'\n\ncreateRoot(document.getElementById('root')).render(${shown})\n`;
   const app = async (/** @type {string} */ name, /** @type {Record<string, unknown>} */ files, deps = {}) => {
@@ -937,7 +1211,7 @@ test("PHP strings, comments and scripts that mention </body> are left alone", as
   assert.match((await run(none, ["init", "--yes"])).out, /This is PHP, and I can't find any pages in it/);
   const keys = await run(none, ["init", "--yes", "--keys-only"], { env: { XDG_CONFIG_HOME: path.join(root, "home-php") } });
   assert.equal(keys.code, 0, keys.out);
-  assert.match(keys.out, /\.env.*because anything in this folder ends up on your website/);
+  assert.match(keys.out, /\.env.*because anything in this folder can end up on your website/);
   assert.deepEqual(snapshot(none), was);
 });
 

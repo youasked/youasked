@@ -85,13 +85,7 @@ export async function roundTrip(/** @type {string} */ api, /** @type {string} */
   return { ok: true, number: made.number };
 }
 
-/** true = valid, false = rejected, null = couldn't reach the API. */
-export async function checkPublicKey(/** @type {string} */ api, /** @type {string} */ key) {
-  const mode = await checkMode(api, key);
-  return mode === null ? null : mode !== "invalid";
-}
-
-/** Same, for the secret key. Returns the app's name when valid, and the claim link while nobody has claimed it. */
+/** The app's name when the secret key works, and the claim link while nobody has claimed it. False when it's rejected, null when the API can't be reached. */
 export async function checkSecretKey(/** @type {string} */ api, /** @type {string} */ key) {
   try {
     const res = await fetch(`${api}/v1/admin/app`, { headers: { authorization: `Bearer ${key}` } });

@@ -168,3 +168,7 @@ Yes. In your app's settings, turn on **Approve requests before they're public**.
 ### What does it cost? {#cost}
 
 One live app is free for good, with unlimited users, requests and votes. It shows a small "Feedback by YouAsked" line, and you're the only one in the dashboard. [Paid plans](/pricing) take the line away and add more apps and teammates.
+
+### Couldn't I build this myself? {#build-it}
+
+The screen, yes: a list with a vote button is quick to make in Compose. What takes longer is what's behind it: a server that keeps one vote per person, spotting two requests that mean the same thing, alerts, replies, and telling each person when theirs ships. If you'd rather keep it all in house, the package is MIT and you can [run the server yourself](/docs/self-host).
