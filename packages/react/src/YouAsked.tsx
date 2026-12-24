@@ -73,6 +73,8 @@ export type YouAskedProps = {
    * goes back to the app's icon and name.
    */
   persona?: Partial<Persona> | false;
+  /** Called each time the sheet opens or a `<FeatureBoard>` appears. A good moment to check again who's signed in. */
+  onOpen?: () => void;
   apiUrl?: string;
   children?: ReactNode;
 };
@@ -119,6 +121,7 @@ export function YouAsked({
   strings,
   locale,
   offset,
+  onOpen,
   apiUrl = DEFAULT_API_URL,
   children,
 }: YouAskedProps) {
@@ -262,6 +265,12 @@ export function YouAsked({
     return () => window.removeEventListener("youasked:open", onOpen);
   }, [open]);
 
+  const tellHost = useRef(onOpen);
+  useEffect(() => {
+    tellHost.current = onOpen;
+  });
+  const opened = useCallback(() => tellHost.current?.(), []);
+
   const markSeen = useCallback(
     (ids: string[]) => {
       if (!ids.length) return;
@@ -313,6 +322,7 @@ export function YouAsked({
       message,
       off,
       keyless,
+      opened,
     }),
     [open, close, route, unseen.length, client, config, markSeen, whatsNew, dismissWhatsNew, pointAtIt, scopeStyle, tokens?.mode, appName, appIcon, detectedIcon, title, greeting, persona, say, message, off, keyless],
   );

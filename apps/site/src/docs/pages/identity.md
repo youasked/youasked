@@ -26,7 +26,7 @@ async function getCurrentUser(): Promise<{ id: string; email?: string; name?: st
 
 export async function GET() {
   const user = await getCurrentUser();
-  if (!user) return Response.json(null, { status: 401 });
+  if (!user) return Response.json(null);
   const signature = await signUser(process.env.YOUASKED_SECRET_KEY!, user.id);
   return Response.json({ user, signature }, { headers: { "cache-control": "private, no-store" } });
 }
@@ -40,11 +40,11 @@ Another language? It's a plain HMAC, [one or two lines in most of them](#languag
 
 ### React and Next.js {#react}
 
-Fetch the identity once and hold the widget with `ready` until it arrives, so it never acts anonymously for someone who is signed in:
+Fetch the identity and hold the widget with `ready` until it arrives, so it never acts anonymously for someone who is signed in:
 
 ```tsx title="components/feature-requests.tsx"
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { YouAsked } from "@youasked/react";
 import type { YouAskedUser } from "@youasked/react";
 
@@ -53,12 +53,13 @@ type Identity = { user: YouAskedUser; signature: string };
 export function FeatureRequests({ children }: { children: ReactNode }) {
   const [identity, setIdentity] = useState<Identity | null | undefined>(undefined);
 
-  useEffect(() => {
+  const ask = useCallback(() => {
     fetch("/api/youasked/identity")
       .then((r) => (r.ok ? r.json() : null))
       .then(setIdentity)
-      .catch(() => setIdentity(null));
+      .catch(() => setIdentity((last) => last ?? null));
   }, []);
+  useEffect(ask, [ask]);
 
   return (
     <YouAsked
@@ -66,6 +67,7 @@ export function FeatureRequests({ children }: { children: ReactNode }) {
       user={identity?.user}
       signature={identity?.signature}
       ready={identity !== undefined}
+      onOpen={ask} // again, because signing in or out doesn't always reload the page
     >
       {children}
     </YouAsked>
@@ -73,7 +75,7 @@ export function FeatureRequests({ children }: { children: ReactNode }) {
 }
 ```
 
-If someone signs in or out without a page load, fetch again.
+`onOpen` runs each time someone opens the widget, so a person who signed in or out a moment ago is recognised even if your app never reloaded.
 
 ### React Native and Expo {#react-native}
 

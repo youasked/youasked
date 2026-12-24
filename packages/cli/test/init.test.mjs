@@ -158,6 +158,8 @@ test("the whole install on Next.js, twice: wired, signed in through Supabase, an
   assert.ok(now["app/layout.tsx"].includes('import { FeatureRequests } from "@/components/feature-requests";'));
   assert.ok(now["app/layout.tsx"].includes("<FeatureRequests>{children}</FeatureRequests>\n        <Toaster />"));
   const route = now["app/api/youasked/identity/route.ts"];
+  assert.match(route, /if \(!user\) return Response\.json\(null\);/); // no red 401 in the console of everyone who's signed out
+  assert.match(now["components/feature-requests.tsx"], /useEffect\(ask, \[ask\]\);[\s\S]*onOpen=\{ask\}/);
   assert.ok(route.includes('import { createClient } from "@/lib/supabase/server";'));
   assert.ok(!route.includes("export const dynamic"), "Cache Components refuses it");
   assert.ok(route.includes("private, no-store"));

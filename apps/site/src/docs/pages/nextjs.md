@@ -133,7 +133,7 @@ async function getCurrentUser(): Promise<{ id: string; email?: string; name?: st
 
 export async function GET() {
   const user = await getCurrentUser();
-  if (!user) return Response.json(null, { status: 401 });
+  if (!user) return Response.json(null);
   const signature = await signUser(process.env.YOUASKED_SECRET_KEY!, user.id);
   return Response.json({ user, signature }, { headers: { "cache-control": "private, no-store" } });
 }
@@ -199,7 +199,7 @@ Then fetch it in the provider, and hold the widget with `ready` until the answer
 
 ```tsx title="components/feature-requests.tsx"
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { YouAsked } from "@youasked/react";
 import type { YouAskedUser } from "@youasked/react";
 
@@ -208,12 +208,13 @@ type Identity = { user: YouAskedUser; signature: string };
 export function FeatureRequests({ children }: { children: ReactNode }) {
   const [identity, setIdentity] = useState<Identity | null | undefined>(undefined);
 
-  useEffect(() => {
+  const ask = useCallback(() => {
     fetch("/api/youasked/identity")
       .then((r) => (r.ok ? r.json() : null))
       .then(setIdentity)
-      .catch(() => setIdentity(null));
+      .catch(() => setIdentity((last) => last ?? null));
   }, []);
+  useEffect(ask, [ask]);
 
   return (
     <YouAsked
@@ -221,6 +222,7 @@ export function FeatureRequests({ children }: { children: ReactNode }) {
       user={identity?.user}
       signature={identity?.signature}
       ready={identity !== undefined}
+      onOpen={ask} // again, because signing in or out doesn't always reload the page
     >
       {children}
     </YouAsked>
@@ -228,7 +230,7 @@ export function FeatureRequests({ children }: { children: ReactNode }) {
 }
 ```
 
-Set `YOUASKED_SECRET_KEY` where you deploy too, or everyone stays anonymous there. Signed-out visitors get a 401, `identity` becomes `null` and they carry on anonymously. Emails, other auth libraries and native apps are on the [identity](/docs/identity) page.
+Set `YOUASKED_SECRET_KEY` where you deploy too, or everyone stays anonymous there. For signed-out visitors `identity` is `null` and they carry on anonymously. Emails, other auth libraries and native apps are on the [identity](/docs/identity) page.
 
 ## Questions people ask {#questions}
 

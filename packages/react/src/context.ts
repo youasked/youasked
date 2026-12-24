@@ -86,6 +86,8 @@ export type InternalContext = {
   off: boolean;
   /** Sample requests because there's no key yet, on the developer's own computer. */
   keyless: boolean;
+  /** Tells the app that the sheet or the page of requests is on screen. */
+  opened: () => void;
 };
 
 export const YouAskedContext = createContext<InternalContext | null>(null);

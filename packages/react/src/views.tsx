@@ -21,11 +21,13 @@ type NavProps = { route: Route; setRoute: (r: Route) => void; onClose?: () => vo
 
 /** Renders the current screen. Shared by the overlay sheet and the embedded page. */
 export function Navigator(props: NavProps) {
+  const { keyless, opened } = useInternal();
+  useEffect(opened, [opened]);
   return (
     <>
       <Screen {...props} />
       {/* Only ever seen by the developer, on their own computer, so it isn't one of the words an app can translate. */}
-      {useInternal().keyless && (
+      {keyless && (
         <p className="ya-keyless">
           Sample requests. Run <code>npx youasked init</code> to connect.
         </p>

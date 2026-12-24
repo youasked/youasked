@@ -209,7 +209,7 @@ import { signUser } from "@youasked/react/server";
 
 export async function GET() {
   const user = await getCurrentUser(); // the app's own auth, returning { id } or null
-  if (!user) return Response.json(null, { status: 401 });
+  if (!user) return Response.json(null);
   const signature = await signUser(process.env.YOUASKED_SECRET_KEY!, user.id);
   return Response.json({ user, signature }, { headers: { "cache-control": "private, no-store" } });
 }
@@ -224,8 +224,10 @@ On any other backend, the signature is `HMAC-SHA256(secretKey, userId)` as hex, 
 **Client:** fetch the identity once the user is known and pass it in:
 
 ```tsx
-<YouAsked appKey={key} user={identity?.user} signature={identity?.signature} ready={loaded} trigger="none">
+<YouAsked appKey={key} user={identity?.user} signature={identity?.signature} ready={loaded} onOpen={fetchIdentity} trigger="none">
 ```
+
+`onOpen` runs each time someone opens the widget. Fetch again there if people can sign in or out without a page load.
 
 React Native works the same way: fetch the identity from the app's backend with the user's session. `ready={false}` holds the widget back until it's loaded. Only pass `email` or `name` in `user` if the developer agreed the team may see them.
 

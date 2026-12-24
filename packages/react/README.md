@@ -72,14 +72,14 @@ import { signUser } from "@youasked/react/server";
 
 export async function GET() {
   const user = await getCurrentUser(); // your auth
-  if (!user) return Response.json(null, { status: 401 });
+  if (!user) return Response.json(null);
   const signature = await signUser(process.env.YOUASKED_SECRET_KEY!, user.id);
   return Response.json({ user, signature }, { headers: { "cache-control": "private, no-store" } });
   // To have YouAsked email them when it ships: signUser(secret, user.id, user.email), and pass the same email in `user`.
 }
 ```
 
-Then pass `user={identity?.user} signature={identity?.signature} ready={loaded}` to `<YouAsked>`. Never put `YOUASKED_SECRET_KEY` in client code.
+Then fetch it and pass `user={identity?.user} signature={identity?.signature} ready={loaded}` to `<YouAsked>`. If people can sign in or out without a page load, fetch it again in `onOpen`. Never put `YOUASKED_SECRET_KEY` in client code.
 
 ## Theming
 

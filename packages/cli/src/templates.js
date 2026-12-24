@@ -18,7 +18,7 @@ export function providerComponent(o) {
   const lines = [];
   if (o.next) lines.push('"use client";', "");
   lines.push(
-    o.identity ? 'import { useEffect, useState, type ReactNode } from "react";' : 'import type { ReactNode } from "react";',
+    o.identity ? 'import { useCallback, useEffect, useState, type ReactNode } from "react";' : 'import type { ReactNode } from "react";',
     'import { YouAsked } from "@youasked/react";',
   );
   if (o.identity) lines.push('import type { YouAskedUser } from "@youasked/react";');
@@ -35,12 +35,13 @@ export function providerComponent(o) {
     lines.push(
       "  const [identity, setIdentity] = useState<Identity | null | undefined>(undefined);",
       "",
-      "  useEffect(() => {",
+      "  const ask = useCallback(() => {",
       '    fetch("/api/youasked/identity")',
       "      .then((r) => (r.ok ? r.json() : null))",
       "      .then(setIdentity)",
-      "      .catch(() => setIdentity(null));",
+      "      .catch(() => setIdentity((last) => last ?? null));",
       "  }, []);",
+      "  useEffect(ask, [ask]);",
       "",
     );
   }
@@ -50,7 +51,7 @@ export function providerComponent(o) {
   if (o.apiExpr) lines.push(prop("apiUrl", o.apiExpr));
   if (o.accent) lines.push(`      appearance={{ accent: ${JSON.stringify(o.accent)} }}`);
   if (!o.floating) lines.push('      trigger="none"');
-  if (o.identity) lines.push("      user={identity?.user}", "      signature={identity?.signature}", "      ready={identity !== undefined}");
+  if (o.identity) lines.push("      user={identity?.user}", "      signature={identity?.signature}", "      ready={identity !== undefined}", "      onOpen={ask} // again, because signing in or out doesn't always reload the page");
   lines.push("    >", "      {children}", "    </YouAsked>", "  );", "}", "");
   const code = lines.join("\n");
   return o.ts ? code : forJs(code);
@@ -78,7 +79,7 @@ ${(auth?.body ?? ["return null;"]).map((l) => `  ${l}`).join("\n")}
 // The signature is made here, on your server, so nobody can vote or post as someone else.
 export async function GET() {
   const user = await getCurrentUser();
-  if (!user) return Response.json(null, { status: 401 });
+  if (!user) return Response.json(null);
   const signature = await signUser(process.env.YOUASKED_SECRET_KEY!, user.id);
   return Response.json({ user, signature }, { headers: { "cache-control": "private, no-store" } });
 }
@@ -100,7 +101,7 @@ async function getCurrentUser(req: NextApiRequest): Promise<{ id: string; email?
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const user = await getCurrentUser(req);
-  if (!user) return res.status(401).json(null);
+  if (!user) return res.json(null);
   const signature = await signUser(process.env.YOUASKED_SECRET_KEY!, user.id);
   res.status(200).json({ user, signature });
 }

@@ -7,7 +7,7 @@ export const ENTRIES: Entry[] = [
   {
     date: "2026-12-24",
     title: "One command, whatever your site is made with",
-    body: "npx youasked init now sets up Django, Rails, Laravel, Phoenix, Symfony, ASP.NET, Flask, FastAPI, Express, Spring Boot, Go, PHP, WordPress themes, Jekyll, Hugo, Eleventy and plain HTML, with one line in the page your others are built from. Vue, Svelte, Angular, Nuxt and Astro are done for you as well. When your server writes the page, it can say who's signed in right in that line, and the docs have the code for each. The publishable key now goes in the code, so a deploy works without setting anything. Sites that swap pages without reloading, like Turbo, Livewire and htmx, never get a second widget or lose the first.",
+    body: "npx youasked init now sets up Django, Rails, Laravel, Phoenix, Symfony, ASP.NET, Flask, FastAPI, Express, Spring Boot, Go, PHP, WordPress themes, Jekyll, Hugo, Eleventy and plain HTML, with one line in the page your others are built from. Expo, Vue, Svelte, Angular, Nuxt, Astro and TanStack Start are done for you as well. When your server writes the page, it can say who's signed in right in that line, and the docs have the code for each. The publishable key now goes in the code, so a deploy works without setting anything. Sites that swap pages without reloading, like Turbo, Livewire and htmx, never get a second widget or lose the first.",
     tags: ["New", "Web"],
   },
   {
@@ -31,7 +31,7 @@ export const ENTRIES: Entry[] = [
   {
     date: "2026-12-24",
     title: "The installer shows you first, and wires up sign-in",
-    body: "npx youasked init now recognises Supabase, Clerk, Better Auth and Auth.js, and writes the route that tells YouAsked who is signed in. Add --dry-run to see exactly what it would send and change, or --keys-only to wire it up yourself. npx youasked doctor --send checks everything with a real test request, then removes it. Made your app on the website first? Your browser hands over its secret key with one tap, so nobody pastes it into a chat. The install guide is now an ordinary page at youasked.dev/install, so any assistant can read it.",
+    body: "npx youasked init now recognises Supabase, Clerk, Better Auth and Auth.js, and writes the route that tells YouAsked who is signed in. Someone who signs in without a page load is recognised as soon as they open the widget. Add --dry-run to see exactly what it would send and change, or --keys-only to wire it up yourself. npx youasked doctor --send checks everything with a real test request, then removes it. Made your app on the website first? Your browser hands over its secret key with one tap, so nobody pastes it into a chat. The install guide is now an ordinary page at youasked.dev/install, so any assistant can read it.",
     tags: ["Improved", "Agents"],
   },
   {
