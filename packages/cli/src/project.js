@@ -1,14 +1,20 @@
 // Looking at the project: what framework, which package manager, where files go.
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { findPages } from "./pages.js";
 
 /**
- * @typedef {"next-app" | "next-pages" | "vite" | "remix" | "cra" | "expo" | "web" | "ios" | "android" | "unknown"} Kind
+ * `site` is a website without a front-end framework we have a package for: a server's templates, or plain pages.
+ * @typedef {"next-app" | "next-pages" | "vite" | "remix" | "cra" | "expo" | "web" | "site" | "ios" | "android" | "unknown"} Kind
  * @typedef {{
  *   cwd: string, kind: Kind, label: string, pkg: any, ts: boolean, src: boolean, sdk: string,
  *   pm: "npm" | "pnpm" | "yarn" | "bun", envFile: string,
  *   keyVar: string, secretVar: string, apiVar: string, keyExpr: string, apiExpr: string,
+ *   site?: Site,
  * }} Project
+ * `served`: this folder is what the web server hands out, so nothing secret may be in it.
+ * @typedef {{ id: string, served: boolean, separate: boolean, pages: import("./pages.js").Page[] }} Site
  */
 
 export const exists = (/** @type {string} */ p) => fs.existsSync(p);
@@ -97,6 +103,155 @@ export function detectProject(/** @type {string} */ cwd) {
   return { cwd, kind, label, pkg, ts, src, sdk, pm: detectPm(cwd, pkg), secretVar: "YOUASKED_SECRET_KEY", ...vars };
 }
 
+/**
+ * What this folder is, whatever it's written in. Rails, Laravel and Django often keep a package.json for their styles or
+ * a bit of Vue; what people see still comes from a template of theirs, so that's where the widget goes.
+ * @returns {Project | null}
+ */
+export function detect(/** @type {string} */ cwd) {
+  const js = detectProject(cwd);
+  if (js && !["unknown", "web", "vite", "cra"].includes(js.kind)) return js;
+  const site = detectSite(cwd, js?.pkg);
+  if (js && js.kind !== "unknown") return site && (site.certain || (js.kind === "web" && !webEntry(js))) ? site.project : js;
+  // The root of a monorepo has pages somewhere below, and they belong to one of its apps.
+  if (js && !site?.certain && appsBelow(cwd).length) return js;
+  if (site?.certain) return site.project;
+  return detectNative(cwd) ?? site?.project ?? js;
+}
+
+/**
+ * Where a Vue, Svelte, Angular, SvelteKit, Nuxt or Astro app starts in the browser, or null when we can't tell.
+ * @returns {{ file: string, how: "module" | "plugin" | "pages" } | null}
+ */
+export function webEntry(/** @type {Project} */ p) {
+  const first = (/** @type {string[]} */ names) => firstExisting(p.cwd, names);
+  if (p.label === "Nuxt") {
+    const config = first(["nuxt.config.ts", "nuxt.config.js", "nuxt.config.mjs"]);
+    const src = config && /\bsrcDir\s*:\s*["']([\w./-]+)["']/.exec(read(path.join(p.cwd, config)))?.[1];
+    const dir = src ? src.replace(/^\.?\/|\/$/g, "") : first(["app/app.vue", "app/pages", "app/layouts", "app/components"]) ? "app" : "";
+    return { file: `${dir ? `${dir}/` : ""}plugins/youasked.client.ts`, how: "plugin" };
+  }
+  if (p.label === "SvelteKit") return { file: first(["src/hooks.client.ts", "src/hooks.client.js"]) ?? `src/hooks.client.${p.ts ? "ts" : "js"}`, how: "module" };
+  if (p.label === "Astro") return findPages(p.cwd, undefined, /\.astro$/).some((x) => x.closes) ? { file: "", how: "pages" } : null;
+  if (p.label === "Angular") return first(["src/main.ts"]) ? { file: "src/main.ts", how: "module" } : null;
+  const html = first(["index.html", "src/index.html"]);
+  const tag = html && [...read(path.join(p.cwd, html)).matchAll(/<script\b[^>]*>/gi)].map((m) => m[0]).find((t) => /type=["']?module/i.test(t) && /\bsrc=/i.test(t));
+  const src = tag && /\bsrc=["']?([^"'\s>]+)/i.exec(tag)?.[1].replace(/^\.?\//, "");
+  return src && /\.[cm]?[jt]sx?$/.test(src) && exists(path.join(p.cwd, src)) ? { file: src, how: "module" } : null;
+}
+
+/**
+ * Frameworks that write their own pages, first fit wins. `certain` ones are websites even before there's a page to see.
+ * `skip` are folders with pages that aren't theirs to edit.
+ * @type {{ id: string, label: string, certain?: boolean, skip?: RegExp, is: (d: Folder) => unknown }[]}
+ */
+const SITES = [
+  { id: "extension", label: "a browser extension", certain: true, is: (d) => d.text("manifest.json").includes('"manifest_version"') },
+  { id: "wordpress", label: "WordPress", certain: true, skip: /^plugins$/, is: (d) => d.has("wp-config.php") || d.has("wp-content") || /^[ \t*]*Theme Name:/im.test(d.text("style.css")) },
+  { id: "laravel", label: "Laravel", certain: true, is: (d) => d.has("artisan") },
+  { id: "django", label: "Django", certain: true, is: (d) => d.has("manage.py") },
+  { id: "rails", label: "Rails", certain: true, is: (d) => d.has("config/routes.rb") || d.has("bin/rails") },
+  { id: "phoenix", label: "Phoenix", certain: true, is: (d) => /:phoenix\b/.test(d.text("mix.exs")) },
+  { id: "symfony", label: "Symfony", certain: true, is: (d) => d.has("bin/console") && d.text("composer.json").includes('"symfony/') },
+  { id: "aspnet", label: "ASP.NET", certain: true, is: (d) => d.names.some((n) => /\.(cs|fs|vb)proj$/.test(n) && /Microsoft\.NET\.Sdk\.(Web|BlazorWebAssembly)/.test(d.text(n))) },
+  { id: "jekyll", label: "Jekyll", certain: true, is: (d) => d.has("_config.yml") || d.has("_config.yaml") },
+  { id: "hugo", label: "Hugo", certain: true, skip: /^(themes|public|resources)$/, is: (d) => ["hugo.toml", "hugo.yaml", "hugo.json", "config/_default"].some(d.has) || (d.has("config.toml") && d.has("archetypes")) },
+  { id: "eleventy", label: "Eleventy", certain: true, is: (d) => "@11ty/eleventy" in d.deps },
+  { id: "flask", label: "Flask", is: (d) => /\bflask\b/i.test(d.python()) },
+  { id: "fastapi", label: "FastAPI", is: (d) => /\bfastapi\b/i.test(d.python()) },
+  { id: "python", label: "Python", is: (d) => d.python() },
+  { id: "go", label: "Go", is: (d) => d.has("go.mod") },
+  { id: "rust", label: "Rust", is: (d) => d.has("Cargo.toml") },
+  { id: "spring", label: "Spring Boot", is: (d) => /org\.springframework\.boot/.test(d.text("pom.xml") + d.text("build.gradle") + d.text("build.gradle.kts")) },
+  { id: "java", label: "Java", is: (d) => ["pom.xml", "build.gradle", "build.gradle.kts"].some(d.has) },
+  { id: "vapor", label: "Vapor", is: (d) => /vapor\/vapor/.test(d.text("Package.swift")) },
+  { id: "php", label: "PHP", is: (d) => d.has("composer.json") || d.names.some((n) => n.endsWith(".php")) },
+  { id: "express", label: "Express", is: (d) => "express" in d.deps },
+  { id: "node", label: "Node", is: (d) => ["fastify", "koa", "hono", "@hapi/hapi", "ejs", "pug", "nunjucks", "handlebars"].some((n) => n in d.deps) },
+];
+
+/** @typedef {{ names: string[], deps: Record<string, string>, has: (rel: string) => boolean, text: (rel: string) => string, python: () => string }} Folder */
+
+/** @returns {Folder} */
+function folder(/** @type {string} */ cwd, /** @type {any} */ pkg) {
+  /** @type {string[]} */
+  let names = [];
+  try {
+    names = fs.readdirSync(cwd);
+  } catch {
+    // Nothing we can read here, so nothing we can recognise.
+  }
+  const text = (/** @type {string} */ rel) => {
+    try {
+      return read(path.join(cwd, rel));
+    } catch {
+      return "";
+    }
+  };
+  return {
+    names,
+    deps: { ...pkg?.dependencies, ...pkg?.devDependencies },
+    has: (rel) => exists(path.join(cwd, rel)),
+    text,
+    python: () => names.filter((n) => /^(requirements.*\.txt|pyproject\.toml|Pipfile|setup\.py|(app|main|server|wsgi)\.py)$/.test(n)).map(text).join("\n"),
+  };
+}
+
+/** @returns {{ project: Project, certain: boolean } | null} */
+function detectSite(/** @type {string} */ cwd, /** @type {any} */ pkg = null) {
+  // Somebody's whole home folder isn't a site, and looking through it would take a while.
+  if (cwd === os.homedir() || cwd === path.parse(cwd).root) return null;
+  const d = folder(cwd, pkg);
+  const found = SITES.find((s) => s.is(d));
+  // An app of its own in a folder below keeps its pages: it gets set up from there.
+  const pages = findPages(cwd, (dir) => Boolean(found?.skip?.test(path.basename(dir))) || !["unknown", undefined].includes(detectProject(dir)?.kind));
+  const docs = pages.filter((p) => p.closes > 0);
+  const plain = !found && docs.some((p) => /^(public\/|www\/|site\/|src\/|web\/|htdocs\/|html\/|docs\/|app\/)?[^/]+$/.test(p.rel));
+  if (!found?.certain && !(found ? docs.length : plain)) return null;
+
+  const separate = !found || found.id === "php";
+  const site = {
+    id: found?.id ?? "html",
+    served: found?.id === "wordpress" || (separate && d.names.some((n) => /^index\.(html?|php)$/i.test(n))) || (!found && docs.some((p) => !p.rel.includes("/"))),
+    separate,
+    pages,
+  };
+  return {
+    certain: Boolean(found?.certain),
+    project: {
+      cwd,
+      kind: "site",
+      label: found?.label ?? "a plain HTML site",
+      pkg: { name: pkg?.name ?? path.basename(cwd) },
+      ts: false,
+      src: false,
+      sdk: "",
+      pm: "npm",
+      envFile: site.served ? homeEnvFor(taggedKeys(pages)[0]) : ".env",
+      keyVar: "YOUASKED_KEY",
+      secretVar: "YOUASKED_SECRET_KEY",
+      apiVar: "YOUASKED_API_URL",
+      keyExpr: "",
+      apiExpr: "",
+      site,
+    },
+  };
+}
+
+/** The publishable keys written into these pages, without repeats. */
+export const taggedKeys = (/** @type {import("./pages.js").Page[]} */ pages) => [...new Set(pages.map((p) => p.key).filter(Boolean))];
+
+const homeDir = () => path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), "youasked");
+
+/**
+ * The keys of a site whose own folder is public. They're kept in your home folder instead, in a file named after the
+ * publishable key, which is written in the pages. "" when there's no key yet.
+ */
+export const homeEnvFor = (/** @type {string | undefined} */ key) => (key ? path.join(homeDir(), `${key.replace(/^ya_pub_/, "")}.env`) : "");
+
+/** A file as people would write it: relative to the project, or from ~ when it's outside. */
+export const shown = (/** @type {string} */ file) => (path.isAbsolute(file) && file.startsWith(os.homedir() + path.sep) ? `~${file.slice(os.homedir().length)}` : file);
+
 /** The apps in a monorepo's usual folders, for when `init` is run at its root. */
 export function appsBelow(/** @type {string} */ cwd) {
   /** @type {{ dir: string, label: string }[]} */
@@ -109,8 +264,11 @@ export function appsBelow(/** @type {string} */ cwd) {
       continue;
     }
     for (const d of names) {
-      const p = detectProject(path.join(cwd, group, d.name));
-      if (p && p.kind !== "unknown") out.push({ dir: group === "." ? d.name : `${group}/${d.name}`, label: p.label });
+      const dir = path.join(cwd, group, d.name);
+      const js = detectProject(dir);
+      const site = js && js.kind !== "unknown" ? null : detectSite(dir, js?.pkg);
+      const p = site?.certain ? site.project : js && js.kind !== "unknown" ? js : detectNative(dir);
+      if (p) out.push({ dir: group === "." ? d.name : `${group}/${d.name}`, label: p.label });
     }
   }
   return out.slice(0, 8);
@@ -129,7 +287,11 @@ export function detectNative(/** @type {string} */ cwd) {
     return null;
   }
   const ios = names.some((n) => n.endsWith(".xcodeproj") || n.endsWith(".xcworkspace")) || names.includes("Package.swift");
-  const android = names.some((n) => /^(settings|build)\.gradle(\.kts)?$/.test(n));
+  // Servers in Java and Kotlin use Gradle too.
+  const android =
+    names.some((n) => /^(settings|build)\.gradle(\.kts)?$/.test(n)) &&
+    (exists(path.join(cwd, "app/src/main/AndroidManifest.xml")) ||
+      ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts", "app/build.gradle", "app/build.gradle.kts", "gradle/libs.versions.toml"].some((f) => exists(path.join(cwd, f)) && /com\.android|plugins\.android/.test(read(path.join(cwd, f)))));
   if (!ios && !android) return null;
   const kind = ios ? "ios" : "android";
   const xcode = names.find((n) => n.endsWith(".xcodeproj"));
@@ -151,6 +313,12 @@ export function detectNative(/** @type {string} */ cwd) {
     apiExpr: "",
   });
 }
+
+/** Any other folder, for `init --keys-only`: it makes the app and says what to paste. @returns {Project} */
+export const unrecognised = (/** @type {string} */ cwd) => ({
+  cwd, kind: "unknown", label: "", pkg: { name: path.basename(cwd) }, ts: false, src: false, sdk: "", pm: "npm",
+  envFile: ".env", keyVar: "YOUASKED_KEY", secretVar: "YOUASKED_SECRET_KEY", apiVar: "YOUASKED_API_URL", keyExpr: "", apiExpr: "",
+});
 
 /** First existing file out of the candidates (relative to cwd), or null. */
 export function firstExisting(/** @type {string} */ cwd, /** @type {string[]} */ candidates) {
@@ -184,9 +352,10 @@ export function readEnv(/** @type {string} */ file, /** @type {string[]} */ uniq
 }
 
 /** The claim link `init` saved as a comment next to the keys, if it's still there. */
-export function savedClaimLink(/** @type {string} */ cwd) {
-  for (const f of [".env.local", ".env"]) {
-    const m = exists(path.join(cwd, f)) && /https?:\/\/\S+\/claim\?token=\S+/.exec(read(path.join(cwd, f)));
+export function savedClaimLink(/** @type {Project} */ p) {
+  for (const f of [".env.local", ".env", ...(p.envFile ? [p.envFile] : [])]) {
+    const abs = path.resolve(p.cwd, f);
+    const m = exists(abs) && /https?:\/\/\S+\/claim\?token=\S+/.exec(read(abs));
     if (m) return m[0];
   }
   return "";

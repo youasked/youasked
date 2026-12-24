@@ -243,7 +243,9 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
     const { title, body } = splitMessage(message);
     try {
       const attachments = await Promise.all(attached.map((s) => client.upload(s.blob).then((a) => a.id)));
-      const context = { path: location.pathname, topic: route.topic };
+      // A page opened from a file has the whole folder path as its address, and that's nobody's business.
+      const path = location.protocol === "file:" ? location.pathname.replace(/^.*\//, "/") : location.pathname;
+      const context = { path, topic: route.topic };
       const [request] = await Promise.all([
         client.create({ title, body, attachments, context, credit: credited, ...(isPrivate ? { private: true } : {}) }),
         new Promise((r) => setTimeout(r, 650)),

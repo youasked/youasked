@@ -91,8 +91,8 @@ function lastWhatsNew(key: string | null): number {
 
 let saidKeyless = false;
 
-/** The same addresses test mode counts as development. */
-const onThisComputer = () => /^(localhost|127\.0\.0\.1|\[::1\])$|\.(localhost|local)$/.test(location.hostname);
+/** The same addresses test mode counts as development. An HTML file opened with a double-click has no address at all. */
+const onThisComputer = () => location.protocol === "file:" || /^(localhost|127\.0\.0\.1|\[::1\])$|\.(localhost|local)$/.test(location.hostname);
 
 function coveredBy(news: WhatsNew | null, n: Notice): boolean {
   return n.kind === "shipped" && Boolean(news?.items.some((i) => i.id === n.requestId));
@@ -141,7 +141,8 @@ export function YouAsked({
     [demo, appName, appKey, apiUrl, userId, userEmail, userName, signature, appVersion],
   );
   const whatsNewKey = demo ? null : `youasked:whats-new:${appKey}:${userId ?? "anon"}`;
-  const body = useBody();
+  const layer = useRef<HTMLDivElement>(null);
+  const body = useBody(layer);
   const [route, setRoute] = useState<Route | null>(null);
   const [config, setConfig] = useState<Config | null>(null);
   // Until somebody claims the app it only works on localhost; elsewhere the widget stays out of the way.
@@ -339,7 +340,7 @@ export function YouAsked({
       {children}
       {body &&
         createPortal(
-          <div className="ya-scope" data-ya-mode={tokens?.mode} data-ya-skip="" style={scopeStyle}>
+          <div ref={layer} className="ya-scope" data-ya-mode={tokens?.mode} data-ya-skip="" style={scopeStyle}>
             {trigger === "floating" && !capture && (
               <Launcher
                 position={position}
@@ -433,9 +434,9 @@ function findPageIcon(): string | null {
 
 /**
  * The page's <body>, once it's there. Astro's and Turbo's page transitions put a new one in and tidy <head> without a
- * reload, so the widget moves across and brings its styles.
+ * reload, so the widget moves across and brings its styles. htmx and Blazor empty the one that's there: back in it goes.
  */
-function useBody() {
+function useBody(layer: { current: HTMLElement | null }) {
   const [body, setBody] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const look = () => {
@@ -448,6 +449,20 @@ function useBody() {
     observer.observe(document.documentElement, { childList: true });
     return () => observer.disconnect();
   }, []);
+  useEffect(() => {
+    if (!body) return;
+    let last = 0;
+    const observer = new MutationObserver(() => {
+      const el = layer.current;
+      // Not twice in a row, so we never fight with something that wants it gone.
+      if (!el || el.isConnected || !body.isConnected || Date.now() - last < 100) return;
+      last = Date.now();
+      injectStyles();
+      body.appendChild(el);
+    });
+    observer.observe(body, { childList: true });
+    return () => observer.disconnect();
+  }, [body, layer]);
   return body;
 }
 

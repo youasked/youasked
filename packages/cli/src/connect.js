@@ -2,9 +2,10 @@
 import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import http from "node:http";
+import fs from "node:fs";
 import path from "node:path";
 import { DEFAULT_API } from "./api.js";
-import { detectNative, detectProject, ensureIgnored, readEnv, upsertEnv } from "./project.js";
+import { detect, ensureIgnored, homeEnvFor, readEnv, shown, taggedKeys, upsertEnv } from "./project.js";
 import { bad, bold, cyan, dim, ok, say, warn } from "./ui.js";
 
 const SECRET = "YOUASKED_SECRET_KEY";
@@ -87,7 +88,7 @@ export async function connect({ api, dashboard, cwd, file = ".env.local", public
   });
   await /** @type {Promise<void>} */ (new Promise((a, b) => (server.once("error", b), server.listen(0, "127.0.0.1", () => a()))));
   const { port } = /** @type {import("node:net").AddressInfo} */ (server.address());
-  const q = new URLSearchParams({ port: String(port), state, challenge, folder: path.basename(cwd).slice(0, 60), file, ...(publicKey ? { app: publicKey.replace(/^ya_pub_/, "") } : {}), ...(from === "init" ? { for: "init" } : {}) });
+  const q = new URLSearchParams({ port: String(port), state, challenge, folder: path.basename(cwd).slice(0, 60), file: shown(file), ...(publicKey ? { app: publicKey.replace(/^ya_pub_/, "") } : {}), ...(from === "init" ? { for: "init" } : {}) });
   const link = `${dashboard}/connect-cli?${q}`;
   say(from === "init" ? `  Opening your browser to save the app's secret key here. Tap Connect.` : `  This folder isn't connected to YouAsked yet. Opening your browser: pick the app and tap Connect.`);
   say(`  ${dim("If it didn't open:")} ${cyan(link)}\n`);
@@ -98,9 +99,10 @@ export async function connect({ api, dashboard, cwd, file = ".env.local", public
   signal?.addEventListener("abort", quit, { once: true });
   try {
     const { key, name } = await result;
-    ensureIgnored(cwd, file);
-    upsertEnv(path.join(cwd, file), { [SECRET]: key });
-    ok(`Connected to ${name}. The key is in ${file}, which git ignores.\n`);
+    if (path.isAbsolute(file)) fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    else ensureIgnored(cwd, file);
+    upsertEnv(path.resolve(cwd, file), { [SECRET]: key });
+    ok(`Connected to ${name}. The key is in ${shown(file)}, ${path.isAbsolute(file) ? "outside your website's folder" : "which git ignores"}.\n`);
     return key;
   } finally {
     clearTimeout(timer);
@@ -112,12 +114,13 @@ export async function connect({ api, dashboard, cwd, file = ".env.local", public
 /** `youasked connect`: saves the app's secret key in this project, for signed-in users, `doctor --send` and your agent. */
 export async function connectCommand({ flags, cwd }) {
   const api = String(flags.api || process.env.YOUASKED_API_URL || DEFAULT_API).replace(/\/$/, "");
-  const project = detectProject(cwd) ?? detectNative(cwd);
-  const file = project?.envFile ?? ".env.local";
+  const project = detect(cwd);
+  const file = project?.envFile || ".env.local";
   say(`\n${bold("YouAsked")} ${dim("· connect this folder")}`);
   try {
+    if (project?.site?.served && !project.envFile) throw new Error(`These pages don't have the widget yet. Run ${cyan("npx youasked init")} first.`);
     if (findKey([cwd])) return ok(`This folder already has a secret key. ${cyan("npx youasked doctor")} checks it.\n`);
-    if (!canConnect()) throw new Error(`No browser here. Make a key on the app's Install page and put it in ${file} as ${SECRET}. Keep it out of git.`);
+    if (!canConnect()) throw new Error(`No browser here. Make a key on the app's Install page and put it in ${shown(file)} as ${SECRET}. Keep it out of git.`);
     const dashboard = await dashboardOf(api);
     if (!dashboard) throw new Error(`Couldn't reach ${api}. Check your connection and try again.`);
     const publicKey = findPublicKey([cwd], ENV_FILES);
@@ -154,8 +157,11 @@ export async function secretFor({ api, cwd, file, publicKey }) {
 /** The app's public key, if this project already has the widget: it tells the dashboard which app to suggest. */
 export function findPublicKey(/** @type {string[]} */ dirs, /** @type {string[]} */ files) {
   for (const d of dirs) for (const f of files) for (const v of Object.values(readEnv(path.join(d, f)))) if (/^ya_pub_\w+$/.test(v)) return v;
-  return undefined;
+  return dirs.map(inPages).find(Boolean);
 }
+
+/** The key written in a site's pages, or undefined. */
+const inPages = (/** @type {string} */ dir) => taggedKeys(detect(dir)?.site?.pages ?? [])[0];
 
 const ENV_FILES = [".env.local", ".env", ".env.development.local", ".env.development", ".dev.vars"];
 
@@ -163,6 +169,11 @@ function findKey(/** @type {string[]} */ dirs) {
   if (process.env.YOUASKED_SECRET_KEY) return process.env.YOUASKED_SECRET_KEY;
   for (const d of dirs) for (const f of ENV_FILES) {
     const v = readEnv(path.join(d, f)).YOUASKED_SECRET_KEY;
+    if (v) return v;
+  }
+  for (const d of dirs) {
+    const outside = homeEnvFor(inPages(d));
+    const v = outside && readEnv(outside).YOUASKED_SECRET_KEY;
     if (v) return v;
   }
   return "";

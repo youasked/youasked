@@ -2,22 +2,23 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DEFAULT_API, checkMode, checkSecretKey, roundTrip } from "./api.js";
-import { detectProject, exists, hasDependency, read, readEnv, savedClaimLink } from "./project.js";
+import { detect, exists, hasDependency, read, readEnv, savedClaimLink, shown, unrecognised } from "./project.js";
 import { bad, bold, cyan, dim, ok, say, warn } from "./ui.js";
+import { findPolicy } from "./wire.js";
 
-/** Env values from the project's env files, then the real environment. */
-function loadKeys(/** @type {import("./project.js").Project} */ p) {
-  const files = [".env.local", ".env", ".env.development.local", ".env.development"].map((f) => readEnv(path.join(p.cwd, f)));
-  const get = (/** @type {string} */ name) => process.env[name] || files.map((f) => f[name]).find(Boolean) || "";
+/** Env values from the project's env files, then the real environment. A site carries its publishable key in its pages. */
+function loadKeys(/** @type {import("./project.js").Project} */ p, /** @type {string} */ written) {
+  const files = [".env.local", ".env", ".env.development.local", ".env.development", ...(p.envFile ? [p.envFile] : [])].map((f) => readEnv(path.resolve(p.cwd, f)));
+  const get = (/** @type {string} */ name) => process.env[name] || files.map((f) => f[name]).find(Boolean) || (name === p.keyVar ? written : "");
   return { get };
 }
 
 export async function doctor({ flags, cwd }) {
   const api = String(flags.api || process.env.YOUASKED_API_URL || DEFAULT_API).replace(/\/$/, "");
-  const p = detectProject(cwd);
+  const p = detect(cwd) ?? (exists(path.join(cwd, ".env")) ? unrecognised(cwd) : null);
   say(`\n${bold("YouAsked doctor")}`);
   if (!p) {
-    bad("No package.json here. Run this from your project's root.");
+    bad("Nothing here that I recognise. Run this in the root of your project.");
     process.exitCode = 1;
     return;
   }
@@ -25,27 +26,35 @@ export async function doctor({ flags, cwd }) {
   let sendable = false;
   const fail = (/** @type {string} */ m) => (failures++, bad(m));
 
-  const { get } = loadKeys(p);
+  const wired = findWiring(p);
+  const { get } = loadKeys(p, wired?.key ?? "");
   const pub = get(p.keyVar);
   const sec = get(p.secretVar);
   const customApi = get(p.apiVar);
   const target = String(flags.api || customApi || process.env.YOUASKED_API_URL || api).replace(/\/$/, "");
+  const inCode = p.kind === "site" || p.kind === "web" || p.kind === "ios" || p.kind === "android";
+  const keysAt = shown(p.envFile);
 
-  if (pub.startsWith("ya_pub_")) ok(`${p.keyVar} is set`);
-  else fail(`${p.keyVar} is missing. Run ${cyan("npx youasked init")} or add it to ${p.envFile}.`);
+  if (pub.startsWith("ya_pub_")) ok(wired?.key === pub ? `The publishable key is in ${wired.file}` : `${p.keyVar} is set`);
+  else fail(`${p.keyVar} is missing. Run ${cyan("npx youasked init")}${p.envFile ? ` or add it to ${keysAt}` : ""}.`);
+  if (inCode && wired?.key && pub && wired.key !== pub) fail(`${wired.file} has a different publishable key than ${keysAt}. Keep the one for this app.`);
 
   if (sec.startsWith("ya_sec_")) ok(`${p.secretVar} is set`);
+  else if (p.site?.served) say(`  ${dim("No secret key here, and these pages don't need one.")}`);
   else warn(`${p.secretVar} is not set. Signed-in users and your agent need it: ${cyan("npx youasked connect")} saves it.`);
 
   // The widget package for this kind of project: @youasked/react, @youasked/react-native or @youasked/js.
-  if (hasDependency(p, p.sdk)) {
-    ok(`${p.sdk} is in package.json`);
-    if (!exists(path.join(cwd, "node_modules", ...p.sdk.split("/")))) warn("…but isn't in node_modules yet. Run your package manager's install.");
-  } else fail(`${p.sdk} isn't installed. Run ${cyan(`${p.pm} ${p.pm === "npm" ? "install" : "add"} ${p.sdk}`)}.`);
+  if (p.sdk.startsWith("@")) {
+    if (hasDependency(p, p.sdk)) {
+      ok(`${p.sdk} is in package.json`);
+      if (!installed(cwd, p.sdk)) warn("…but isn't in node_modules yet. Run your package manager's install.");
+    } else if (!wired) fail(`${p.sdk} isn't installed. Run ${cyan(`${p.pm} ${p.pm === "npm" ? "install" : "add"} ${p.sdk}`)}.`);
+  }
 
-  const wired = findWiring(cwd);
-  if (wired) ok(`The widget is wired up in ${wired}`);
-  else warn("Couldn't find <YouAsked> or <FeatureRequests> in your source. Is it added to your layout?");
+  if (wired) ok(`The widget is in ${wired.file}${wired.more ? ` and ${wired.more} more` : ""}`);
+  else warn(`Couldn't find the widget in your ${p.kind === "site" ? "pages" : "code"}. ${LOOKED_FOR[p.kind] ?? LOOKED_FOR.unknown}`);
+  const policy = p.kind === "expo" || p.kind === "ios" || p.kind === "android" ? "" : findPolicy(p);
+  if (policy) warn(`${policy} sets a Content-Security-Policy. If the widget doesn't show, allow it there: ${cyan("https://youasked.dev/docs/troubleshooting#csp")}`);
 
   const team = sec ? await checkSecretKey(target, sec) : null;
   if (pub) {
@@ -54,7 +63,7 @@ export async function doctor({ flags, cwd }) {
     else if (mode === "test") {
       ok(`${target} accepts your publishable key.`);
       // The server knows the link too, for when it got lost from the env file.
-      const claim = (team && team.claimUrl) || savedClaimLink(cwd);
+      const claim = (team && team.claimUrl) || savedClaimLink(p);
       warn(`The app is in ${bold("test mode")}: it works on localhost and in dev builds only. ${claim ? "To turn it on for your users, open this link and sign in. Your first app is free." : `Turn it on for your users at ${cyan("https://app.youasked.dev")}`}`);
       if (claim) say(`    ${cyan(claim)}`);
     } else if (mode === "invalid") fail(`${target} rejected your publishable key. Is it from a different server?`);
@@ -69,7 +78,7 @@ export async function doctor({ flags, cwd }) {
   }
 
   if (flags.send) {
-    if (!pub || !sendable) fail("Can't send a test request until both keys work.");
+    if (!pub || !sendable) fail(sec ? "Can't send a test request until both keys work." : `Can't send a test request without the secret key, which is how it gets read back and removed. ${cyan("npx youasked connect")} saves it.`);
     else {
       const r = await roundTrip(target, pub, sec);
       if (r.ok) ok("A test request went through, reached your inbox and was removed again.");
@@ -82,26 +91,59 @@ export async function doctor({ flags, cwd }) {
   if (failures) process.exitCode = 1;
 }
 
-/** Looks through the usual source folders for the provider. */
-function findWiring(/** @type {string} */ cwd) {
-  const stack = ["app", "src", "pages", "components"].map((d) => path.join(cwd, d)).filter(exists);
+/** In this folder's node_modules, or a parent's in a monorepo. */
+function installed(/** @type {string} */ cwd, /** @type {string} */ name) {
+  for (let dir = cwd; ; dir = path.dirname(dir)) {
+    if (exists(path.join(dir, "node_modules", ...name.split("/")))) return true;
+    if (dir === path.dirname(dir)) return false;
+  }
+}
+
+/** @type {Record<string, string>} */
+const LOOKED_FOR = {
+  site: "I looked for a script tag with @youasked/js.",
+  web: 'I looked for an import of "@youasked/js".',
+  ios: "I looked for YouAsked.configure(appKey:) in your Swift files.",
+  android: "I looked for YouAsked.configure(…) in your Kotlin files.",
+  unknown: "I looked for <YouAsked> and <FeatureRequests>.",
+};
+
+/** What the widget looks like in each kind of project. @type {[RegExp, RegExp][]} */
+const MARKS = [
+  [/\.(tsx|jsx|js|ts|mjs|mts)$/, /<YouAsked[\s>]|<FeatureRequests[\s>]|["']@youasked\/js["']/],
+  [/\.(vue|svelte|astro)$/, /["'/]@youasked\/js\b|\bdata-app-key\s*=/],
+  [/\.swift$/, /\bYouAsked\.configure\(/],
+  [/\.(kt|java)$/, /\bYouAsked\.configure\(/],
+];
+const SKIP = /^(node_modules|dist|build|out|Pods|DerivedData|vendor|\..*)$/;
+
+/**
+ * Where the widget is, and the publishable key if it's written there.
+ * @returns {{ file: string, key: string, more: number } | null}
+ */
+function findWiring(/** @type {import("./project.js").Project} */ p) {
+  const tagged = (p.site?.pages ?? []).filter((x) => x.tagged);
+  if (tagged.length) return { file: tagged[0].rel, key: tagged.find((x) => x.key)?.key ?? "", more: tagged.length - 1 };
+  const queue = [p.cwd];
   let seen = 0;
-  while (stack.length && seen < 2000) {
-    const dir = /** @type {string} */ (stack.pop());
+  for (let i = 0; i < queue.length && seen < 4000; i++) {
     let entries;
     try {
-      entries = /** @type {import("node:fs").Dirent[]} */ (fs.readdirSync(dir, { withFileTypes: true }));
+      entries = /** @type {import("node:fs").Dirent[]} */ (fs.readdirSync(queue[i], { withFileTypes: true }));
     } catch {
       continue;
     }
     for (const e of entries) {
-      if (e.name === "node_modules" || e.name.startsWith(".")) continue;
-      const full = path.join(dir, e.name);
-      if (e.isDirectory()) stack.push(full);
-      else if (/\.(tsx|jsx|js|ts)$/.test(e.name)) {
-        seen++;
-        if (/<YouAsked[\s>]|<FeatureRequests[\s>]/.test(read(full))) return path.relative(cwd, full);
+      const full = path.join(queue[i], e.name);
+      if (e.isDirectory()) {
+        if (!SKIP.test(e.name)) queue.push(full);
+        continue;
       }
+      const mark = MARKS.find(([file]) => file.test(e.name));
+      if (!mark || fs.statSync(full).size > 500_000) continue;
+      seen++;
+      const code = read(full);
+      if (mark[1].test(code)) return { file: path.relative(p.cwd, full), key: /["'](ya_pub_[\w-]+)["']/.exec(code)?.[1] ?? "", more: 0 };
     }
   }
   return null;

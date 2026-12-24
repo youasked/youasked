@@ -11,8 +11,12 @@ export const green = wrap(32, 39);
 export const yellow = wrap(33, 39);
 export const cyan = wrap(36, 39);
 
-// A diff or error can include a key copied from user code.
-export const say = (/** @type {string} */ s = "") => console.log(s.replace(/ya_(?:pub|sec)_[\w-]+/g, "[redacted]"));
+let ownKey = "";
+/** The app's own publishable key is made to be public, so the code we print for pasting can carry it. */
+export const showKey = (/** @type {string} */ key) => (ownKey = key.startsWith("ya_pub_") ? key : "");
+
+// A diff or error can include a key copied from user code. Those stay out of the terminal.
+export const say = (/** @type {string} */ s = "") => console.log(s.replace(/ya_(?:pub|sec)_[\w-]+/g, (key) => (key === ownKey ? key : "[redacted]")));
 export const ok = (/** @type {string} */ s) => say(`  ${green("✓")} ${s}`);
 export const warn = (/** @type {string} */ s) => say(`  ${yellow("!")} ${s}`);
 export const bad = (/** @type {string} */ s) => say(`  ${red("✗")} ${s}`);

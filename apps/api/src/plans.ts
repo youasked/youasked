@@ -65,6 +65,8 @@ export const TEST_MODE_USERS = 25;
  */
 export function isDevClient(headers: { get(name: string): string | null }): boolean {
   const origin = headers.get("origin");
+  // An HTML file opened with a double-click says "null", and so does a sandboxed preview. The cap on people covers the rest.
+  if (origin === "null") return true;
   if (origin) return isLocalOrigin(origin);
   return headers.get("x-youasked-dev") === "1";
 }

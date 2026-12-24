@@ -12,7 +12,7 @@ import { detectAuth } from "../src/auth.js";
 import { canConnect } from "../src/connect.js";
 import { parseJsonc, wrapOnce } from "../src/init.js";
 import { findLook } from "../src/look.js";
-import { detectProject } from "../src/project.js";
+import { detect, detectProject } from "../src/project.js";
 
 const BIN = fileURLToPath(new URL("../bin/youasked.js", import.meta.url));
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "youasked-cli-"));
@@ -72,7 +72,7 @@ function snapshot(dir) {
 function run(cwd, args, { open = false, env: more = {}, tap } = {}) {
   calls = [];
   return new Promise((resolve) => {
-    const env = { ...process.env, CI: "", SSH_CONNECTION: "", DISPLAY: ":0", YOUASKED_NO_BROWSER: "1", YOUASKED_API_URL: api, NO_COLOR: "1", ...more };
+    const env = { ...process.env, XDG_CONFIG_HOME: path.join(root, "home"), CI: "", SSH_CONNECTION: "", DISPLAY: ":0", YOUASKED_NO_BROWSER: "1", YOUASKED_API_URL: api, NO_COLOR: "1", ...more };
     const p = spawn(process.execPath, [BIN, ...args], { cwd, env, stdio: [open ? "pipe" : "ignore", "pipe", "pipe"] });
     let out = "";
     /** @type {Response | undefined} */
@@ -228,6 +228,235 @@ test("doctor --send goes the whole way round and cleans up", async () => {
   assert.equal(sent.body.private, true);
   assert.equal(sent.headers["x-youasked-anon"], "youasked-doctor");
   assert.deepEqual(calls.filter((c) => c.url.includes("req_1")).map((c) => c.method), ["GET", "DELETE"]);
+});
+
+const TAG = '<script src="https://cdn.jsdelivr.net/npm/@youasked/js" data-app-key="ya_pub_abc" data-label="Ask us"';
+const doc = (inside = "") => `<!doctype html>\n<html>\n  <head><title>Site</title></head>\n  <body>\n    <main>${inside}</main>\n  </body>\n</html>\n`;
+/** The document with the tag where it belongs, and nothing else changed. */
+const tagged = (/** @type {string} */ html, extra = "") => html.replace("\n  </body>", `\n    ${TAG}${extra} data-api-url="${api}" defer></script>\n  </body>`);
+
+test("any website: one line in the page the others are built from, and nothing else", async () => {
+  /** @type {Record<string, [string, string, Record<string, any>]>} */
+  const sites = {
+    django: ["Django", "templates/base.html", { "manage.py": "", "blog/templates/blog/post.html": "{% extends 'base.html' %}", "templates/404.html": doc(), "templates/landing.html": doc(), "venv/lib/x/admin/base.html": doc() }],
+    rails: ["Rails", "app/views/layouts/application.html.erb", { "config/routes.rb": "", "package.json": { devDependencies: { esbuild: "1" } }, "app/views/layouts/mailer.html.erb": doc(), "public/404.html": doc(), "public/406-unsupported-browser.html": doc() }],
+    laravel: ["Laravel", "resources/views/layouts/app.blade.php", { artisan: "", "package.json": { devDependencies: { vite: "7", "laravel-vite-plugin": "2" } }, "resources/views/layouts/guest.blade.php": doc(), "resources/views/welcome.blade.php": doc(), "vendor/x/layout.blade.php": doc() }],
+    inertia: ["Laravel", "resources/views/app.blade.php", { artisan: "", "package.json": { dependencies: { react: "19", vite: "7" } }, "resources/js/app.tsx": "" }],
+    phoenix: ["Phoenix", "lib/shop_web/components/layouts/root.html.heex", { "mix.exs": '{:phoenix, "~> 1.8"}', "deps/phoenix/x/root.html.heex": doc() }],
+    symfony: ["Symfony", "templates/base.html.twig", { "bin/console": "", "composer.json": '{"require":{"symfony/framework-bundle":"7"}}' }],
+    flask: ["Flask", "templates/layout.html", { "app.py": "from flask import Flask", "templates/index.html": "{% extends 'layout.html' %}" }],
+    go: ["Go", "web/base.tmpl", { "go.mod": "module x", "web/home.tmpl": "{{ template }}" }],
+    spring: ["Spring Boot", "src/main/resources/templates/layout.html", { "build.gradle": 'id "org.springframework.boot"', "build/x/layout.html": doc() }],
+    express: ["Express", "views/partials/footer.ejs", { "package.json": { dependencies: { express: "5", ejs: "3" } }, "views/index.ejs": "<%- include('partials/footer') %>" }],
+    jekyll: ["Jekyll", "_layouts/default.html", { "_config.yml": "", "_layouts/post.html": "---\nlayout: default\n---", "_site/index.html": doc() }],
+    hugo: ["Hugo", "layouts/baseof.html", { "hugo.toml": "", "themes/x/layouts/baseof.html": doc(), "public/index.html": doc() }],
+    eleventy: ["Eleventy", "_includes/base.njk", { "package.json": { devDependencies: { "@11ty/eleventy": "3" } } }],
+  };
+  for (const [name, [label, layout, files]] of Object.entries(sites)) {
+    const dir = project(`site-${name}`, { ...files, [layout]: doc("{{ content }}") });
+    const before = snapshot(dir);
+    const { code, out } = await run(dir, ["init", "--yes"]);
+    assert.equal(code, 0, out);
+    assert.match(out, new RegExp(`Found ${label}\\n`), name);
+    assert.deepEqual(calls.map((c) => c.url), ["/v1/signup"]);
+    assert.equal(calls[0].body.kind, name === "inertia" ? "laravel" : name);
+    const after = snapshot(dir);
+    assert.equal(after[layout], tagged(before[layout]), name);
+    const changed = Object.keys(after).filter((f) => after[f] !== before[f]);
+    assert.deepEqual(changed.sort(), [".claude/skills/youasked/SKILL.md", ".env", ".gitignore", layout].sort(), name);
+    assert.match(after[".env"], /claim_xyz\nYOUASKED_KEY=ya_pub_abc\nYOUASKED_SECRET_KEY=ya_sec_def\n/);
+    assert.match(after[".gitignore"], /^\.env$/m);
+    assert.doesNotMatch(after[".claude/skills/youasked/SKILL.md"], /React|FeatureRequests/);
+    assert.doesNotMatch(out, /ya_sec_/);
+    // Again: the same app, and not a second tag.
+    const again = await run(dir, ["init", "--yes"]);
+    assert.equal(again.code, 0, again.out);
+    assert.ok(!calls.some((c) => c.url === "/v1/signup"));
+    assert.deepEqual(snapshot(dir), after, name);
+    const checked = await run(dir, ["doctor", "--send"]);
+    assert.equal(checked.code, 0, checked.out);
+    assert.match(checked.out, new RegExp(`The widget is in ${layout.replace(/[.]/g, "\\.")}\\n`));
+    assert.match(checked.out, /reached your inbox and was removed again/);
+  }
+});
+
+test("ASP.NET writes the @ twice, and WordPress keeps its keys out of the website's folder", async () => {
+  const net = project("site-aspnet", { "Shop.csproj": '<Project Sdk="Microsoft.NET.Sdk.Web">', "Pages/Shared/_Layout.cshtml": doc("@RenderBody()"), "bin/Debug/_Layout.cshtml": doc() });
+  await run(net, ["init", "--yes"]);
+  assert.match(fs.readFileSync(path.join(net, "Pages/Shared/_Layout.cshtml"), "utf8"), /npm\/@@youasked\/js" data-app-key="ya_pub_abc"/);
+  const wp = project("site-theme", { "style.css": "/*\nTheme Name: Corner Shop\n*/", "footer.php": doc("<?php wp_footer(); ?>"), "functions.php": "" });
+  const { out } = await run(wp, ["init", "--yes"]);
+  assert.match(out, /Found WordPress/);
+  assert.ok(fs.readFileSync(path.join(wp, "footer.php"), "utf8").includes(TAG));
+  assert.deepEqual(Object.keys(snapshot(wp)).sort(), ["footer.php", "functions.php", "style.css"]);
+});
+
+test("plain pages: every one of them, byte for byte, with the keys outside the folder", async () => {
+  fs.rmSync(path.join(root, "home"), { recursive: true, force: true });
+  const latin = Buffer.from("<body>\r\n\t<p>Caf\u00e9 \u00a3</p>\r\n</body>\r\n", "latin1");
+  const dir = project("site-html", { "index.html": doc(), "menu.html": "<body><p>one line</p></body>", "404.html": doc(), "part.html": "<p>no body here</p>", "shop/index.html": doc(), "app.js": "" });
+  fs.writeFileSync(path.join(dir, "about.html"), latin);
+  const { code, out } = await run(dir, ["init", "--yes", "--name", "Corner Shop"]);
+  assert.equal(code, 0, out);
+  assert.match(out, /Found a plain HTML site/);
+  assert.equal(calls[0].body.kind, "html");
+  const line = `${TAG} data-api-url="${api}" defer></script>`;
+  assert.equal(fs.readFileSync(path.join(dir, "about.html"), "latin1"), latin.toString("latin1").replace("</p>\r\n", `</p>\r\n\t${line}\r\n`));
+  const files = snapshot(dir);
+  assert.equal(files["menu.html"], `<body><p>one line</p>${line}</body>`);
+  assert.equal(files["shop/index.html"], tagged(doc()));
+  assert.equal(files["404.html"], doc());
+  assert.equal(files["part.html"], "<p>no body here</p>");
+  // What's in this folder is on the web, so there's no key file, no notes and no .gitignore in it.
+  assert.deepEqual(Object.keys(files).sort(), ["404.html", "about.html", "app.js", "index.html", "menu.html", "part.html", "shop/index.html"]);
+  const kept = path.join(root, "home/youasked/abc.env");
+  assert.match(fs.readFileSync(kept, "utf8"), /claim_xyz\n# These keys belong to .*site-html\nYOUASKED_KEY=ya_pub_abc\nYOUASKED_SECRET_KEY=ya_sec_def\n/);
+  if (process.platform !== "win32") assert.equal(fs.statSync(kept).mode & 0o777, 0o600);
+  const checked = await run(dir, ["doctor", "--send"]);
+  assert.equal(checked.code, 0, checked.out);
+  // A page added later gets it too.
+  fs.writeFileSync(path.join(dir, "new.html"), doc());
+  await run(dir, ["init", "--yes"]);
+  assert.ok(!calls.some((c) => c.url === "/v1/signup"));
+  assert.deepEqual(snapshot(dir), { ...files, "new.html": tagged(doc()) });
+});
+
+test("plain pages in a sandbox that keeps us out of the home folder: the widget still goes in", async () => {
+  const dir = project("site-sandbox", { "index.html": doc() });
+  fs.writeFileSync(path.join(root, "locked"), "");
+  const { code, out } = await run(dir, ["init", "--yes"], { env: { XDG_CONFIG_HOME: path.join(root, "locked") } });
+  assert.equal(code, 0, out);
+  assert.match(out, /isn't saved/);
+  assert.match(out, /claim_xyz/);
+  assert.equal(fs.readFileSync(path.join(dir, "index.html"), "utf8"), tagged(doc()));
+  const checked = await run(dir, ["doctor"], { env: { XDG_CONFIG_HOME: path.join(root, "locked") } });
+  assert.equal(checked.code, 0, checked.out);
+});
+
+test("when it can't tell which page, it changes none and gives the line to paste", async () => {
+  const two = project("site-two", { "manage.py": "", "shop/templates/base.html": doc(), "blog/templates/base.html": doc() });
+  const before = snapshot(two);
+  const { out } = await run(two, ["init", "--yes"]);
+  assert.match(out, /Put this line just before <\/body>.*usually templates\/base\.html.*I found .*templates\/base\.html/);
+  assert.ok(out.includes(TAG));
+  for (const f of ["shop/templates/base.html", "blog/templates/base.html"]) assert.equal(snapshot(two)[f], before[f]);
+  const none = project("site-none", { "manage.py": "" });
+  assert.ok((await run(none, ["init", "--yes"])).out.includes(TAG));
+  const ext = project("site-extension", { "manifest.json": { manifest_version: 3 }, "popup.html": doc() });
+  const said = await run(ext, ["init", "--yes"]);
+  assert.match(said.out, /can't load scripts from the web/);
+  assert.match(said.out, /<script src="youasked\.js" data-app-key="ya_pub_abc"/);
+  assert.equal(snapshot(ext)["popup.html"], doc());
+});
+
+test("a different app's key in the pages stops it before anything is sent", async () => {
+  const dir = project("site-conflict", { "manage.py": "", "templates/base.html": tagged(doc()), ".env": "YOUASKED_KEY=ya_pub_other\nYOUASKED_SECRET_KEY=ya_sec_other\n" });
+  const { code, out } = await run(dir, ["init", "--yes"]);
+  assert.equal(code, 1);
+  assert.match(out, /different YouAsked keys/);
+  assert.equal(calls.length, 0);
+  const checked = await run(dir, ["doctor"]);
+  assert.equal(checked.code, 1);
+  assert.match(checked.out, /templates\/base\.html has a different publishable key than \.env/);
+  assert.doesNotMatch(checked.out, /ya_pub_other|ya_sec_/);
+});
+
+test("says what a Content-Security-Policy has to allow, and ignores one that's commented out", async () => {
+  const strict = project("site-strict", { "package.json": { dependencies: { express: "5", helmet: "8" } }, "server.js": "app.use(helmet());", "views/layout.ejs": doc() });
+  const { out } = await run(strict, ["init", "--yes"]);
+  assert.match(out, /server\.js sets a Content-Security-Policy/);
+  assert.match(out, /script-src https:\/\/cdn\.jsdelivr\.net/);
+  const loose = project("site-loose", { "config/routes.rb": "", "config/initializers/content_security_policy.rb": "# policy.script_src :self\n# config.content_security_policy", "app/views/layouts/application.html.erb": doc() });
+  assert.doesNotMatch((await run(loose, ["init", "--yes"])).out, /Content-Security-Policy/);
+});
+
+test("the site's own colour: a class on its buttons, Tailwind from a script tag, or a kit it links to", () => {
+  const look = (/** @type {string} */ name, /** @type {Record<string, any>} */ files) => findLook(/** @type {any} */ (detect(project(`look-${name}`, files))));
+  assert.deepEqual(look("class", { "index.html": '<body><button class="play big">Go</button></body>', "style.css": ":root { --amber: #d97a12 } .play { background: var(--amber) }" }), { accent: "var(--amber)", from: "your .play style" });
+  assert.deepEqual(look("static", { "manage.py": "", "static/css/site.css": ":root { --brand: #c2410c } .button { background: var(--brand) }" }), { accent: "var(--brand)", from: "your .button style" });
+  assert.deepEqual(look("cdn", { "index.html": '<script src="https://cdn.tailwindcss.com"></script><body><a class="px-4 bg-indigo-600 text-white">Go</a></body>' }), { accent: "#4f46e5", from: "indigo-600, like your buttons" });
+  assert.deepEqual(look("cdn-own", { "index.html": `<script src="https://cdn.tailwindcss.com"></script><script>tailwind.config = { theme: { extend: { colors: { brand: '#7a2e8e' } } } }</script><body><button class="bg-brand text-white">Go</button></body>` }), { accent: "#7a2e8e", from: "brand, like your buttons" });
+  assert.deepEqual(look("rails", { "config/routes.rb": "", "app/assets/tailwind/application.css": '@import "tailwindcss";', "app/views/posts/_form.html.erb": '<%= form.submit class: "rounded-md px-3.5 bg-blue-600 hover:bg-blue-500 text-white" %>' }), { accent: "var(--color-blue-600)", from: "blue-600, like your buttons" });
+  assert.deepEqual(look("bootstrap", { "index.html": '<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"><body></body>' }), { follows: "Bootstrap's main colour" });
+  assert.equal(look("none", { "index.html": "<body><button>Go</button></body>" }), null);
+});
+
+test("Vue, Svelte, Angular, Nuxt and Astro: started where the app starts, in the file's own style", async () => {
+  const note = "// Feature requests: people ask and vote here, and hear when what they asked for ships. This key is made to be public.\n";
+  const call = () => `youasked.init({ appKey: "ya_pub_abc", label: "Ask us", apiUrl: "${api}" });`;
+  const single = (/** @type {string} */ s) => s.replace(/"/g, "'").replace(/;$/, "");
+  const index = '<body><div id="app"></div><script type="module" src="/src/main.ts"></script></body>';
+  /** @type {Record<string, [Record<string, any>, string, () => string]>} */
+  const apps = {
+    vue: [{ "package.json": { dependencies: { vue: "3" }, devDependencies: { vite: "7" } }, "index.html": index, "src/main.ts": "import { createApp } from 'vue'\nimport App from './App.vue'\n\ncreateApp(App).mount('#app')\n" }, "src/main.ts", () => `import { createApp } from 'vue'\nimport App from './App.vue'\nimport youasked from '@youasked/js'\n\ncreateApp(App).mount('#app')\n\n${note}${single(call())}\n`],
+    svelte: [{ "package.json": { devDependencies: { svelte: "5", vite: "7" } }, "index.html": index, "src/main.ts": 'import { mount } from "svelte";\nconst app = mount(App, {});\nexport default app;\n' }, "src/main.ts", () => `import { mount } from "svelte";\nimport youasked from "@youasked/js";\nconst app = mount(App, {});\nexport default app;\n\n${note}${call()}\n`],
+    plain: [{ "package.json": { devDependencies: { vite: "7" } }, "index.html": '<body><script type="module" src="./main.js"></script></body>', "main.js": "function init() {}\ninit();\n" }, "main.js", () => `import youasked from "@youasked/js";\n\nfunction init() {}\ninit();\n\n${note}${call()}\n`],
+    angular: [{ "package.json": { dependencies: { "@angular/core": "21" } }, "tsconfig.json": {}, "src/index.html": "<body></body>", "src/main.ts": "import { App } from './app/app';\n\nbootstrapApplication(App);\n" }, "src/main.ts", () => `import { App } from './app/app';\nimport youasked from '@youasked/js';\n\nbootstrapApplication(App);\n\n${note}${call().replace(/"/g, "'")}\n`],
+    kit: [{ "package.json": { devDependencies: { "@sveltejs/kit": "2", svelte: "5", vite: "7", typescript: "5" } }, "src/app.html": "<body></body>" }, "src/hooks.client.ts", () => `import youasked from "@youasked/js";\n\n${note}${call()}\n`],
+    nuxt: [{ "package.json": { dependencies: { nuxt: "4" } }, "nuxt.config.ts": "export default defineNuxtConfig({})", "app/app.vue": "" }, "app/plugins/youasked.client.ts", () => `import youasked from "@youasked/js";\n\n${note}export default defineNuxtPlugin(() => {\n  ${call()}\n});\n`],
+    nuxt3: [{ "package.json": { dependencies: { nuxt: "3" } }, "nuxt.config.ts": "export default defineNuxtConfig({})", "app.vue": "" }, "plugins/youasked.client.ts", () => `import youasked from "@youasked/js";\n\n${note}export default defineNuxtPlugin(() => {\n  ${call()}\n});\n`],
+    astro: [{ "package.json": { dependencies: { astro: "5" } }, "src/layouts/BaseLayout.astro": doc("<slot />"), "src/pages/index.astro": "<BaseLayout />" }, "src/layouts/BaseLayout.astro", () => doc("<slot />").replace("\n  </body>", `\n    <script>\n      import youasked from "@youasked/js";\n      ${call()}\n    </script>\n  </body>`)],
+  };
+  for (const [name, [files, entry, want]] of Object.entries(apps)) {
+    const dir = project(`web-${name}`, files);
+    const { code, out } = await run(dir, ["init", "--yes", "--no-install"]);
+    assert.equal(code, 0, out);
+    assert.equal(snapshot(dir)[entry], want(), name);
+    const after = snapshot(dir);
+    await run(dir, ["init", "--yes", "--no-install"]);
+    assert.deepEqual(snapshot(dir), after, `${name}, again`);
+    const checked = await run(dir, ["doctor"]);
+    assert.match(checked.out, new RegExp(`The widget is in ${entry.replace(/[.]/g, "\\.")}\\n`), name);
+    assert.doesNotMatch(checked.out, /Couldn't find the widget/);
+  }
+  // No starting file to be found: the script tag in index.html does the same job.
+  const odd = project("web-odd", { "package.json": { dependencies: { vue: "3", quasar: "2" } }, "index.html": doc() });
+  await run(odd, ["init", "--yes", "--no-install"]);
+  assert.ok(snapshot(odd)["index.html"].includes(TAG));
+});
+
+test("the publishable key is in the code, so a deploy works without setting anything", async () => {
+  const next = project("key-next", { "package.json": { dependencies: { next: "16", react: "19" } }, "tsconfig.json": {}, "app/layout.tsx": "export default function L({ children }) {\n  return <body>{children}</body>;\n}\n" });
+  const { out } = await run(next, ["init", "--yes", "--no-install"]);
+  assert.match(snapshot(next)["components/feature-requests.tsx"], /appKey=\{process\.env\.NEXT_PUBLIC_YOUASKED_KEY \|\| "ya_pub_abc"\}/);
+  assert.doesNotMatch(out, /When you deploy/);
+  const expo = project("key-expo", { "package.json": { dependencies: { expo: "55" } }, "tsconfig.json": {} });
+  await run(expo, ["init", "--yes", "--no-install"]);
+  assert.match(snapshot(expo)["components/FeatureRequests.tsx"], /appKey=\{process\.env\.EXPO_PUBLIC_YOUASKED_KEY \|\| "ya_pub_abc"\}/);
+});
+
+test("phone apps: the steps carry the key, and doctor finds it in the code", async () => {
+  const ios = project("ios", { "Ember.xcodeproj/project.pbxproj": "", "Ember/EmberApp.swift": "@main struct EmberApp: App {}" });
+  const { code, out } = await run(ios, ["init", "--yes"]);
+  assert.equal(code, 0, out);
+  assert.match(out, /YouAsked\.configure\(appKey: "ya_pub_abc"\)/);
+  const before = await run(ios, ["doctor"]);
+  assert.match(before.out, /Couldn't find the widget in your code. I looked for YouAsked\.configure/);
+  fs.writeFileSync(path.join(ios, "Ember/EmberApp.swift"), 'init() { YouAsked.configure(appKey: "ya_pub_abc") }');
+  const checked = await run(ios, ["doctor", "--send"]);
+  assert.equal(checked.code, 0, checked.out);
+  assert.match(checked.out, /The widget is in Ember\/EmberApp\.swift/);
+  const android = project("android", { "settings.gradle.kts": "", "app/src/main/AndroidManifest.xml": "" });
+  assert.match((await run(android, ["init", "--yes"])).out, /Found an Android project/);
+});
+
+test("folders it doesn't know: it says where to go, and keys only works anywhere", async () => {
+  const split = project("split", { "backend/manage.py": "", "frontend/package.json": { dependencies: { next: "16" } }, "README.md": "" });
+  const apart = await run(split, ["init", "--yes"]);
+  assert.equal(apart.code, 1);
+  assert.match(apart.out, /cd backend && npx youasked init {2}Django/);
+  assert.match(apart.out, /cd frontend && npx youasked init {2}Next\.js/);
+  const empty = project("empty", { "notes.txt": "" });
+  const lost = await run(empty, ["init", "--yes"]);
+  assert.equal(lost.code, 1);
+  assert.match(lost.out, /Nothing here that I recognise/);
+  assert.equal(calls.length, 0);
+  const keys = await run(empty, ["init", "--yes", "--keys-only"]);
+  assert.equal(keys.code, 0, keys.out);
+  assert.ok(keys.out.includes(TAG));
+  assert.deepEqual(Object.keys(snapshot(empty)).sort(), [".env", ".gitignore", "notes.txt"]);
+  const checked = await run(empty, ["doctor", "--send"]);
+  assert.equal(checked.code, 0, checked.out);
 });
 
 test("a monorepo root points at the app's folder and makes nothing", async () => {

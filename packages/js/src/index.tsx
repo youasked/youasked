@@ -134,7 +134,8 @@ function defineElements() {
 
 /** Any element with data-youasked-open opens the sheet when clicked; data-youasked-topic and data-youasked-draft are optional. */
 function delegateClicks() {
-  if (typeof document === "undefined") return;
+  // A script tag that runs again (see script.ts) leaves the clicks to the first copy.
+  if (typeof document === "undefined" || (window as { YouAsked?: unknown }).YouAsked) return;
   document.addEventListener("click", (e) => {
     const el = (e.target as Element | null)?.closest?.("[data-youasked-open]");
     if (!el) return;

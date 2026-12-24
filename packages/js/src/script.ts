@@ -2,6 +2,8 @@
 //
 //   <script src="https://cdn.jsdelivr.net/npm/@youasked/js"
 //           data-app-key="ya_pub_…" data-label="Ask us" data-accent="#2b4bee" defer></script>
+//
+// A page your server writes can say who's signed in right there: data-user-id and data-signature.
 import api, { init, type Options } from "./index";
 
 declare global {
@@ -11,7 +13,10 @@ declare global {
   }
 }
 
-window.YouAsked = api;
+// Sites that swap the <body> when you follow a link (Turbo, Livewire, htmx) run this tag again on every page. The first
+// copy is still on the page then, so it gets the new options instead of a second widget appearing.
+const running = window.YouAsked;
+window.YouAsked = running ?? api;
 
 const tag = document.currentScript as HTMLScriptElement | null;
 const d = tag?.dataset ?? {};
@@ -37,6 +42,8 @@ function fromTag(): Options | null {
     appName: d.appName,
     apiUrl: d.apiUrl,
     offset: n(d.offset),
+    user: d.userId ? { id: d.userId, name: d.userName || undefined, email: d.userEmail || undefined } : undefined,
+    signature: d.signature || undefined,
     nudge: d.nudge === "off" ? false : d.nudge === "on" ? true : undefined,
     // A page that signs users in later calls YouAsked.identify(); data-wait-for-user holds the widget until then.
     ready: d.waitForUser === undefined,
@@ -46,7 +53,7 @@ function fromTag(): Options | null {
 
 const start = () => {
   const opts = fromTag();
-  if (opts) init(opts);
+  if (opts) (running?.init ?? init)(opts);
 };
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
 else start();

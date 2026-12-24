@@ -44,7 +44,7 @@ export function providerComponent(o) {
       "",
     );
   }
-  lines.push("  return (", "    <YouAsked", `      appKey={${o.keyExpr}!}`);
+  lines.push("  return (", "    <YouAsked", "      // Made to be public. It's written here too, so a deploy without the env var still works.", `      appKey={${o.keyExpr}}`);
   if (o.apiExpr) lines.push(`      apiUrl={${o.apiExpr}}`);
   if (o.accent) lines.push(`      appearance={{ accent: ${JSON.stringify(o.accent)} }}`);
   if (!o.floating) lines.push('      trigger="none"');
@@ -155,7 +155,67 @@ Feature requests from our users live in YouAsked. Requests have numbers like YA-
 - See \`.claude/skills/youasked/SKILL.md\` for how to add entry points.
 `;
 
-export const skillMd = `---
+/** How to add another way in, and where the keys are, with the package this kind of project uses. */
+function waysIn(/** @type {import("./project.js").Kind} */ kind) {
+  if (kind === "site" || kind === "web") {
+    const started = kind === "site" ? "One script tag before `</body>` loads the widget and carries its settings (`data-app-key`, `data-label`, `data-accent`)." : "`youasked.init({ … })` from `@youasked/js` starts the widget once, where the app starts.";
+    const signed = kind === "site" ? "To recognise signed-in people, the server adds `data-user-id` and `data-signature` to the tag" : "To recognise signed-in people, call `youasked.identify({ id }, signature)` once you know who they are";
+    return `${started} After that, any of these work anywhere in the markup:
+
+\`\`\`html
+<a href="#" data-youasked-open>Request a feature</a>                    <!-- any link or button opens it -->
+<youasked-request-button variant="row"></youasked-request-button>      <!-- a settings-style row; "pill" and "icon" also exist -->
+<youasked-feature-card limit="3"></youasked-feature-card>              <!-- top requests with vote buttons -->
+<youasked-ask-bar></youasked-ask-bar>                                  <!-- chat-style input -->
+<youasked-board height="640px"></youasked-board>                       <!-- the whole thing inline, for a /feedback page -->
+\`\`\`
+
+${kind === "site" ? "`data-trigger=\"none\"` on the tag" : '`trigger: "none"` in `init`'} hides the button in the corner when you use these instead. All options: https://youasked.dev/docs/web
+
+${signed}. Then nobody can vote as someone else: https://youasked.dev/docs/identity
+
+The publishable key (\`ya_pub_…\`) is in the ${kind === "site" ? "page" : "code"} on purpose. The secret one is \`YOUASKED_SECRET_KEY\`, for your server and your agent. Never put it in a page or commit it.`;
+  }
+  if (kind === "ios" || kind === "android") {
+    const ios = kind === "ios";
+    return `${ios ? "`YouAsked.configure(appKey:)` runs once in the `App` init, and `.youAsked()` is on the root view." : "`YouAsked.configure(this, appKey = …)` runs once in `Application.onCreate`, and `YouAskedHost { … }` wraps the UI."} Any of these can go on any screen:
+
+\`\`\`${ios ? "swift" : "kotlin"}
+${
+  ios
+    ? `YARequestButton(.row)          // a row for settings; .icon for a toolbar
+YAFeatureCard()                // top requests with vote buttons
+YAAskAbout(topic: "charts")    // a quiet prompt next to a feature
+YouAsked.open()                // from any button of your own`
+    : `RequestButton(variant = Row)      // a row for settings; Icon for a top bar
+FeatureCard()                     // top requests with vote buttons
+AskAbout(topic = "charts")        // a quiet prompt next to a feature
+YouAsked.open()                   // from any button of your own`
+}
+\`\`\`
+
+All of them: https://youasked.dev/docs/${kind}
+
+The publishable key (\`ya_pub_…\`) is in the app on purpose. The secret one is \`YOUASKED_SECRET_KEY\`: it stays on your server and never ships in the app.`;
+  }
+  const native = kind === "expo";
+  return `The provider (\`FeatureRequests\`, in \`components/\` or wherever \`npx youasked init\` put it) wraps the app. Any of these can go anywhere inside it:
+
+\`\`\`tsx
+import { AskBar, FeatureCard, RequestButton, FeatureBoard } from "@youasked/${native ? "react-native" : "react"}";
+
+<AskBar />                          // chat-style input; good at the top of a home screen
+<FeatureCard />                     // top requests with vote buttons; good on a dashboard
+<RequestButton variant="row" />     // settings-style row ("pill" and "icon" also exist, e.g. for a header)
+<FeatureBoard />                    // the whole thing inline, for a /feedback page or a tab
+\`\`\`
+
+The button in the corner comes from the \`<YouAsked>\` provider. \`trigger="none"\` hides it when you use the ones above instead. From code: \`useYouAsked().open()\` or \`openYouAsked()\`.
+
+The publishable key (\`ya_pub_…\`) is in the provider on purpose, and in an env var that wins over it (\`${native ? "EXPO_PUBLIC_YOUASKED_KEY" : "NEXT_PUBLIC_YOUASKED_KEY\` or \`VITE_YOUASKED_KEY"}\`). The secret one is \`YOUASKED_SECRET_KEY\`. Never put it in client code or commit it.`;
+}
+
+export const skillMd = (/** @type {import("./project.js").Kind} */ kind) => `---
 name: youasked
 description: Work with YouAsked feature requests in this project. Use when the user mentions feature requests, votes, "what are users asking for", a YA-12 style number, shipping a request, or adding a "request a feature" button, ask bar or feedback page.
 ---
@@ -166,20 +226,7 @@ YouAsked collects feature requests from this app's users. They vote, and when so
 
 ## Add an entry point
 
-The provider (\`FeatureRequests\` in \`components/feature-requests\`, or wherever \`npx youasked init\` put it) already wraps the app. Any of these can go anywhere inside it:
-
-\`\`\`tsx
-import { AskBar, FeatureCard, RequestButton, FeatureBoard } from "@youasked/react";
-
-<AskBar />                          // chat-style input; good at the top of a home screen
-<FeatureCard />                     // top requests with vote buttons; good on a dashboard
-<RequestButton variant="row" />     // settings-style row ("pill" and "icon" also exist, e.g. for a header)
-<FeatureBoard />                    // the whole thing inline, for a /feedback page or a tab
-\`\`\`
-
-The floating launcher is the \`<YouAsked>\` provider itself. Pass \`trigger="none"\` to hide it when you use the inline ones. From code: \`useYouAsked().open()\` or \`openYouAsked()\`.
-
-Keys live in env vars (\`NEXT_PUBLIC_YOUASKED_KEY\` / \`VITE_YOUASKED_KEY\` for the publishable key, \`YOUASKED_SECRET_KEY\` for the secret). Never put the secret key in client code or commit it.
+${waysIn(kind)}
 
 ## Read and ship requests (MCP)
 

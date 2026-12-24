@@ -5,8 +5,10 @@ import path from "node:path";
 import { DEFAULT_API, runBy, signup, checkPublicKey } from "./api.js";
 import { detectAuth } from "./auth.js";
 import { secretFor } from "./connect.js";
+import { addImport, editFile, mode, writeNew } from "./files.js";
 import { findLook } from "./look.js";
-import { appsBelow, detectProject, detectNative, ensureIgnored, exists, firstExisting, hasDependency, installCommand, read, readEnv, upsertEnv } from "./project.js";
+import { scriptTag } from "./pages.js";
+import { appsBelow, detect, ensureIgnored, exists, firstExisting, hasDependency, homeEnvFor, installCommand, read, readEnv, shown, taggedKeys, unrecognised, upsertEnv } from "./project.js";
 import {
   AGENTS_MARKER,
   agentsSection,
@@ -18,15 +20,13 @@ import {
   providerComponent,
   skillMd,
 } from "./templates.js";
-import { bold, bad, codeBlock, cyan, dim, green, makePrompter, ok, say, showDiff, step, warn, yellow } from "./ui.js";
+import { bold, bad, codeBlock, cyan, dim, green, makePrompter, ok, say, showDiff, showKey, step, warn, yellow } from "./ui.js";
+import { addToSite, sayPolicy, wireWeb } from "./wire.js";
 
 /** @typedef {import("./project.js").Project} Project */
 /** @typedef {"floating" | "askbar" | "card" | "settings" | "page"} Entry */
 
 const posix = (/** @type {string} */ p) => p.split(path.sep).join("/");
-
-/** --dry-run: say what would happen, send nothing and write nothing. */
-let dry = false;
 
 /** Turns "my-cool_app" / "@scope/my-app" into "My Cool App". */
 function niceName(/** @type {string | undefined} */ raw) {
@@ -42,7 +42,7 @@ function niceName(/** @type {string | undefined} */ raw) {
  * @param {{ flags: Record<string, string | boolean>, cwd: string }} o
  */
 export async function init({ flags, cwd }) {
-  dry = Boolean(flags["dry-run"]);
+  const dry = (mode.dry = Boolean(flags["dry-run"]));
   const yes = Boolean(flags.yes) || dry;
   const keysOnly = Boolean(flags["keys-only"]);
   const api = String(flags.api || process.env.YOUASKED_API_URL || DEFAULT_API).replace(/\/$/, "");
@@ -51,38 +51,43 @@ export async function init({ flags, cwd }) {
 
   say(`\n${bold("YouAsked")} ${dim("· feature requests your users can vote on")}`);
 
-  const project = detectProject(cwd) ?? detectNative(cwd);
-  if (!project) {
-    bad("No package.json, Xcode project or Gradle build in this folder. Run this from the root of your project.");
-    process.exitCode = 1;
-    return;
-  }
-  const apps = project.kind === "unknown" && !keysOnly ? appsBelow(cwd) : [];
+  const found = detect(cwd);
+  const apps = (!found || found.kind === "unknown") && !keysOnly ? appsBelow(cwd) : [];
   if (apps.length) {
-    bad("This is the root of a monorepo. Run it in the folder of the app your users see:");
+    bad(`${found ? "This is the root of a monorepo" : "The project is a folder further down"}. Run it in the folder of the app your users see:`);
     for (const a of apps) say(`     ${cyan(`cd ${a.dir} && npx youasked init`)}  ${dim(a.label)}`);
     say("");
     process.exitCode = 1;
     return;
   }
-  say(`  Found ${bold(project.label)} ${dim(`(${project.pm})`)}`);
+  if (!found && !keysOnly) {
+    bad("Nothing here that I recognise. Run this in the root of your project: the folder with its package.json, manage.py, index.html, Xcode project or the like.");
+    say(`    Right folder already? ${cyan("npx youasked init --keys-only")} makes the app and prints one line to paste into your pages.\n`);
+    process.exitCode = 1;
+    return;
+  }
+  const project = found ?? unrecognised(cwd);
+  const packaged = Boolean(project.sdk) && project.kind !== "ios" && project.kind !== "android";
+  say(found ? `  Found ${bold(project.label)}${packaged ? ` ${dim(`(${project.pm})`)}` : ""}` : "  Any project works with keys only.");
   if (dry) say(`  ${dim("Dry run: nothing is sent and no file is changed.")}`);
 
-  /** @type {{ rel: string, status: "created" | "modified" | "unchanged" | "manual" }[]} */
+  /** @type {import("./files.js").Changes} */
   const changes = [];
+  let steps = 0;
+  const next = (/** @type {string} */ title) => step(`${++steps}. ${title}`);
   /** @type {string[]} */
   const manual = [];
+  let signed = false;
 
   try {
     // ------------------------------------------------------------ keys
-    step("1. Your app");
-    const envPath = path.join(cwd, project.envFile);
+    next("Your app");
     let { publicKey, secretKey } = setupKeys(project, flags, api);
     let dashboardUrl = "https://app.youasked.dev";
     let claimUrl = "";
 
     if (publicKey) {
-      if (flags.key === undefined && !(await ask.confirm(`${project.envFile} already has a YouAsked key. Keep using it?`, true))) {
+      if (flags.key === undefined && !(await ask.confirm(`${project.site && taggedKeys(project.site.pages).length ? "Your pages already have" : `${project.envFile} already has`} a YouAsked key. Keep using it?`, true))) {
         throw new Error("Setup cancelled. Check the intended app in the dashboard before retrying.");
       }
       const valid = await checkPublicKey(api, publicKey);
@@ -93,12 +98,12 @@ export async function init({ flags, cwd }) {
       if (flags.name === true) throw new Error('Pass --name with a value, like --name "Plantpal".');
       const name = typeof flags.name === "string" ? flags.name : await ask.text("App name?", niceName(project.pkg.name) || "My App");
       if (dry) {
-        say(`  Would create a free test app called ${bold(name)}. YouAsked gets that name, "${project.kind}" and "${runBy()}", and nothing about your code.`);
+        say(`  Would create a free test app called ${bold(name)}. YouAsked gets that name, "${project.site?.id ?? project.kind}" and "${runBy()}", and nothing about your code.`);
         say(`  ${dim("No account, email or card. It answers on localhost only until somebody claims it.")}`);
         publicKey = "ya_pub_new";
         secretKey = "ya_sec_new";
       } else {
-        const made = await signup(api, name, { kind: project.kind });
+        const made = await signup(api, name, { kind: project.site?.id ?? project.kind });
         publicKey = made.publicKey;
         secretKey = made.secretKey;
         dashboardUrl = made.dashboardUrl || dashboardUrl;
@@ -107,6 +112,7 @@ export async function init({ flags, cwd }) {
       }
     }
 
+    showKey(publicKey);
     const look = lookOf(project);
 
     // ------------------------------------------------------------ env + gitignore
@@ -114,42 +120,65 @@ export async function init({ flags, cwd }) {
     const vars = { [project.keyVar]: publicKey };
     if (secretKey) vars[project.secretVar] = secretKey;
     if (customApi) vars[project.apiVar] = api;
-    const envExisted = exists(envPath);
-    const { added, kept } = dry ? { added: [], kept: [] } : upsertEnv(envPath, vars, claimUrl && `YouAsked. To turn it on for your users, open this link and sign in (free, no card): ${claimUrl}`);
-    if (dry) say(`  Would write ${Object.keys(vars).join(", ")} to ${bold(project.envFile)} and keep it out of git.`);
-    if (added.length) {
-      changes.push({ rel: project.envFile, status: envExisted ? "modified" : "created" });
-      ok(`Wrote ${added.join(", ")} to ${bold(project.envFile)}`);
-    }
-    if (kept.length) ok(`${kept.join(", ")} already in ${project.envFile}, left as is`);
-    const ig = dry ? "dry" : ensureIgnored(cwd, project.envFile);
-    if (ig === "dry") {
-      // said above
-    } else if (ig !== "already") {
-      changes.push({ rel: ".gitignore", status: ig === "created" ? "created" : "modified" });
-      ok(`Added ${project.envFile} to .gitignore`);
-    } else {
-      ok(`${project.envFile} is already git-ignored`);
+    // This folder is what visitors are handed, so its keys live in the home folder. No secret, no need for a file.
+    const outside = Boolean(project.site?.served);
+    if (outside) project.envFile = secretKey ? homeEnvFor(publicKey) : "";
+    const envFile = shown(project.envFile);
+    const envPath = path.resolve(cwd, project.envFile);
+    const claimNote = claimUrl && `YouAsked. To turn it on for your users, open this link and sign in (free, no card): ${claimUrl}`;
+    if (dry) say(outside ? `  Would keep its keys in ${bold("~/.config/youasked")}, because anything in this folder ends up on your website.` : `  Would write ${Object.keys(vars).join(", ")} to ${bold(envFile)} and keep it out of git.`);
+    else if (envFile) {
+      const envExisted = exists(envPath);
+      try {
+        if (outside) fs.mkdirSync(path.dirname(envPath), { recursive: true, mode: 0o700 });
+        const { added, kept } = upsertEnv(envPath, vars, outside ? `${claimNote || "YouAsked"}\n# These keys belong to ${cwd}` : claimNote);
+        if (added.length) {
+          changes.push({ rel: envFile, status: envExisted ? "modified" : "created" });
+          ok(`Wrote ${added.join(", ")} to ${bold(envFile)}${outside ? ", because anything in this folder ends up on your website" : ""}`);
+        }
+        if (kept.length) ok(`${kept.join(", ")} already in ${envFile}, left as is`);
+      } catch (err) {
+        // A coding agent's sandbox may keep us out of the home folder. The widget works without this file.
+        if (!outside) throw err;
+        project.envFile = "";
+        secretKey = "";
+        warn(`Couldn't write to ${envFile}, so its secret key isn't saved. Nothing on your pages needs it. Make a new one in the dashboard if you ever do.`);
+      }
+      if (!outside) {
+        const ig = ensureIgnored(cwd, project.envFile);
+        if (ig !== "already") {
+          changes.push({ rel: ".gitignore", status: ig === "created" ? "created" : "modified" });
+          ok(`Added ${envFile} to .gitignore`);
+        } else ok(`${envFile} is already git-ignored`);
+      }
     }
     // An app made on the website: the dashboard gives out the publishable key only, and the other one comes last, below.
-    const needsSecret = !secretKey && flags.key !== undefined;
-    if (!secretKey && !needsSecret) warn(`No secret key here. Signed-in users and your agent need it: ${cyan("npx youasked connect")} saves it.`);
-    if (needsSecret && dry) say(`  Would open your browser once, to save the app's secret key in ${bold(project.envFile)} too.`);
+    // Plain pages have no use for it.
+    const needsSecret = !secretKey && !outside && flags.key !== undefined;
+    if (!secretKey && !needsSecret && !outside) warn(`No secret key here. Signed-in users and your agent need it: ${cyan("npx youasked connect")} saves it.`);
+    if (needsSecret && dry) say(`  Would open your browser once, to save the app's secret key in ${bold(envFile)} too.`);
 
     if (keysOnly) {
       step(dry ? "That's all it would do" : "Done");
       say(`  ${dim("Keys only: your code is untouched.")} The guide for adding the widget: ${cyan("https://youasked.dev/install")}`);
+      if (project.kind === "site" || project.kind === "unknown") {
+        say("  On any page, this line just before </body> is all it takes. The key in it is made to be public:");
+        codeBlock(scriptTag({ key: dry ? "ya_pub_…" : publicKey, accent: look && "accent" in look ? look.accent : null, api: customApi ? api : "" }));
+      }
       sayLook(project, look);
-      if (claimUrl) sayClaim(claimUrl, project.envFile);
+      if (claimUrl) sayClaim(claimUrl, envFile);
       if (needsSecret && !dry) await secretFor({ api, cwd, file: project.envFile, publicKey });
-      say(`  Check the keys and send a test request: ${cyan("npx youasked doctor --send")}\n`);
+      if (secretKey || needsSecret) say(`  Check the keys and send a test request: ${cyan("npx youasked doctor --send")}`);
+      say("");
       return;
     }
 
     // ------------------------------------------------------------ package
-    step("2. Install");
     const native = project.kind === "ios" || project.kind === "android";
-    if (native) {
+    if (project.kind !== "site") next("Install");
+    if (project.kind === "site") {
+      // Nothing to install: the script tag brings everything.
+    } else if (native) {
       say(
         project.kind === "ios"
           ? `  In Xcode: File > Add Package Dependencies, paste ${cyan("https://github.com/youasked/youasked")} and add the ${bold("YouAsked")} library.`
@@ -182,18 +211,26 @@ export async function init({ flags, cwd }) {
     }
 
     // ------------------------------------------------------------ what to add
-    const placeholder = "<publishable-key>";
-    if (!project.keyExpr || project.kind === "unknown") {
-      manual.push(`Replace ${placeholder} below with ${project.keyVar} from ${project.envFile}. Never use the secret key here.`);
-    }
-    if (project.kind === "unknown") {
-      printManual(project, placeholder, manual);
+    // The code carries the publishable key itself, so it also works where nobody set an environment variable.
+    const how = { key: dry ? "ya_pub_…" : publicKey, api: customApi ? api : "", changes, manual };
+    if (project.kind === "site") {
+      next("Your pages");
+      addToSite(project, { ...how, accent: () => accentFrom(project, look) });
+      saySite(project, manual);
+    } else if (project.kind === "unknown") {
+      next("Add it to your app");
+      warn("I don't recognise this project, so I haven't touched any code.");
+      manual.push(`Put this line just before </body> in your pages:\n\n${scriptTag(how)}`);
     } else if (project.kind === "ios" || project.kind === "android") {
-      printNative(project, placeholder, manual);
+      next("Add it to your app");
+      printNative(project, how.key, manual);
     } else if (project.kind === "web") {
-      printWeb(project, placeholder, look, manual);
+      next("Your code");
+      const accent = accentFrom(project, look);
+      if (!wireWeb(project, { ...how, accent })) printWeb(project, { ...how, accent });
+      sayWeb(project, manual);
     } else if (project.kind === "expo") {
-      step("3. Where should people ask?");
+      next("Where should people ask?");
       /** @type {string[]} */
       const entries = await ask.multi(
         "Entry points",
@@ -206,8 +243,8 @@ export async function init({ flags, cwd }) {
         ],
         ["settings", "icon"],
       );
-      step("4. Code");
-      addExpoProvider(project, { floating: entries.includes("floating"), api: customApi, look, changes, manual });
+      next("Code");
+      addExpoProvider(project, { ...how, floating: entries.includes("floating"), look });
       const rnSnippets = {
         settings: { import: "RequestButton", jsx: '<RequestButton variant="row" />', what: "settings row" },
         icon: { import: "RequestButton", jsx: '<RequestButton variant="icon" />', what: "header button" },
@@ -224,7 +261,7 @@ export async function init({ flags, cwd }) {
         `If people sign in, sign their id on your server (never in the app) and pass it in, so nobody can vote as someone else:\n\n// server: signUser(process.env.YOUASKED_SECRET_KEY, user.id) from "@youasked/react/server"\n<YouAsked appKey={…} user={{ id: userId }} signature={signature} ready={loaded}>`,
       );
     } else {
-      step("3. Where should people ask?");
+      next("Where should people ask?");
       /** @type {Entry[]} */
       const entries = await ask.multi(
         "Entry points",
@@ -249,9 +286,10 @@ export async function init({ flags, cwd }) {
         say(`  ${dim("Signed-in users need a server endpoint; see the README. Everyone is anonymous for now.")}`);
       }
 
-      step("4. Code");
-      const wired = wireProvider(project, { entries, identity, api: customApi, look, changes, manual });
+      next("Code");
+      const wired = wireProvider(project, { ...how, entries, identity, look });
       if (wired && identity) addIdentityRoute(project, changes, auth);
+      signed = Boolean(wired && identity);
       if (entries.includes("page")) addFeedbackPage(project, changes, manual);
       for (const key of /** @type {const} */ (["askbar", "card", "settings"])) {
         if (entries.includes(key)) {
@@ -261,13 +299,17 @@ export async function init({ flags, cwd }) {
       }
     }
 
+    if (!native && project.kind !== "expo" && project.site?.id !== "extension") sayPolicy(project, api, manual);
+
     // ------------------------------------------------------------ agent files
-    step("5. For your coding agent");
+    next("For your coding agent");
     const skillRel = ".claude/skills/youasked/SKILL.md";
     if (exists(path.join(cwd, skillRel))) {
       ok(`${skillRel} already there`);
+    } else if (outside && !exists(path.join(cwd, ".claude"))) {
+      say(`  ${dim("Nothing added. Anything in this folder ends up on your website.")}`);
     } else if (await ask.confirm("Add a Claude Code skill (.claude/skills/youasked) so your agent knows how to use YouAsked?", true)) {
-      writeNew(cwd, skillRel, skillMd, changes);
+      writeNew(cwd, skillRel, skillMd(project.kind), changes);
     }
     const agentsRel = firstExisting(cwd, ["AGENTS.md", "agents.md"]);
     if (agentsRel) {
@@ -307,26 +349,29 @@ export async function init({ flags, cwd }) {
       secretKey = await secretFor({ api, cwd, file: project.envFile, publicKey });
     }
     say(`\n${bold("Next")}`);
-    say(
+    let count = 0;
+    const then = (/** @type {string} */ what) => say(`  ${++count}. ${what}`);
+    then(
       project.kind === "expo"
-        ? `  1. Start the app (${cyan("npx expo start")}), open an entry point and add a request (it counts as your vote). Dev builds count as test mode.`
-        : project.kind === "ios" || project.kind === "android"
-          ? `  1. Run a debug build (it's in test mode) and tap the bubble in the corner. Add a request (it counts as your vote).`
-          : `  1. Start your dev server and look for the chat bubble in the corner. Add a request (it counts as your vote).`,
+        ? `Start the app (${cyan("npx expo start")}), open an entry point and add a request (it counts as your vote). Dev builds count as test mode.`
+        : native
+          ? "Run a debug build (it's in test mode) and tap the bubble in the corner. Add a request (it counts as your vote)."
+          : `${outside ? "Open your page in a browser, straight from the folder or on localhost," : project.kind === "site" ? "Open your site on localhost" : "Start your dev server"} and look for the button in the corner. Add a request (it counts as your vote).`,
     );
-    if (!native && secretKey) say(`     No browser to hand? ${cyan("npx youasked doctor --send")} sends a test request from here and removes it again.`);
-    if (claimUrl) sayClaim(claimUrl, project.envFile, "2. ");
-    else say(`  2. Your dashboard: ${cyan(dashboardUrl)}`);
-    say(`  3. Ship from your commits: connect GitHub in the dashboard, then write ${bold('"closes YA-12"')} in a commit or PR.`);
-    say(`  4. Let your agent read and ship requests:`);
+    if (secretKey) say(`     No browser to hand? ${cyan("npx youasked doctor --send")} sends a test request from here and removes it again.`);
+    if (claimUrl) sayClaim(claimUrl, envFile, `${++count}. `);
+    else then(`Your dashboard: ${cyan(dashboardUrl)}`);
+    if (signed) then(`When you deploy, add ${bold(project.secretVar)} from ${envFile} to your host's environment variables, so signed-in people are recognised there too.`);
+    then(`Ship from your commits: connect GitHub in the dashboard, then write ${bold('"closes YA-12"')} in a commit or PR.`);
+    then("Let your agent read and ship requests:");
     // Works as pasted: the key is read from the env file, so it never shows up on screen. Windows shells can't do
     // that, so they get the hosted server, which signs in instead. So does anyone without the key here.
     say(
       process.platform === "win32" || !secretKey
         ? `     ${cyan("claude mcp add --transport http youasked https://api.youasked.dev/mcp")} ${dim(claimUrl ? "then /mcp to sign in, once the app is claimed" : "then /mcp to sign in")}`
-        : `     ${cyan(`claude mcp add youasked -e YOUASKED_SECRET_KEY="$(sed -n 's/^${project.secretVar}=//p' ${project.envFile} | tr -d '"')" -- npx -y @youasked/mcp`)}`,
+        : `     ${cyan(`claude mcp add youasked -e YOUASKED_SECRET_KEY="$(sed -n 's/^${project.secretVar}=//p' ${envFile} | tr -d '"')" -- npx -y @youasked/mcp`)}`,
     );
-    say(`  5. Something off? ${cyan("npx youasked doctor")}\n`);
+    then(`Something off? ${cyan("npx youasked doctor")}\n`);
   } catch (err) {
     bad(err instanceof Error ? err.message : String(err));
     process.exitCode = 1;
@@ -339,7 +384,7 @@ export async function init({ flags, cwd }) {
 function sayClaim(/** @type {string} */ url, /** @type {string} */ envFile, n = "") {
   say(`  ${n}Turning it on for your users is the developer's step: open this link and sign in. It's free and needs no card.`);
   say(`     ${cyan(url)}`);
-  say(`     ${dim(`Until then the widget answers on localhost only. The link is saved in ${envFile} too.`)}`);
+  say(`     ${dim(`Until then the widget answers on your own computer only.${envFile ? ` The link is saved in ${envFile} too.` : " Keep the link: nobody else has it."}`)}`);
 }
 
 /** Resolve one unambiguous setup before any request or file change. Never copy shell keys into files. */
@@ -349,7 +394,14 @@ function setupKeys(/** @type {Project} */ p, /** @type {Record<string, string | 
   const apiNames = [apiVar];
   if (p.kind === "expo" || p.kind.startsWith("next-")) apiNames.push(apiVar.replace(/_URL$/, ""));
   const names = [keyVar, secretVar, ...apiNames];
-  const saved = readEnv(path.join(p.cwd, envFile), names);
+  const saved = envFile ? readEnv(path.resolve(p.cwd, envFile), names) : {};
+  // A site carries its publishable key in the pages themselves.
+  const tagged = taggedKeys(p.site?.pages ?? []);
+  if (tagged.length > 1) throw new Error("Your pages use more than one YouAsked key. Keep the one for this app, then run this again.");
+  if (tagged.length) {
+    saved[keyVar] ??= tagged[0];
+    if (saved[keyVar] !== tagged[0]) throw new Error(`Your pages and ${envFile} have different YouAsked keys. Keep the one for this app, then run this again.`);
+  }
   const pub = saved[keyVar];
   const sec = saved[secretVar];
 
@@ -397,57 +449,6 @@ function installLine(/** @type {Project} */ p) {
 }
 
 // ---------------------------------------------------------------- writing files
-
-/** Writes a file that must not exist yet. If it does, leaves it alone. */
-function writeNew(cwd, rel, content, changes) {
-  const abs = path.join(cwd, rel);
-  if (exists(abs)) {
-    const same = read(abs) === content;
-    changes.push({ rel, status: "unchanged" });
-    (same ? ok : warn)(same ? `${rel} is already set up` : `${rel} already exists, left alone`);
-    return same;
-  }
-  changes.push({ rel, status: "created" });
-  if (dry) {
-    say(`  Would create ${bold(rel)}`);
-    return true;
-  }
-  fs.mkdirSync(path.dirname(abs), { recursive: true });
-  fs.writeFileSync(abs, content);
-  ok(`Created ${bold(rel)}`);
-  return true;
-}
-
-/** Applies `edit` to a file and shows what changed. Returns false if it declined (nothing written). */
-function editFile(cwd, rel, edit, changes) {
-  const abs = path.join(cwd, rel);
-  const before = read(abs);
-  const after = edit(before);
-  if (after === null) return false;
-  if (after === before) {
-    changes.push({ rel, status: "unchanged" });
-    ok(`${rel} already set up`);
-    return true;
-  }
-  if (!dry) fs.writeFileSync(abs, after);
-  changes.push({ rel, status: "modified" });
-  if (dry) say(`  Would edit ${bold(rel)}`);
-  else ok(`Edited ${bold(rel)}`);
-  showDiff(before, after);
-  return true;
-}
-
-/** Adds an import after the last existing one (or at the top, under a directive). */
-export function addImport(code, line) {
-  if (code.includes(line)) return code;
-  const re = /^import\s[^;]*?['"][^'"]+['"];?[ \t]*$/gm;
-  let end = -1;
-  for (const m of code.matchAll(re)) end = m.index + m[0].length;
-  if (end >= 0) return `${code.slice(0, end)}\n${line}${code.slice(end)}`;
-  const directive = /^\s*(['"])use (?:client|server)\1;?[ \t]*\n/.exec(code);
-  const at = directive ? directive[0].length : 0;
-  return `${code.slice(0, at)}${line}\n${at ? "" : "\n"}${code.slice(at)}`;
-}
 
 /** Wraps the one place `target` appears. Returns null if it appears zero or several times. */
 export function wrapOnce(code, target, open = "<FeatureRequests>", close = "</FeatureRequests>") {
@@ -497,7 +498,7 @@ function lookOf(/** @type {Project} */ p) {
 /** For whoever adds the widget by hand: how to make it match. */
 function sayLook(/** @type {Project} */ p, /** @type {import("./look.js").Look | null} */ look) {
   if (p.kind === "ios" || p.kind === "android" || p.kind === "unknown") return;
-  const pass = (/** @type {string} */ c) => cyan(p.kind === "web" ? `appearance: { accent: "${c}" }` : `appearance={{ accent: "${c}" }}`);
+  const pass = (/** @type {string} */ c) => cyan(p.kind === "site" ? `data-accent="${c}"` : p.kind === "web" ? `appearance: { accent: "${c}" }` : `appearance={{ accent: "${c}" }}`);
   if (look && "follows" in look) say(`  It picks up ${look.follows} by itself, so it matches your app.`);
   else if (look) say(`  Your app's main colour looks like ${look.accent} ${dim(`(${look.from})`)}. So that the widget matches, add ${pass(look.accent)}`);
   else say(`  The widget is blue until you give it your main button's colour: ${pass("#…")}`);
@@ -509,7 +510,7 @@ function accentFrom(/** @type {Project} */ p, /** @type {import("./look.js").Loo
     sayLook(p, look);
     return null;
   }
-  if (dry) say(`  Would match your app's main colour: ${look.accent} ${dim(`(${look.from})`)}`);
+  if (mode.dry) say(`  Would match your app's main colour: ${look.accent} ${dim(`(${look.from})`)}`);
   else ok(`Matched your app's main colour: ${look.accent} ${dim(`(${look.from})`)}`);
   return look.accent;
 }
@@ -520,7 +521,7 @@ function accentFrom(/** @type {Project} */ p, /** @type {import("./look.js").Loo
  * Creates the provider component and wraps the app in it.
  * @returns {boolean} whether the app is now wrapped
  */
-function wireProvider(/** @type {Project} */ p, { entries, identity, api, look, changes, manual }) {
+function wireProvider(/** @type {Project} */ p, { key, entries, identity, api, look, changes, manual }) {
   const { cwd, kind } = p;
   const floating = entries.includes("floating");
   const jsx = (/** @type {string} */ ts, /** @type {string} */ js) => (p.ts ? ts : js);
@@ -556,8 +557,8 @@ function wireProvider(/** @type {Project} */ p, { entries, identity, api, look, 
   const ext = plan.host ? (/\.tsx?$/.test(plan.host) ? "tsx" : "jsx") : jsx("tsx", "jsx");
   const compRel = `${plan.dir}/feature-requests.${ext}`;
   const source = providerComponent({
-    keyExpr: p.keyExpr,
-    apiExpr: api ? p.apiExpr : null,
+    keyExpr: `${p.keyExpr} || "${key}"`,
+    apiExpr: api ? `${p.apiExpr} || "${api}"` : null,
     ts: ext === "tsx",
     next: kind === "next-app",
     identity,
@@ -603,11 +604,11 @@ function wireProvider(/** @type {Project} */ p, { entries, identity, api, look, 
 }
 
 /** Expo: a FeatureRequests wrapper the root layout uses. Editing the root layout is left to the developer, since layouts vary too much to edit safely. */
-function addExpoProvider(/** @type {Project} */ p, { floating, api, look, changes, manual }) {
+function addExpoProvider(/** @type {Project} */ p, { key, floating, api, look, changes, manual }) {
   const dir = exists(path.join(p.cwd, "src")) ? "src/components" : "components";
   const rel = `${dir}/FeatureRequests.${p.ts ? "tsx" : "jsx"}`;
-  const props = [`appKey={${p.keyExpr}${p.ts ? "!" : ""}}`, `trigger="${floating ? "floating" : "none"}"`];
-  if (api) props.push(`apiUrl={${p.apiExpr}}`);
+  const props = [`appKey={${p.keyExpr} || "${key}"}`, `trigger="${floating ? "floating" : "none"}"`];
+  if (api) props.push(`apiUrl={${p.apiExpr} || "${api}"}`);
   const accent = accentFrom(p, look);
   if (accent) props.push(`appearance={{ accent: ${JSON.stringify(accent)} }}`);
   const typed = p.ts ? ": { children: React.ReactNode }" : "";
@@ -617,6 +618,7 @@ function addExpoProvider(/** @type {Project} */ p, { floating, api, look, change
     `import { YouAsked } from "@youasked/react-native";
 
 // Feature requests: people ask and vote inside the app, and hear when what they asked for ships.
+// The key is made to be public. It's written here so store builds have it too, where .env.local never goes.
 export function FeatureRequests({ children }${typed}) {
   return <YouAsked ${props.join(" ")}>{children}</YouAsked>;
 }
@@ -638,7 +640,7 @@ function addIdentityRoute(/** @type {Project} */ p, changes, /** @type {import("
     writeNew(p.cwd, rel, identityRouteApp(p.ts, auth, from), changes);
     if (auth) {
       const how = `recognised through ${auth.name}${auth.file ? ` (${auth.file})` : ""}`;
-      if (dry) say(`  Signed-in people would be ${how}`);
+      if (mode.dry) say(`  Signed-in people would be ${how}`);
       else ok(`Signed-in people are ${how}`);
       return;
     }
@@ -660,57 +662,51 @@ function addFeedbackPage(/** @type {Project} */ p, changes, /** @type {string[]}
   }
 }
 
-/** For projects we don't recognise: no guessing, just what to paste. */
 /** Native iOS and Android: the publishable key is safe in the app; the secret stays on your server. */
-function printNative(/** @type {Project} */ p, /** @type {string} */ publicKey, /** @type {string[]} */ manual) {
-  step("3. Add it to your app");
+function printNative(/** @type {Project} */ p, /** @type {string} */ key, /** @type {string[]} */ manual) {
   if (p.kind === "ios") {
     manual.push(
-      `Configure once and add the modifier to your root view:\n\nimport YouAsked\n\n@main struct MyApp: App {\n    init() { YouAsked.configure(appKey: "${publicKey}") }\n    var body: some Scene {\n        WindowGroup { ContentView().youAsked() }\n    }\n}`,
+      `Configure once and add the modifier to your root view:\n\nimport YouAsked\n\n@main struct MyApp: App {\n    init() { YouAsked.configure(appKey: "${key}") }\n    var body: some Scene {\n        WindowGroup { ContentView().youAsked() }\n    }\n}`,
       `Put entry points where people already look: YARequestButton(.row) in settings, YARequestButton(.icon) in a toolbar, YAFeatureCard() on a home screen, YAAskAbout(topic: "charts") next to a feature. Or YouAsked.open() from any button.`,
-      `If people sign in, sign their id on your server with YOUASKED_SECRET_KEY (never in the app) and call YouAsked.identify(user:signature:). See https://youasked.dev/docs#ios`,
+      `If people sign in, sign their id on your server with ${p.secretVar} (never in the app) and call YouAsked.identify(user:signature:). See https://youasked.dev/docs/ios`,
     );
   } else {
     manual.push(
-      `Configure once in Application.onCreate, and wrap your UI:\n\nYouAsked.configure(this, appKey = "${publicKey}")\n\nsetContent {\n    YouAskedHost {\n        AppContent()\n    }\n}`,
+      `Configure once in Application.onCreate, and wrap your UI:\n\nYouAsked.configure(this, appKey = "${key}")\n\nsetContent {\n    YouAskedHost {\n        AppContent()\n    }\n}`,
       `Put entry points where people already look: RequestButton(variant = Row) in settings, FeatureCard() on a home screen, AskAbout(topic = "charts") next to a feature. Or YouAsked.open() from any button.`,
-      `If people sign in, sign their id on your server with YOUASKED_SECRET_KEY (never in the app) and call YouAsked.identify(user, signature). See https://youasked.dev/docs#android`,
+      `If people sign in, sign their id on your server with ${p.secretVar} (never in the app) and call YouAsked.identify(user, signature). See https://youasked.dev/docs/android`,
     );
   }
   manual.push(`Keep the secret key (${p.secretVar}, saved in ${p.envFile} when there is one) on your server. Never ship it in the app.`);
 }
 
-/** Vue, Svelte, Angular, Nuxt, Astro and plain Vite sites: @youasked/js, with the key inlined (it's publishable). */
-function printWeb(/** @type {Project} */ p, /** @type {string} */ publicKey, /** @type {import("./look.js").Look | null} */ look, /** @type {string[]} */ manual) {
-  step("3. Add it to your app");
-  say(`  ${dim(`${p.label} isn't React, so this uses @youasked/js. It draws the same widget with its own renderer.`)}`);
-  const accent = look && "accent" in look ? look.accent : null;
-  sayLook(p, look);
-  const where =
-    p.label === "Nuxt"
-      ? "a client plugin (plugins/youasked.client.ts)"
-      : p.label === "Angular"
-        ? "your root component's ngOnInit"
-        : p.label === "SvelteKit" || p.label === "Svelte"
-          ? "onMount in your root layout"
-          : p.label === "Vue"
-            ? "main.ts, or onMounted in App.vue"
-            : p.label === "Astro"
-              ? "a <script> in your base layout"
-              : "your entry file";
-  manual.push(
-    `Start it in ${where}. The publishable key is safe in client code:\n\nimport { init } from "@youasked/js";\n\ninit({ appKey: "${publicKey}", label: "Ask us"${accent ? `, appearance: { accent: ${JSON.stringify(accent)} }` : ""} });`,
-    `Put entry points anywhere in your markup. They're custom elements:\n\n<youasked-feature-card limit="3"></youasked-feature-card>\n<youasked-request-button variant="row"></youasked-request-button>\n<a href="#" data-youasked-open>Request a feature</a>`,
-  );
-  if (p.label === "Vue" || p.label === "Nuxt") manual.push(`Tell Vue the youasked- tags are custom elements, in vite.config (or nuxt.config vue.compilerOptions):\n\nvue({ template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith("youasked-") } } })`);
-  if (p.label === "Angular") manual.push(`Add CUSTOM_ELEMENTS_SCHEMA to the schemas of any component that uses the youasked- elements.`);
-  manual.push(`If people sign in, sign their id on your server and pass it in: identify({ id: user.id }, signature). See https://youasked.dev/docs#identity`);
+/** A Vue, Svelte, Angular, Nuxt or Astro app whose starting file we couldn't find or read. */
+function printWeb(/** @type {Project} */ p, /** @type {import("./wire.js").How} */ { key, accent, api, manual }) {
+  const where = { Nuxt: "a client plugin (plugins/youasked.client.ts)", Angular: "src/main.ts", SvelteKit: "src/hooks.client.ts", Astro: "a <script> in your base layout" }[p.label] ?? "the file that starts your app, like src/main.ts";
+  const extra = `${accent ? `, appearance: { accent: ${JSON.stringify(accent)} }` : ""}${api ? `, apiUrl: ${JSON.stringify(api)}` : ""}`;
+  manual.push(`Start it in ${where}. The key in it is made to be public:\n\nimport youasked from "@youasked/js";\n\nyouasked.init({ appKey: "${key}", label: "Ask us"${extra} });`);
 }
 
-function printManual(/** @type {Project} */ p, /** @type {string} */ publicKey, /** @type {string[]} */ manual) {
-  step("3. Add it to your app");
-  warn("I don't recognise this project, so I haven't touched any code.");
-  manual.push(
-    `Wrap your app (React 18+) in the provider. Your publishable key is safe in client code:\n\nimport { YouAsked } from "@youasked/react";\n\n<YouAsked appKey="${publicKey}">\n  <App />\n</YouAsked>`,
-  );
+const ELEMENTS = `<a href="#" data-youasked-open>Request a feature</a>\n<youasked-feature-card limit="3"></youasked-feature-card>`;
+
+/** What's left on a Vue, Svelte, Angular, Nuxt or Astro app: things that depend on its screens and its server. */
+function sayWeb(/** @type {Project} */ p, /** @type {string[]} */ manual) {
+  const vue = p.label === "Vue" || p.label === "Nuxt";
+  manual.push(`Want it inside a page or a menu too? These work anywhere in your markup:\n\n${ELEMENTS}`);
+  if (vue) manual.push(`Using those elements? Tell Vue they're custom ones, in ${p.label === "Nuxt" ? "nuxt.config, under vue.compilerOptions" : "vite.config"}:\n\n${p.label === "Nuxt" ? "" : "vue({ template: { compilerOptions: { "}isCustomElement: (tag) => tag.startsWith("youasked-")${p.label === "Nuxt" ? "" : " } } })"}`);
+  if (p.label === "Angular") manual.push("Using those elements? Add CUSTOM_ELEMENTS_SCHEMA to the schemas of the components they're in.");
+  manual.push("If people sign in, sign their id on your server and pass it in: youasked.identify({ id: user.id }, signature). See https://youasked.dev/docs/identity");
+}
+
+/** Sites whose pages are the same for everybody, so nobody signs in on them. */
+const SAME_FOR_ALL = ["html", "jekyll", "hugo", "eleventy", "extension"];
+
+function saySite(/** @type {Project} */ p, /** @type {string[]} */ manual) {
+  const id = p.site?.id ?? "";
+  if (id === "extension") return;
+  if (!SAME_FOR_ALL.includes(id)) {
+    const own = ["django", "rails", "laravel", "flask", "phoenix", "express", "php"].includes(id) ? id : "server-pages";
+    manual.push(`If people sign in, say who they are in the same tag, signed by your server. Then their votes follow them and nobody can vote as someone else. The lines for ${p.label}: https://youasked.dev/docs/identity#${own}`);
+  }
+  manual.push(`Want it inside a page or a menu too? These work anywhere on your pages:\n\n${ELEMENTS}`);
 }
