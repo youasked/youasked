@@ -47,10 +47,10 @@ function NavList({ current, onPick }: { current: string; onPick?: () => void }) 
 function useActiveHeading(ids: string[]) {
   const [active, setActive] = useState(ids[0] ?? "");
   useEffect(() => {
-    if (!ids.length) return;
     const els = ids.map((id) => document.getElementById(id)).filter((e): e is HTMLElement => Boolean(e));
+    if (!els[0]) return;
+    const line = parseFloat(getComputedStyle(els[0]).scrollMarginTop) + 8; // just under where a link to it lands
     const update = () => {
-      const line = 120;
       let cur = els[0]?.id ?? "";
       for (const el of els) {
         if (el.getBoundingClientRect().top - line <= 0) cur = el.id;
