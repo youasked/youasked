@@ -22,7 +22,7 @@ export const OUR_PRICE = `Solo ${month("solo")}, Pro ${month("pro")} and Studio 
 
 /** The questions, in the order every page asks them, with our own answers. */
 const US = {
-  "Free plan": "Yes, for good: 1 live app, 1 person, unlimited users and votes",
+  "Free plan": "Yes, for good: 1 live app, unlimited users and votes. Just you in the dashboard",
   Price: OUR_PRICE,
   "What you pay for": "More apps, teammates and extras. Never users, votes or requests",
   "Hiding its badge": `From Solo, ${month("solo")} a month`,
@@ -78,7 +78,7 @@ const TODAY = { text: CHECKED, iso: CHECKED_ISO };
 const commonFaq = ({ name, moving }: Rival): Faq[] => [
   {
     q: `Can I move my ${name} requests to YouAsked?`,
-    a: moving ?? "YouAsked imports CSV files (and Canny and Featurebase exports) from the dashboard settings, with votes. Check whether your current tool can export a CSV first.",
+    a: moving ?? "YouAsked imports CSV files (and Canny and Featurebase exports) from the dashboard settings, with the number of votes. An export doesn’t say who voted, so earlier voters won’t hear when you ship. Check whether your current tool can export a CSV first.",
   },
   {
     q: "Does YouAsked have a free plan?",
@@ -124,13 +124,14 @@ export const RIVALS: Rival[] = [
           On Canny you pay for the number of people who leave feedback. The free plan covers 25 of them and Pro starts at 100. Past your limit Canny moves you up a tier, unless you set a spend limit, in which case it stops tracking feedback from new people. Canny says 1&ndash;5% of users end up counted at a typical business product. Consumer apps can ask for a special plan.
         </p>
         <p>
-          YouAsked doesn&rsquo;t count users, so a popular app pays the same as a quiet one. What the plans cap is apps and teammates: 1 app free, {PLANS.solo.apps} on Solo, {PLANS.pro.apps} on Pro and unlimited on Studio.
+          YouAsked doesn&rsquo;t count users, so a popular app pays the same as a quiet one. The plans limit apps and the people on your team who sign in: 1 and 1 on Free, {PLANS.solo.apps} and {PLANS.solo.members} on Solo, {PLANS.pro.apps} and {PLANS.pro.members} on Pro, and unlimited apps with {PLANS.studio.members} people on Studio.
         </p>
       </>
     ),
     rivalBetter: [
       "Around since 2017, with a mature hosted portal.",
       "An AI that finds feedback in the support tools you already use, on the free plan too.",
+      "Voters hear about every status change, not only when it ships.",
       "Five people can manage the free plan. YouAsked’s free plan is one person.",
       "Jira and Linear, more support-tool integrations, a custom domain, and enterprise terms.",
     ],
@@ -155,7 +156,7 @@ export const RIVALS: Rival[] = [
         a: "Yes, and it is not capped by tracked users. One live app is free for good with unlimited users and votes; Canny’s free plan stops at 25 tracked users. Paid YouAsked plans start at $9 a month, or $6 billed yearly.",
       },
     ],
-    moving: "Yes. The dashboard takes a Canny export, as CSV or JSON, and brings over the titles, details, statuses and vote counts. Canny’s export doesn’t say who voted, so votes arrive as a number. You can export everything from YouAsked too.",
+    moving: "Yes. The dashboard takes a Canny export, as CSV or JSON, and brings over the titles, details, statuses and vote counts. Canny’s export doesn’t say who voted, so votes arrive as a number and earlier voters won’t hear when you ship. You can export everything from YouAsked too.",
     imports: true,
     sources: [
       ["Canny pricing", "https://canny.io/pricing"],
@@ -171,8 +172,8 @@ export const RIVALS: Rival[] = [
     name: "Featurebase",
     title: "Featurebase alternative: YouAsked vs Featurebase pricing and features",
     description:
-      "Featurebase is a support suite priced per seat; YouAsked does feature requests from $9 a month. Pricing, free plans, in-app widgets, mobile apps and MCP compared, and where Featurebase is the better fit.",
-    sub: "Featurebase is a support suite, priced per seat. YouAsked does feature requests, from $9 a month.",
+      "Featurebase is a support suite priced per seat; YouAsked does feature requests, free for one app. Pricing, free plans, in-app widgets, mobile apps and MCP compared, and where Featurebase is the better fit.",
+    sub: "Featurebase is a support suite, priced per seat. YouAsked does feature requests, free for one app.",
     priority: 0.8,
     lede: "Featurebase is a support desk, help center and feedback board in one. YouAsked is one thing: feature requests inside your app that tell people when you ship. Which one you need depends on what you are building.",
     short: [
@@ -232,7 +233,7 @@ export const RIVALS: Rival[] = [
         a: "Featurebase is a wider product: a help desk, live chat, a help center, surveys and an AI support agent, together with feedback, a roadmap and a changelog. YouAsked does feature requests and telling people when you ship, and nothing else.",
       },
     ],
-    moving: "Yes. The dashboard takes a Featurebase export and brings over the titles, details, statuses and vote counts, on every plan.",
+    moving: "Yes. The dashboard takes a Featurebase export and brings over the titles, details, statuses and vote counts, on every plan. The export doesn’t say who voted, so earlier voters won’t hear when you ship.",
     imports: true,
     sources: [
       ["Featurebase pricing and plan table", "https://www.featurebase.app/pricing"],
@@ -299,7 +300,7 @@ export const RIVALS: Rival[] = [
         a: "If feature requests are the job and your users are inside a web or mobile app, yes. If you also want a help center and live chat, or several people signing in for free, UserJot fits better.",
       },
     ],
-    moving: "Yes. UserJot exports your posts to a CSV file on every plan, and YouAsked imports CSV files from the dashboard settings, vote counts included.",
+    moving: "Yes. UserJot exports your posts to a CSV file on every plan, and YouAsked imports CSV files from the dashboard settings, vote counts included. Earlier voters come over as a number, so they won’t hear when you ship.",
     sources: [
       ["UserJot pricing", "https://userjot.com/pricing"],
       ["UserJot plans and limits", "https://feedback.userjot.com/help/articles/plans-and-pricing-guide"],
@@ -343,6 +344,7 @@ export const RIVALS: Rival[] = [
     ),
     rivalBetter: [
       "Unlimited admins on every plan, and up to 5 boards on Pro.",
+      "Voters get an email as a post moves along the roadmap, not only when it ships.",
       "Jira, Linear, Intercom and Microsoft Teams on Pro.",
       "A board you can use on its own, without adding anything to your app.",
     ],
@@ -686,7 +688,7 @@ export function RivalPage({ rival: r }: { rival: Rival }) {
           <TryIt live>
             {r.imports ? (
               <>
-                Already on {r.name}? Import your requests with their votes, free on every plan.
+                Already on {r.name}? Import your requests and vote counts, free on every plan. The export doesn&rsquo;t say who voted, so earlier voters won&rsquo;t hear when you ship.
               </>
             ) : undefined}
           </TryIt>
@@ -701,7 +703,7 @@ export function RivalPage({ rival: r }: { rival: Rival }) {
 
           <Callout title="What YouAsked doesn’t do yet">
             No Jira or Linear, no custom domain for the public board, no single sign-on for your team, and no help center or live chat. Teams stop at {PLANS.studio.members} people. If you need one of those today,{" "}
-            <a href="/alternatives#choose">see which tools have it</a>.
+            <a href="/alternatives#choose">see which tools have it</a>. YouAsked is also new: it came out in October 2026 and is still in beta.
           </Callout>
 
           <h2>Questions</h2>

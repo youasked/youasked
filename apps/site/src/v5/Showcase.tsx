@@ -10,9 +10,9 @@ import { Logo } from "../Logos";
 
 const STATES = [
   { key: "ask", label: "Ask", ms: 5600, line: "People ask without leaving your app. If someone already asked, they vote instead." },
-  { key: "vote", label: "Vote", ms: 5000, line: "The ideas people want most rise to the top. There's no spreadsheet to keep." },
+  { key: "vote", label: "Vote", ms: 5000, line: "The ideas people want most rise to the top. There’s no spreadsheet to keep." },
   { key: "ship", label: "Ship", ms: 4800, line: "You hear it in Telegram, Slack or Discord, and mark it shipped from there or from a commit." },
-  { key: "tell", label: "Tell", ms: 5600, line: "Everyone who asked or voted is told it's live, the next time they open your app." },
+  { key: "tell", label: "Tell", ms: 5600, line: "Everyone who asked or voted is told it’s live, the next time they open your app." },
 ] as const;
 type Key = (typeof STATES)[number]["key"];
 
@@ -113,7 +113,7 @@ export function Showcase() {
 
 /* ------------------------------------------------------------------ pieces */
 
-function SheetHead({ title = "Feature requests", sub = "Ideas, votes and what's new" }: { title?: string; sub?: string }) {
+function SheetHead({ title = "Feature requests", sub = "Ideas, votes and what’s new" }: { title?: string; sub?: string }) {
   return (
     <div className="sc-head">
       <div>
@@ -169,7 +169,7 @@ function Ask({ t }: { t: number }) {
         {!voted && text.length < TYPED.length && <i className="sc-caret" />}
         <span className="sc-send" />
       </div>
-      <p className={voted ? "sc-foot on" : "sc-foot"}>Your vote's in. You'll hear when it ships.</p>
+      <p className={voted ? "sc-foot on" : "sc-foot"}>Your vote’s in. You’ll hear when it ships.</p>
     </div>
   );
 }
@@ -245,7 +245,7 @@ function Ship({ t }: { t: number }) {
           <span className="sc-msg-kicker">Most wanted this week</span>
           <b>Dark mode</b>
           <span className="sc-msg-meta">48 votes and 3 comments</span>
-          <p>“Easier on the eyes at night, and it'd match the rest of my phone.”</p>
+          <p>“Easier on the eyes at night, and it’d match the rest of my phone.”</p>
         </div>
         <div className={msg ? "sc-keys on" : "sc-keys"}>
           <span>Planned</span>
@@ -282,7 +282,7 @@ function Tell({ t }: { t: number }) {
         </span>
         <span className="sc-live-icon" aria-hidden="true" />
         <div>
-          <span className="sc-live-kicker">It's live</span>
+          <span className="sc-live-kicker">It’s live</span>
           <b>Dark mode is here</b>
           <p>You asked for this one. Thanks for the idea.</p>
         </div>

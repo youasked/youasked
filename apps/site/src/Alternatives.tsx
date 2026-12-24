@@ -16,7 +16,7 @@ const FREE_PLANS: FreePlan[] = [
   {
     name: "YouAsked",
     url: "/pricing",
-    free: "1 live app, 1 person. Unlimited users, requests and votes. Alerts in Telegram, Slack and Discord, GitHub, API, webhooks and an MCP server",
+    free: "1 live app, just you signed in. Unlimited users, requests and votes. Alerts in Telegram, Slack and Discord, GitHub, API, webhooks and an MCP server",
     without: "A second app or teammate, an email inbox. Not on any plan yet: Jira, Linear, a custom domain",
     app: "Web, iOS, Android and React Native",
     paid: `Solo: ${money(price("solo", "month", false))}/mo, or ${money(price("solo", "year", false) / 12)}/mo yearly`,
@@ -104,7 +104,7 @@ export const HUB_FAQ: Faq[] = [
   },
   {
     q: "Which ones have an in-app widget on the free plan?",
-    a: "YouAsked, UserJot, Canny, Quackback and WishKit. Featurebase keeps its in-app feedback widget for paid plans. For mobile apps, YouAsked has SDKs for iOS, Android and React Native. WishKit has one for Apple platforms, UserJot has a Swift SDK in beta, Quackback has an iOS and Android preview that wraps its web widget, and Canny’s docs use a web view.",
+    a: "YouAsked, UserJot, Canny, Quackback, Sleekplan and WishKit. Featurebase keeps its in-app feedback widget for paid plans. For mobile apps, YouAsked has SDKs for iOS, Android and React Native. WishKit has one for Apple platforms, UserJot has a Swift SDK in beta, Quackback has an iOS and Android preview that wraps its web widget, and Canny’s docs use a web view.",
   },
   {
     q: "What is the best Canny alternative for a solo developer or small team?",
@@ -116,7 +116,7 @@ export const HUB_FAQ: Faq[] = [
   },
 ];
 
-/** One tool. On a phone it shows what's free and the first price, and the rest waits behind a tap. */
+/** One tool. On a phone it shows what's free, the first price and whether it works in an app. The rest waits behind a tap. */
 function ToolRow({ t }: { t: FreePlan }) {
   const [open, setOpen] = useState(false);
   return (
@@ -131,7 +131,7 @@ function ToolRow({ t }: { t: FreePlan }) {
       </th>
       <td role="cell" data-l="What&rsquo;s free">{t.free}</td>
       <td role="cell" data-l="First paid plan">{t.paid}</td>
-      <td role="cell" data-l="Inside your app" data-more>{t.app}</td>
+      <td role="cell" data-l="Inside your app">{t.app}</td>
       <td role="cell" data-l="What isn&rsquo;t free" data-more>{t.without}</td>
       <td role="cell" data-l="Hiding its badge" data-more>{t.badge}</td>
     </tr>
@@ -155,7 +155,7 @@ export function AlternativesPage() {
               <b>Your users are in a mobile app:</b> YouAsked, for iOS, Android and React Native. If you only ship on Apple platforms, also look at WishKit, or UserJot&rsquo;s Swift SDK (in beta).
             </li>
             <li>
-              <b>Your users are in a web app:</b> YouAsked, UserJot, Canny, Quackback and WishKit all have a widget you can use for free.
+              <b>Your users are in a web app:</b> YouAsked, UserJot, Canny, Quackback, Sleekplan and WishKit all have a widget you can use for free.
             </li>
             <li>
               <b>You build with Claude Code, Codex or Cursor:</b> YouAsked sets itself up with one command, and a commit that says &ldquo;closes YA-12&rdquo; tells everyone who asked. UserJot and Canny have good MCP servers too.
@@ -167,7 +167,7 @@ export function AlternativesPage() {
               <b>Two or more people need to sign in for free:</b> Fider (no limit, up to 250 posts), Canny (5) or UserJot (2). YouAsked&rsquo;s free plan is one person.
             </li>
             <li>
-              <b>You live in Jira or Linear:</b> Canny Pro, Nolt Pro, Upvoty or Frill. UserJot does Linear from Starter. YouAsked has neither yet.
+              <b>You live in Jira or Linear:</b> Canny Pro, Featurebase Growth, Nolt Pro, Upvoty Super or Frill for both. UserJot does Linear and Sleekplan does Jira, from their Starter plans. YouAsked has neither yet.
             </li>
             <li>
               <b>You want it on your own domain:</b> Upvoty on every plan, or UserJot, Canny and Featurebase from their first paid plan. YouAsked can&rsquo;t do that yet.
@@ -204,7 +204,9 @@ export function AlternativesPage() {
             &ldquo;Badge&rdquo; is the small &ldquo;Powered by&rdquo; line these tools show your users until you pay to hide it.
           </p>
 
-          <TryIt live>Already on Canny or Featurebase? Import your requests with their votes, free on every plan.</TryIt>
+          <TryIt live>
+            Already on Canny or Featurebase? Import your requests and vote counts, free on every plan. Exports don&rsquo;t say who voted, so earlier voters won&rsquo;t hear when you ship.
+          </TryIt>
 
           <h2>No free plan, just a trial</h2>
           <div className="tbl-wrap">

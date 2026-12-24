@@ -8,7 +8,7 @@ import { GUARANTEE_DAYS, money, price } from "../plans-view";
 import { CompareStrip } from "../Compare";
 import { CopyButton } from "../ui";
 import { Agents, Demo, Faq, PricingRow, SiteFooter, SiteNav } from "../v3/HomeV3";
-import { CARDS, Phone, type Card } from "./Phone";
+import { CARDS, Phone, type Card, type Sent } from "./Phone";
 import { Platforms, WorksWith } from "./Platforms";
 import { Shader } from "./Shader";
 import { Showcase } from "./Showcase";
@@ -53,7 +53,7 @@ function Hero() {
         <h1>
           You asked.
           <br />
-          It's live.
+          It’s live.
         </h1>
         <p className="h5-lede">
           Feature requests that live inside your app. People ask and vote where they already are, you hear it on your phone, and
@@ -79,39 +79,60 @@ function Hero() {
 
 /** The real sheet on a phone, live, with a few things to try and the in-app cards on demand. */
 function Try() {
-  const [card, setCard] = useState<{ kind: Card; n: number } | null>(null);
+  const [open, setOpen] = useState(true);
+  const [card, setCard] = useState<Sent | null>(null);
   const n = useRef(0);
-  const show = (kind: Card) => setCard({ kind, n: ++n.current });
   const root = useRef<HTMLDivElement>(null);
-  // The first time the phone comes into view, it shows the prompt that invites people in.
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const later = (ms: number, then: () => void) => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(then, ms);
+  };
+  const up = () => {
+    clearTimeout(timer.current);
+    setCard(null);
+    setOpen(true);
+  };
+  /** A card lands on the app, never on the open sheet, so the sheet goes down first. */
+  const show = (kind: Card) => {
+    setCard(null);
+    setOpen(false);
+    later(open ? 420 : 40, () => setCard({ kind, n: ++n.current }));
+  };
+  // The first time the phone comes into view it plays the start of the story: your app, a message from you, the sheet.
   useEffect(() => {
     const el = root.current;
-    if (!el || !("IntersectionObserver" in window)) return;
-    let t: ReturnType<typeof setTimeout> | undefined;
+    if (!el || !("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let seen = false;
     const io = new IntersectionObserver(
       ([e]) => {
-        if (!e.isIntersecting) return;
-        io.disconnect();
-        t = setTimeout(() => setCard((c) => c ?? { kind: "nudge", n: ++n.current }), 1800);
+        const inView = e.intersectionRatio >= 0.45;
+        if (!seen && !inView) setOpen(false);
+        if (seen && inView) {
+          io.disconnect();
+          later(600, () => setCard({ kind: "nudge", n: ++n.current, stay: 4400 }));
+        }
+        if (!seen && inView) io.disconnect();
+        seen = true;
       },
-      { threshold: 0.45 },
+      { threshold: [0, 0.45] },
     );
     io.observe(el);
     return () => {
       io.disconnect();
-      clearTimeout(t);
+      clearTimeout(timer.current);
     };
   }, []);
   return (
     <section className="v3-section t5" id="try">
       <div className="v3-wrap t5-in">
         <div className="t5-copy">
-          <h2>Try it. It's the real thing.</h2>
+          <h2>Try it. It’s the real thing.</h2>
           <p>This is the actual YouAsked sheet, the one the people who use your app would see, running here in demo mode. Nothing you do in it is saved.</p>
           <ul className="t5-list">
             <li>
               <b>It asks for you</b>
-              <span>Every so often a small card says “Got an idea?”, so people don't have to go looking. You choose how often.</span>
+              <span>Every so often a small card says “Got an idea?”, so people don’t have to go looking. You choose how often.</span>
             </li>
             <li>
               <b>Type “dark mode”</b>
@@ -119,7 +140,7 @@ function Try() {
             </li>
             <li>
               <b>Get told in the app</b>
-              <span>When you reply or ship, a card shows up the next time they open your app. No email, no push setup.</span>
+              <span>When you reply or ship, a card shows up the next time they open your app. Pass us their email address and they get an email too.</span>
             </li>
           </ul>
           <p className="t5-dash">
@@ -127,7 +148,15 @@ function Try() {
           </p>
         </div>
         <div className="t5-phone" ref={root}>
-          <Phone card={card} onClose={() => setCard(null)} />
+          <Phone
+            open={open}
+            onOpen={up}
+            card={card}
+            onClose={(byHand) => {
+              setCard(null);
+              later(byHand ? 900 : 120, up);
+            }}
+          />
         </div>
         <div className="t5-send">
           <span>Send one to the phone</span>
@@ -138,6 +167,7 @@ function Try() {
               </button>
             ))}
           </div>
+          <p>Your name and photo show on the web. iOS and Android get a plainer card, and React Native doesn’t have the message yet.</p>
         </div>
       </div>
     </section>
@@ -182,7 +212,7 @@ function MakeItYours() {
           <Phone look={look} />
         </div>
         <div className="m5-head">
-          <h2>It looks like your app, because it's yours.</h2>
+          <h2>It looks like your app, because it’s yours.</h2>
           <p>
             It picks up shadcn colours on its own. Everything else is one prop: colours, corners, button shape, font and dark mode. The same prop works on the web and in React Native.
           </p>
@@ -292,9 +322,9 @@ const ROLL = {
   position: ["bottom", "top"] as const,
   message: [
     "Hey! Got an idea for the app, or something not working? Tell me here.",
-    "Hi, I'm Sam. What would make this better for you?",
+    "Hi, I’m Sam. What would make this better for you?",
     "Anything missing? I read every message myself.",
-    "Stuck on something? I'm around, just reply.",
+    "Stuck on something? I’m around, just reply.",
   ],
 };
 type RollKey = keyof typeof ROLL;

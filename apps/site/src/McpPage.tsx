@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FaqList } from "./Sections";
 import { TryIt } from "./TryIt";
 import type { Faq } from "./faq";
@@ -137,22 +137,33 @@ const OLD: Record<string, string> = { add: "claude", plugin: "claude-code" };
 
 function Ways() {
   const [id, setId] = useState(WAYS[0].id);
-  // A link to /mcp#cursor opens on Cursor.
+  const box = useRef<HTMLDivElement>(null);
+  // A link to /mcp#cursor opens on Cursor, with the other assistants still in view above it.
   useEffect(() => {
     const read = () => {
       const h = location.hash.slice(1);
       const to = OLD[h] ?? h;
-      if (WAYS.some((w) => w.id === to)) setId(to);
+      if (!WAYS.some((w) => w.id === to)) return;
+      setId(to);
+      if (h !== "add") setTimeout(() => box.current?.scrollIntoView({ block: "start" }), 0);
     };
     read();
     addEventListener("hashchange", read);
     return () => removeEventListener("hashchange", read);
   }, []);
+  const arrows = (e: KeyboardEvent) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const to = WAYS[(WAYS.findIndex((w) => w.id === id) + step + WAYS.length) % WAYS.length].id;
+    setId(to);
+    document.getElementById(`way-${to}`)?.focus();
+  };
   return (
-    <div className="ways">
-      <div className="ways-tabs" role="tablist" aria-label="Your assistant">
+    <div className="ways" ref={box}>
+      <div className="ways-tabs" role="tablist" aria-label="Your assistant" onKeyDown={arrows}>
         {WAYS.map((w) => (
-          <button key={w.id} type="button" role="tab" id={`way-${w.id}`} aria-selected={w.id === id} aria-controls={w.id} onClick={() => setId(w.id)}>
+          <button key={w.id} type="button" role="tab" id={`way-${w.id}`} aria-selected={w.id === id} aria-controls={w.id} tabIndex={w.id === id ? 0 : -1} onClick={() => setId(w.id)}>
             {w.name}
           </button>
         ))}
@@ -172,8 +183,8 @@ export function McpPage() {
       <PageHead
         path="/mcp"
         eyebrow="MCP server"
-        title="A user feedback MCP server for your coding agent"
-        lede="Your users already tell you what to build. Connect Claude, ChatGPT, Codex or Cursor to read those requests, build them and mark them shipped."
+        title="Let your AI assistant work through your feature requests"
+        lede="YouAsked collects what the people using your app ask for. Connect Claude, ChatGPT, Codex or Cursor over MCP, and it can read those requests, build them and tell people when they ship."
       />
       <div className="wrap narrow-doc">
         <Prose>
@@ -183,7 +194,7 @@ export function McpPage() {
           </p>
           <Ways />
           <p>
-            It can use every app in the workspaces you belong to. See and disconnect your connections any time under <b>Agents</b> in the <a href="https://app.youasked.dev/assistants">dashboard</a>.
+            Your assistant can message the people who asked. Tell it to write drafts, and nothing goes out until you tap Send. It can use every app in the workspaces you belong to. See and disconnect your connections any time under <b>Agents</b> in the <a href="https://app.youasked.dev/assistants">dashboard</a>.
           </p>
 
           <h2 id="loop">What a day looks like</h2>

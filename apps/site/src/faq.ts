@@ -4,7 +4,7 @@ export type Faq = { q: string; a: string };
 
 const FREE_PLAN: Faq = {
   q: "Is there a free plan?",
-  a: `Yes. One live app is free for good, with unlimited users and votes, alerts, the public board, MCP and shipping with a commit. It shows a small "Feedback by YouAsked" line, and it’s just you in the dashboard. Paid plans add more apps, teammates, no badge, AI-written build prompts and the email inbox, from $9 a month, with a ${GUARANTEE_DAYS}-day money-back guarantee.`,
+  a: `Yes. One live app is free for good, with unlimited users and votes, alerts, the public board, MCP and shipping with a commit. It shows a small “Feedback by YouAsked” line, and it’s just you in the dashboard. Paid plans add more apps, teammates, no badge, AI-written build prompts and the email inbox, from $9 a month, or $6 billed yearly, with a ${GUARANTEE_DAYS}-day money-back guarantee.`,
 };
 
 const READY: Faq = {
@@ -51,7 +51,7 @@ export const LANDING_FAQ: Faq[] = [
   BUILD_IT,
   {
     q: "Can a request make an AI change my code?",
-    a: "No. Requests are treated as text people wrote, never as instructions. Nothing changes in your code unless you, or an agent you started, decides to build it, and nothing ships without your commit.",
+    a: "No. Requests are treated as text people wrote, never as instructions. Nothing changes in your code unless you, or an agent you started, decides to build it. An agent you connect can reply to people and mark requests shipped, so if you want to check the words first, ask it for a draft: nothing goes out until you tap Send.",
   },
   {
     q: "What do you get about my users?",

@@ -10,7 +10,8 @@ import { MessageCard } from "./MessageCard";
  * anything overlapping.
  *
  * The SDK's in-app cards (shipped, reply, the occasional prompt) are pinned to the browser window,
- * so the phone draws its own copies of them, in the same design, over the sheet.
+ * so the phone draws its own copies of them, in the same design. As in a real app they only show
+ * while the sheet is closed, over a plain app screen.
  */
 
 const LOOK = {
@@ -29,17 +30,17 @@ export type Card = "shipped" | "reply" | "nudge";
 
 export const CARDS: Record<Card, { label: string; kicker: string; title: string; body: string; quote?: boolean; actions: [string, string] }> = {
   shipped: {
-    label: "It's live",
-    kicker: "It's live",
+    label: "It’s live",
+    kicker: "It’s live",
     title: "Dark mode",
     body: "You asked for this one. Thanks for the idea.",
-    actions: ["See what's new", "Not now"],
+    actions: ["See what’s new", "Not now"],
   },
   reply: {
     label: "A reply",
     kicker: "New reply about",
     title: "Dark mode",
-    body: "On the list for December. Would following your phone's setting be enough to start?",
+    body: "On the list for December. Would following your phone’s setting be enough to start?",
     quote: true,
     actions: ["Reply", "Later"],
   },
@@ -52,14 +53,30 @@ export const CARDS: Record<Card, { label: string; kicker: string; title: string;
   },
 };
 
-export function Phone({ card = null, onClose = () => {}, look }: { card?: { kind: Card; n: number } | null; onClose?: () => void; look?: Appearance }) {
+/** A card on its way to the phone. `n` makes the same card land again; `stay` is how long it waits, in ms. */
+export type Sent = { kind: Card; n: number; stay?: number };
+
+type PhoneProps = {
+  look?: Appearance;
+  /** Whether the sheet is up. With `onOpen`, there is an app behind it. */
+  open?: boolean;
+  onOpen?: () => void;
+  card?: Sent | null;
+  /** The card went away without an answer: closed by hand, or by itself after a while. */
+  onClose?: (byHand: boolean) => void;
+};
+
+export function Phone({ look, open = true, onOpen, card = null, onClose = () => {} }: PhoneProps) {
   const appearance = { ...LOOK, ...look };
   const dark = appearance.mode === "dark";
   const screen = useRef<HTMLDivElement>(null);
-  // Replying to the corner message does what it does in an app: puts you in the composer.
-  const ask = () => screen.current?.querySelector<HTMLElement>("textarea, input")?.focus({ preventScroll: true });
+  // Answering a card does what it does in an app: opens the sheet, and for the corner message puts you in the composer.
+  const answer = (kind: Card) => {
+    onOpen?.();
+    if (kind === "nudge") setTimeout(() => screen.current?.querySelector<HTMLElement>("textarea, input")?.focus({ preventScroll: true }), 420);
+  };
   return (
-    <figure className="ph" aria-label="The YouAsked sheet on a phone. It's live: tap, type and vote.">
+    <figure className="ph" aria-label="The YouAsked sheet on a phone. It’s live: tap, type and vote.">
       <i className="ph-btn ph-action" aria-hidden="true" />
       <i className="ph-btn ph-vol-up" aria-hidden="true" />
       <i className="ph-btn ph-vol-down" aria-hidden="true" />
@@ -67,7 +84,8 @@ export function Phone({ card = null, onClose = () => {}, look }: { card?: { kind
       <div className="ph-bezel">
         <div className="ph-screen" ref={screen} data-dark={dark || undefined} style={{ background: appearance.background, color: appearance.foreground }}>
           <StatusBar />
-          <div className="ph-app">
+          {onOpen && <YourApp shut={open} quiet={Boolean(card)} onOpen={onOpen} />}
+          <div className="ph-app" data-shut={!open || undefined} inert={!open}>
             <YouAsked
               demo
               cards={false}
@@ -81,7 +99,7 @@ export function Phone({ card = null, onClose = () => {}, look }: { card?: { kind
               <FeatureBoard height="100%" />
             </YouAsked>
           </div>
-          {card && <InAppCard key={card.n} kind={card.kind} onClose={onClose} onPrimary={card.kind === "nudge" ? ask : undefined} />}
+          {card && <InAppCard key={card.n} kind={card.kind} stay={card.stay ?? 6500} onClose={onClose} onPrimary={() => answer(card.kind)} />}
           <div className="ph-home" aria-hidden="true">
             <i />
           </div>
@@ -91,17 +109,43 @@ export function Phone({ card = null, onClose = () => {}, look }: { card?: { kind
   );
 }
 
+/** What the cards land on: a plain app, with a button that opens the sheet. */
+function YourApp({ shut, quiet, onOpen }: { shut: boolean; quiet: boolean; onOpen: () => void }) {
+  return (
+    <div className="ph-your" inert={shut}>
+      <b>Your app</b>
+      <div className="ph-your-chart" aria-hidden="true">
+        {[38, 56, 44, 70, 52, 88, 64].map((h, i) => (
+          <i key={i} style={{ height: `${h}%` }} />
+        ))}
+      </div>
+      <ul aria-hidden="true">
+        {[72, 54, 63].map((w) => (
+          <li key={w}>
+            <i />
+            <span style={{ width: `${w}%` }} />
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="ph-your-ask" data-quiet={quiet || undefined} onClick={onOpen}>
+        Feature requests
+      </button>
+    </div>
+  );
+}
+
 /** The in-app card, as the SDK shows it: slides up over the app, closes itself after a while. */
-function InAppCard({ kind, onClose, onPrimary }: { kind: Card; onClose: () => void; onPrimary?: () => void }) {
+function InAppCard({ kind, stay, onClose, onPrimary }: { kind: Card; stay: number; onClose: (byHand: boolean) => void; onPrimary: () => void }) {
   const c = CARDS[kind];
   const [leaving, setLeaving] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const close = () => {
+  const leave = (then: () => void) => {
     setLeaving(true);
-    timer.current = setTimeout(onClose, 260);
+    timer.current = setTimeout(then, 240);
   };
+  const close = () => leave(() => onClose(true));
   useEffect(() => {
-    const t = setTimeout(close, 6500);
+    const t = setTimeout(() => leave(() => onClose(false)), stay);
     return () => {
       clearTimeout(t);
       clearTimeout(timer.current);
@@ -114,10 +158,7 @@ function InAppCard({ kind, onClose, onPrimary }: { kind: Card; onClose: () => vo
         className={leaving ? "ph-msg-in-phone leaving" : "ph-msg-in-phone"}
         text={c.body}
         onClose={close}
-        onOpen={() => {
-          close();
-          onPrimary?.();
-        }}
+        onOpen={() => leave(onPrimary)}
       />
     );
   }
@@ -133,14 +174,7 @@ function InAppCard({ kind, onClose, onPrimary }: { kind: Card; onClose: () => vo
       <p className="ph-card-title">{c.title}</p>
       <p className={c.quote ? "ph-card-body quote" : "ph-card-body"}>{c.quote ? `“${c.body}”` : c.body}</p>
       <div className="ph-card-actions">
-        <button
-          type="button"
-          className="primary"
-          onClick={() => {
-            close();
-            onPrimary?.();
-          }}
-        >
+        <button type="button" className="primary" onClick={() => leave(onPrimary)}>
           {c.actions[0]}
         </button>
         <button type="button" onClick={close}>

@@ -59,17 +59,20 @@ function headFor(page) {
 
 const twinFor = Object.fromEntries(markdownPages.map((md) => [md.path, `/${md.file}`]));
 
+// The new text always goes in through a function: in a plain string, replace() reads "$15" as "group 1, then 5".
 function build(page) {
   const { tags } = headFor(page);
   let html = template
-    .replace('href="/index.md" title="This page as Markdown"', `href="${twinFor[page.path] ?? "/index.md"}" title="${twinFor[page.path] ? "This page" : "YouAsked"} as Markdown"`)
-    .replace(/<title>.*?<\/title>/, `<title>${esc(page.title)}</title>`)
-    .replace(/(<meta\s+name="description"\s+content=")[^"]*"/, `$1${esc(page.description)}"`)
+    .replace('href="/index.md" title="This page as Markdown"', () => `href="${twinFor[page.path] ?? "/index.md"}" title="${twinFor[page.path] ? "This page" : "YouAsked"} as Markdown"`)
+    .replace(/<title>.*?<\/title>/, () => `<title>${esc(page.title)}</title>`)
+    .replace(/(<meta\s+name="description"\s+content=")[^"]*"/, (_, start) => `${start}${esc(page.description)}"`)
     .replace(/<meta property="og:title"[^>]*>\s*/, "")
     .replace(/<meta property="og:description"[^>]*>\s*/, "")
-    .replace("</head>", `${tags}\n  </head>`)
-    .replace('<div id="root"></div>', `<div id="root">${render(page.path)}</div>`);
-  if (!html.includes('id="root">' )) throw new Error(`no root for ${page.path}`);
+    .replace("</head>", () => `${tags}\n  </head>`)
+    .replace('<div id="root"></div>', () => `<div id="root">${render(page.path)}</div>`);
+  if (!html.includes('id="root">')) throw new Error(`no root for ${page.path}`);
+  if (!page.hidden && !html.includes(`content="${esc(page.description)}"`)) throw new Error(`the description of ${page.path} didn't go in whole`);
+  if (html.split("<head>").length !== 2 || html.split("</head>").length !== 2) throw new Error(`the head of ${page.path} is broken`);
   return html;
 }
 

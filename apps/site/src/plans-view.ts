@@ -65,7 +65,7 @@ const appsLabel = (n: number) => (Number.isFinite(n) ? `${n} ${n === 1 ? "app" :
 /** Everything the free plan has. The paid cards list only what they add, so nothing here looks like something you pay for. */
 export function freeFeatures(): Feature[] {
   return [
-    { label: "1 live app, 1 person", sub: "Your app, live for everyone who uses it." },
+    { label: "1 live app", sub: "Live for everyone who uses it. Just you in the dashboard." },
     { label: "Unlimited users, requests and votes", sub: "You never pay more because more people use your app." },
     { label: "Web, iOS, Android and React Native", sub: "An ask bar, cards, buttons, a launcher or a full board, in your colours." },
     { label: "Works with your coding agent", sub: "It installs YouAsked and reads requests over MCP, and “closes YA-12” in a commit tells everyone who asked." },

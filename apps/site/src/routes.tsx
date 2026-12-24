@@ -107,7 +107,7 @@ export const ROUTES: Route[] = [
     description:
       "One live app free for good, with unlimited users. Solo, Pro and Studio for more apps and no badge: monthly, yearly, or a lifetime licence paid once, with a 14-day money-back guarantee.",
     component: PricingPage,
-    card: { eyebrow: "Pricing", title: "Your first app is free.", sub: "Unlimited users on every plan, free included. Flat paid plans from $9 a month when you want more." },
+    card: { eyebrow: "Pricing", title: "Your first app is free.", sub: "Unlimited users on every plan, free included. Flat paid plans from $9 a month, or $6 billed yearly." },
     source: "apps/site/src/Pricing.tsx",
     faq: PRICING_FAQ,
     priority: 0.9,

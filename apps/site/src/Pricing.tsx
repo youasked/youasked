@@ -55,7 +55,7 @@ function LifetimeChip({ on, onPick }: { on: boolean; onPick: () => void }) {
     </span>
   ) : (
     <button type="button" className="founding-chip as-link" onClick={onPick}>
-      <i /> Rather not subscribe? Pay once: Solo {money(LIFETIME_PRICES.solo)}, Pro {money(LIFETIME_PRICES.pro)}
+      <i /> Rather pay once? Solo {money(LIFETIME_PRICES.solo)}, Pro {money(LIFETIME_PRICES.pro)}
     </button>
   );
 }
@@ -70,7 +70,7 @@ function Notes() {
         <b>{GUARANTEE_DAYS}-day money-back guarantee.</b> Not for you? Get a refund, no questions asked.
       </li>
       <li>
-        <b>No per-user pricing.</b> Unlimited end users, votes and requests on every plan.
+        <b>New, and in beta.</b> Out since October 2026. If it can&rsquo;t be reached, your app carries on as normal, and you can export everything.
       </li>
     </ul>
   );
@@ -79,8 +79,8 @@ function Notes() {
 function Features({ items, on }: { items: Feature[]; on?: string }) {
   return (
     <>
-      {on && <p className="plan-on">Everything in {on}, plus</p>}
-      <ul data-on={on ? "" : undefined}>
+      <p className="plan-on">{on ? `Everything in ${on}, plus` : "What you get"}</p>
+      <ul>
         {items.map((f) => (
           <li key={f.label} data-off={f.off || undefined}>
             <Check size={18} />
@@ -222,7 +222,7 @@ export function PricingPage() {
       <PageHead
         eyebrow="Pricing"
         title="Flat plans. Unlimited users and votes."
-        lede="Your first app is live for free. Pay for more apps and extras, never for how many people use them."
+        lede="Feature requests and voting inside your app. One live app is free. Pay for more apps and extras, never for how many people use them."
       />
       <section className="page-section">
         <div className="wrap">

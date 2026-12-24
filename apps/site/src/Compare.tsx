@@ -10,7 +10,7 @@ export type Comparison = { name: string; href: string; line: string };
 export const COMPARISONS: Comparison[] = [
   { name: "UserJot", href: "/alternatives/userjot", line: "Both are free to start. YouAsked adds Android and React Native, and free alerts, GitHub and webhooks." },
   { name: "Canny", href: "/alternatives/canny", line: "Canny charges by how many people leave feedback. YouAsked costs the same however many do." },
-  { name: "Featurebase", href: "/vs/featurebase", line: "Featurebase is a support suite, priced per seat. YouAsked does feature requests, from $9 a month." },
+  { name: "Featurebase", href: "/vs/featurebase", line: "Featurebase is a support suite, priced per seat. YouAsked does feature requests, free for one app." },
   { name: "Nolt", href: "/alternatives/nolt", line: "Nolt is a hosted board with a pop-up for websites. YouAsked also has iOS, Android and React Native SDKs." },
   { name: "Upvoty", href: "/alternatives/upvoty", line: "Upvoty keeps its API, webhooks and MCP for the $49 plan. YouAsked has them on every plan." },
   { name: "Frill", href: "/alternatives/frill", line: "Frill adds surveys and announcements inside web apps. YouAsked covers mobile apps too." },

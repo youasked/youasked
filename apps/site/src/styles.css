@@ -74,6 +74,8 @@ a { color: inherit; }
 .btn:active { transform: scale(0.97); }
 .btn-ink { background: var(--ink); color: #fff; box-shadow: 0 10px 30px -12px rgba(11, 16, 32, 0.6); }
 .btn-ink:hover { background: #1a2238; }
+.btn-cobalt { background: var(--cobalt); color: #fff; box-shadow: 0 10px 26px -12px rgba(43, 75, 238, 0.75); }
+.btn-cobalt:hover { background: #2340d6; }
 .btn-glass { background: rgba(255, 255, 255, 0.62); color: var(--ink); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7); }
 .btn-glass:hover { background: rgba(255, 255, 255, 0.85); }
 .btn-light { background: #fff; color: var(--ink); }

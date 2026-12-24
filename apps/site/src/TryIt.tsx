@@ -1,5 +1,5 @@
-// The next step on pages people read while choosing: the command, a way in without a terminal, and the real thing
-// to try on the spot. The site runs YouAsked on itself, so the bar opens our own board.
+// The next step on pages people read while choosing: a way in, the command with what it does to your project, and the
+// real thing to try on the spot. The site runs YouAsked on itself, so the bar opens our own board.
 import type { ReactNode } from "react";
 import { AskBar } from "@youasked/react";
 import { INSTALL_CMD } from "./content";
@@ -13,15 +13,18 @@ export function TryIt({ title = "Try it in your app", live, children }: { title?
           <b>{title}</b>
           <span>Free for one live app. No card.</span>
         </div>
-        <div className="try-it-do">
-          <span className="try-it-cmd">
-            <code>{INSTALL_CMD}</code>
-            <CopyButton text={INSTALL_CMD} />
-          </span>
-          <a className="btn btn-ink" href="https://app.youasked.dev">
-            Start free
-          </a>
-        </div>
+        <a className="btn btn-cobalt" href="https://app.youasked.dev">
+          Start free
+        </a>
+      </div>
+      <div className="try-it-do">
+        <p>
+          Or run this in your project. It makes a free test app and adds the widget to React, Next.js, Remix and Expo apps. iOS and Android get the steps to follow. No account needed, and <code>--dry-run</code> shows what it would change first.
+        </p>
+        <span className="try-it-cmd">
+          <code>{INSTALL_CMD}</code>
+          <CopyButton text={INSTALL_CMD} />
+        </span>
       </div>
       {live && (
         <div className="try-it-live">
