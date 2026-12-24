@@ -392,13 +392,21 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 @media (prefers-reduced-motion:reduce){.ya-scope *{animation:none!important;transition:none!important}}
 `;
 
+/** Used when a page's Content-Security-Policy refuses our <style>. Such a page still allows styles added this way. */
+let sheet: CSSStyleSheet | undefined;
+
 export function injectStyles() {
   if (typeof document === "undefined") return;
-  let el = document.getElementById("youasked-styles");
-  if (!el) {
-    el = document.createElement("style");
-    el.id = "youasked-styles";
-    document.head.appendChild(el);
-  }
-  if (el.textContent !== css) el.textContent = css;
+  if (sheet && document.adoptedStyleSheets.includes(sheet)) return;
+  let el = document.getElementById("youasked-styles") as HTMLStyleElement | null;
+  if (el && el.textContent === css) return;
+  el ??= document.createElement("style");
+  el.id = "youasked-styles";
+  el.textContent = css;
+  if (!el.isConnected) document.head.appendChild(el);
+  if (el.sheet || !document.adoptedStyleSheets) return;
+  el.remove();
+  sheet = new CSSStyleSheet();
+  sheet.replaceSync(css);
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 }

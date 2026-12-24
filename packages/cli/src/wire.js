@@ -144,5 +144,5 @@ export function sayPolicy(/** @type {Project} */ p, /** @type {string} */ api, /
   if (!file) return;
   const scripts = p.kind === "site" ? "script-src https://cdn.jsdelivr.net\n" : "";
   warn(`${file} sets a Content-Security-Policy. The browser blocks the widget until that allows it.`);
-  manual.push(`Add these to the Content-Security-Policy in ${file}, or the browser blocks the widget:\n\n${scripts}connect-src ${api}\nimg-src ${api} blob: data:\nstyle-src 'unsafe-inline'`);
+  manual.push(`Add these to the Content-Security-Policy in ${file}, or the browser blocks the widget:\n\n${scripts}connect-src ${api}\nimg-src ${api} blob: data:\n\nNo connect-src or img-src line there yet? Start the new one with what's in default-src. More: https://youasked.dev/docs/troubleshooting#csp`);
 }

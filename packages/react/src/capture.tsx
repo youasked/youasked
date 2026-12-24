@@ -1,6 +1,6 @@
 // "Show us": a full-screen layer over the host page where you drag boxes around what you mean.
 // Loaded on demand (it carries the screenshot library), so the main bundle stays small.
-import { domToCanvas } from "modern-screenshot";
+import { domToCanvas, type Options } from "modern-screenshot";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSay } from "./context";
 
@@ -235,7 +235,7 @@ async function capturePage(boxes: Box[], accent: string): Promise<Blob> {
   const w = window.innerWidth;
   const h = window.innerHeight;
   const scale = Math.min(window.devicePixelRatio || 1, MAX_WIDTH / w);
-  const page = await domToCanvas(document.documentElement, {
+  const options: Options = {
     width: w,
     height: h,
     scale,
@@ -250,7 +250,9 @@ async function capturePage(boxes: Box[], accent: string): Promise<Blob> {
     },
     // The widget's own layers (marked data-ya-skip) are never part of the picture.
     filter: (node) => !(node instanceof Element && node.hasAttribute("data-ya-skip")),
-  });
+  };
+  // Copying the page's web fonts can fail, as it does under a strict Content-Security-Policy. A picture without them is better than none.
+  const page = await domToCanvas(document.documentElement, options).catch(() => domToCanvas(document.documentElement, { ...options, font: false }));
 
   // Draw at a size we choose, whatever the library handed back.
   const k = Math.min(1, MAX_WIDTH / page.width);
