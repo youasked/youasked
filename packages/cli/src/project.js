@@ -208,7 +208,7 @@ export function upsertEnv(/** @type {string} */ file, /** @type {Record<string, 
     }
     // An empty `KEY=` line gets filled in place instead of duplicated.
     const empty = new RegExp(`^(\\s*(?:export\\s+)?${k}\\s*=).*$`, "m");
-    if (empty.test(text)) text = text.replace(empty, `$1${v}`);
+    if (empty.test(text)) text = text.replace(empty, (_, start) => `${start}${v}`);
     else text += `${text && !text.endsWith("\n") ? "\n" : ""}${note && !added.length ? `# ${note}\n` : ""}${k}=${v}\n`;
     added.push(k);
   }

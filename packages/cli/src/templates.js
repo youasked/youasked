@@ -12,7 +12,7 @@ const forJs = (/** @type {string} */ code) =>
 
 /**
  * The provider wrapper that goes around the app.
- * @param {{ keyExpr: string, apiExpr: string | null, ts: boolean, next: boolean, identity: boolean, floating: boolean, identityPath: string }} o
+ * @param {{ keyExpr: string, apiExpr: string | null, ts: boolean, next: boolean, identity: boolean, floating: boolean, identityPath: string, accent: string | null }} o
  */
 export function providerComponent(o) {
   const lines = [];
@@ -46,6 +46,7 @@ export function providerComponent(o) {
   }
   lines.push("  return (", "    <YouAsked", `      appKey={${o.keyExpr}!}`);
   if (o.apiExpr) lines.push(`      apiUrl={${o.apiExpr}}`);
+  if (o.accent) lines.push(`      appearance={{ accent: ${JSON.stringify(o.accent)} }}`);
   if (!o.floating) lines.push('      trigger="none"');
   if (o.identity) lines.push("      user={identity?.user}", "      signature={identity?.signature}", "      ready={identity !== undefined}");
   lines.push("    >", "      {children}", "    </YouAsked>", "  );", "}", "");

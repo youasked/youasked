@@ -11,6 +11,7 @@ import { runBy } from "../src/api.js";
 import { detectAuth } from "../src/auth.js";
 import { canConnect } from "../src/connect.js";
 import { parseJsonc, wrapOnce } from "../src/init.js";
+import { findLook } from "../src/look.js";
 import { detectProject } from "../src/project.js";
 
 const BIN = fileURLToPath(new URL("../bin/youasked.js", import.meta.url));
@@ -252,6 +253,74 @@ test("finds how the app signs people in", () => {
   assert.equal(auth("supabase", { "@supabase/ssr": "0.8" }, { "utils/supabase/server.ts": SUPABASE })?.file, "utils/supabase/server");
   assert.equal(auth("none", {}), null);
   assert.equal(auth("unsure", { "better-auth": "1" }), null, "installed but no auth file: leave it to the developer");
+});
+
+test("finds the colour of the app's main button, or says the widget finds it by itself", () => {
+  let n = 0;
+  const look = (files) => findLook(detectProject(project(`look-${n++}`, files)));
+  const vite = (deps = {}) => ({ "package.json": { dependencies: { react: "19", ...deps }, devDependencies: { vite: "7" } } });
+  const four = { "app/globals.css": '@import "tailwindcss";' };
+
+  // Tailwind 4: the variable. A pale wash, a hover, a red Delete and a grey button aren't it.
+  assert.deepEqual(
+    look(next({ ...four, "app/page.tsx": [
+      `<><button onClick={() => a > b && go("it's on")} className={\`rounded text-white hover:bg-pink-600 \${busy ? "" : "bg-emerald-700"}\`}>Add</button>`,
+      '<button className="bg-red-600 text-white">Delete</button><button className="bg-red-600 text-white">Delete all</button><span className="bg-indigo-600" />',
+      '<a className="bg-emerald-100 text-emerald-800">New</a><Button className="bg-gray-500">Later</Button></>',
+    ].join("\n") })),
+    { accent: "var(--color-emerald-700)", from: "emerald-700, like your buttons" },
+  );
+  // A name this project gave a colour, unless it's white.
+  assert.deepEqual(
+    look(next({ "app/globals.css": '@import "tailwindcss"; @theme { --color-surface: #fff; --color-grape: #6d28d9 }', "app/page.tsx": '<><button className="bg-surface">a</button><button className="bg-surface">b</button><button className="bg-grape text-white">c</button></>' })),
+    { accent: "var(--color-grape)", from: "grape, like your buttons" },
+  );
+  assert.equal(look(next({ ...four, "components/ui/button.tsx": 'cva("", { variants: { default: "bg-[#7c3aed] text-white" } })' }))?.accent, "#7c3aed");
+  // Tailwind 3: the value, from the config or from Tailwind itself.
+  const three = { ...vite({ tailwindcss: "3.4.0" }), "node_modules/tailwindcss/lib/public/colors.js": 'exports.default = { sky: { 600: "#0284c7" } }' };
+  assert.equal(look({ ...three, "src/App.jsx": '<button className="bg-sky-600 text-white">Go</button>' })?.accent, "#0284c7");
+  assert.equal(look({ ...three, "tailwind.config.js": 'module.exports = { theme: { extend: { colors: { brand: { DEFAULT: "#db2777", 700: "#be185d" } } } } }', "src/App.jsx": '<button className="bg-brand">Go</button>' })?.accent, "#db2777");
+
+  // What the widget reads for itself.
+  assert.deepEqual(look(next({ "app/globals.css": ":root{--primary:oklch(0.2 0 0)}", "app/page.tsx": '<button className="bg-emerald-700" />' })), { follows: "your theme's --primary" });
+  assert.deepEqual(look(vite({ "@mantine/core": "^8.1.0" })), { follows: "Mantine's main colour" });
+  assert.deepEqual(look(vite({ daisyui: "latest" })), { follows: "DaisyUI's main colour" });
+  // Older versions use other names, or none.
+  assert.equal(look(vite({ daisyui: "^4.12.0" }))?.accent, "oklch(var(--p))");
+  assert.equal(look(vite({ "@mantine/core": "6.0.21" })), null);
+  // `@theme inline` names never reach the page, so it's the value behind them.
+  const inline = '@import "tailwindcss"; :root{--brand:#0f766e} @theme inline { --color-brand: var(--brand); --color-paper: #fff }';
+  assert.equal(look(next({ "app/globals.css": inline, "app/page.tsx": '<><button className="bg-brand text-white">a</button><button className="bg-paper">b</button><button className="bg-paper">c</button></>' }))?.accent, "var(--brand)");
+  // Colours kept in code.
+  assert.equal(look({ ...vite({ "@mui/material": "7" }), "src/theme.ts": "createTheme({ palette: { primary: { main: '#00695c' } } })" })?.accent, "#00695c");
+  assert.equal(look(vite({ antd: "6" }))?.accent, "#1677ff");
+
+  // Plain CSS: the button people press, not the quiet ones, and nothing you can see through.
+  assert.deepEqual(
+    look({ ...vite(), "src/App.css": ":root{--brand:#c2410c} /* button{background:#111} */ @media (min-width:1px){.btn-secondary{background:#0000ff} .btn-primary:hover{background:#00ff00} .card,.btn-primary{color:#fff;background:var(--brand)}} button{background:rgba(0,0,0,.4)}" }),
+    { accent: "var(--brand)", from: "your .btn-primary style" },
+  );
+  assert.equal(look({ ...vite(), "src/App.css": "button{background:#e7e5e4} .btn{background:#fff}" }), null);
+  // A file with no braces at all used to take seconds.
+  const began = Date.now();
+  look({ "package.json": { devDependencies: { vite: "7" } }, "index.html": `<style>${"a ".repeat(90_000)}</style>` });
+  assert.ok(Date.now() - began < 1000);
+
+  // React Native takes a value, never a var().
+  const expo = (files) => look({ "package.json": { dependencies: { expo: "56" } }, ...files });
+  assert.deepEqual(expo({ "constants/Colors.ts": "const tintColorLight = '#0a7ea4'; export default { light: { text: '#11181C' } }" }), { accent: "#0a7ea4", from: "tint in constants/Colors.ts" });
+  assert.equal(expo({ "app/index.tsx": "StyleSheet.create({ card: { backgroundColor: '#ff0000' }, saveButton: { padding: 8, backgroundColor: '#4338ca' }, ghostButton: { backgroundColor: '#ffffff' } })" })?.accent, "#4338ca");
+  assert.equal(expo({ "constants/theme.ts": "export const Colors = { light: { text: '#000000', background: '#ffffff' } }" }), null);
+});
+
+test("the widget is written in the app's colour, and keys only says what to pass", async () => {
+  const dir = project("green", next({ "app/globals.css": '@import "tailwindcss";', "app/page.tsx": '<button className="bg-emerald-700 text-white">Add</button>' }));
+  const keys = await run(dir, ["init", "--keys-only", "--name", "Plantpal"], { open: true });
+  assert.match(keys.out, /emerald-700, like your buttons.*\n?.*appearance=\{\{ accent: "var\(--color-emerald-700\)" \}\}/);
+  const { code, out } = await run(dir, ["init", "--yes", "--no-install"], { open: true });
+  assert.equal(code, 0, out);
+  assert.match(out, /Matched your app's main colour: var\(--color-emerald-700\)/);
+  assert.match(fs.readFileSync(path.join(dir, "components/feature-requests.tsx"), "utf8"), /appearance=\{\{ accent: "var\(--color-emerald-700\)" \}\}/);
 });
 
 test("an email never becomes the id as it is", () => {

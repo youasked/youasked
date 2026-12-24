@@ -5,6 +5,7 @@ import path from "node:path";
 import { DEFAULT_API, runBy, signup, checkPublicKey } from "./api.js";
 import { detectAuth } from "./auth.js";
 import { secretFor } from "./connect.js";
+import { findLook } from "./look.js";
 import { appsBelow, detectProject, detectNative, ensureIgnored, exists, firstExisting, hasDependency, installCommand, read, readEnv, upsertEnv } from "./project.js";
 import {
   AGENTS_MARKER,
@@ -106,6 +107,8 @@ export async function init({ flags, cwd }) {
       }
     }
 
+    const look = lookOf(project);
+
     // ------------------------------------------------------------ env + gitignore
     /** @type {Record<string, string>} */
     const vars = { [project.keyVar]: publicKey };
@@ -136,6 +139,7 @@ export async function init({ flags, cwd }) {
     if (keysOnly) {
       step(dry ? "That's all it would do" : "Done");
       say(`  ${dim("Keys only: your code is untouched.")} The guide for adding the widget: ${cyan("https://youasked.dev/install")}`);
+      sayLook(project, look);
       if (claimUrl) sayClaim(claimUrl, project.envFile);
       if (needsSecret && !dry) await secretFor({ api, cwd, file: project.envFile, publicKey });
       say(`  Check the keys and send a test request: ${cyan("npx youasked doctor --send")}\n`);
@@ -187,7 +191,7 @@ export async function init({ flags, cwd }) {
     } else if (project.kind === "ios" || project.kind === "android") {
       printNative(project, placeholder, manual);
     } else if (project.kind === "web") {
-      printWeb(project, placeholder, manual);
+      printWeb(project, placeholder, look, manual);
     } else if (project.kind === "expo") {
       step("3. Where should people ask?");
       /** @type {string[]} */
@@ -203,7 +207,7 @@ export async function init({ flags, cwd }) {
         ["settings", "icon"],
       );
       step("4. Code");
-      addExpoProvider(project, { floating: entries.includes("floating"), api: customApi, changes, manual });
+      addExpoProvider(project, { floating: entries.includes("floating"), api: customApi, look, changes, manual });
       const rnSnippets = {
         settings: { import: "RequestButton", jsx: '<RequestButton variant="row" />', what: "settings row" },
         icon: { import: "RequestButton", jsx: '<RequestButton variant="icon" />', what: "header button" },
@@ -246,7 +250,7 @@ export async function init({ flags, cwd }) {
       }
 
       step("4. Code");
-      const wired = wireProvider(project, { entries, identity, api: customApi, changes, manual });
+      const wired = wireProvider(project, { entries, identity, api: customApi, look, changes, manual });
       if (wired && identity) addIdentityRoute(project, changes, auth);
       if (entries.includes("page")) addFeedbackPage(project, changes, manual);
       for (const key of /** @type {const} */ (["askbar", "card", "settings"])) {
@@ -479,13 +483,44 @@ function specifier(cwd, fromFile, toFileNoExt) {
   return rel.startsWith(".") ? rel : `./${rel}`;
 }
 
+// ---------------------------------------------------------------- the app's main colour
+
+/** Matching is a nicety, so nothing that goes wrong while looking stops the setup. */
+function lookOf(/** @type {Project} */ p) {
+  try {
+    return findLook(p);
+  } catch {
+    return null;
+  }
+}
+
+/** For whoever adds the widget by hand: how to make it match. */
+function sayLook(/** @type {Project} */ p, /** @type {import("./look.js").Look | null} */ look) {
+  if (p.kind === "ios" || p.kind === "android" || p.kind === "unknown") return;
+  const pass = (/** @type {string} */ c) => cyan(p.kind === "web" ? `appearance: { accent: "${c}" }` : `appearance={{ accent: "${c}" }}`);
+  if (look && "follows" in look) say(`  It picks up ${look.follows} by itself, so it matches your app.`);
+  else if (look) say(`  Your app's main colour looks like ${look.accent} ${dim(`(${look.from})`)}. So that the widget matches, add ${pass(look.accent)}`);
+  else say(`  The widget is blue until you give it your main button's colour: ${pass("#…")}`);
+}
+
+/** The accent to write into the code, saying so. Null when there's nothing to write. */
+function accentFrom(/** @type {Project} */ p, /** @type {import("./look.js").Look | null} */ look) {
+  if (!look || "follows" in look) {
+    sayLook(p, look);
+    return null;
+  }
+  if (dry) say(`  Would match your app's main colour: ${look.accent} ${dim(`(${look.from})`)}`);
+  else ok(`Matched your app's main colour: ${look.accent} ${dim(`(${look.from})`)}`);
+  return look.accent;
+}
+
 // ---------------------------------------------------------------- per-framework wiring
 
 /**
  * Creates the provider component and wraps the app in it.
  * @returns {boolean} whether the app is now wrapped
  */
-function wireProvider(/** @type {Project} */ p, { entries, identity, api, changes, manual }) {
+function wireProvider(/** @type {Project} */ p, { entries, identity, api, look, changes, manual }) {
   const { cwd, kind } = p;
   const floating = entries.includes("floating");
   const jsx = (/** @type {string} */ ts, /** @type {string} */ js) => (p.ts ? ts : js);
@@ -527,6 +562,7 @@ function wireProvider(/** @type {Project} */ p, { entries, identity, api, change
     next: kind === "next-app",
     identity,
     floating,
+    accent: accentFrom(p, look),
     identityPath: kind === "next-app" ? `${p.src ? "src/" : ""}app/api/youasked/identity/route` : `${p.src ? "src/" : ""}pages/api/youasked/identity`,
   });
   const fresh = !exists(path.join(cwd, compRel));
@@ -567,11 +603,13 @@ function wireProvider(/** @type {Project} */ p, { entries, identity, api, change
 }
 
 /** Expo: a FeatureRequests wrapper the root layout uses. Editing the root layout is left to the developer, since layouts vary too much to edit safely. */
-function addExpoProvider(/** @type {Project} */ p, { floating, api, changes, manual }) {
+function addExpoProvider(/** @type {Project} */ p, { floating, api, look, changes, manual }) {
   const dir = exists(path.join(p.cwd, "src")) ? "src/components" : "components";
   const rel = `${dir}/FeatureRequests.${p.ts ? "tsx" : "jsx"}`;
   const props = [`appKey={${p.keyExpr}${p.ts ? "!" : ""}}`, `trigger="${floating ? "floating" : "none"}"`];
   if (api) props.push(`apiUrl={${p.apiExpr}}`);
+  const accent = accentFrom(p, look);
+  if (accent) props.push(`appearance={{ accent: ${JSON.stringify(accent)} }}`);
   const typed = p.ts ? ": { children: React.ReactNode }" : "";
   writeNew(
     p.cwd,
@@ -643,9 +681,11 @@ function printNative(/** @type {Project} */ p, /** @type {string} */ publicKey, 
 }
 
 /** Vue, Svelte, Angular, Nuxt, Astro and plain Vite sites: @youasked/js, with the key inlined (it's publishable). */
-function printWeb(/** @type {Project} */ p, /** @type {string} */ publicKey, /** @type {string[]} */ manual) {
+function printWeb(/** @type {Project} */ p, /** @type {string} */ publicKey, /** @type {import("./look.js").Look | null} */ look, /** @type {string[]} */ manual) {
   step("3. Add it to your app");
   say(`  ${dim(`${p.label} isn't React, so this uses @youasked/js. It draws the same widget with its own renderer.`)}`);
+  const accent = look && "accent" in look ? look.accent : null;
+  sayLook(p, look);
   const where =
     p.label === "Nuxt"
       ? "a client plugin (plugins/youasked.client.ts)"
@@ -659,7 +699,7 @@ function printWeb(/** @type {Project} */ p, /** @type {string} */ publicKey, /**
               ? "a <script> in your base layout"
               : "your entry file";
   manual.push(
-    `Start it in ${where}. The publishable key is safe in client code:\n\nimport { init } from "@youasked/js";\n\ninit({ appKey: "${publicKey}", label: "Ask us" });`,
+    `Start it in ${where}. The publishable key is safe in client code:\n\nimport { init } from "@youasked/js";\n\ninit({ appKey: "${publicKey}", label: "Ask us"${accent ? `, appearance: { accent: ${JSON.stringify(accent)} }` : ""} });`,
     `Put entry points anywhere in your markup. They're custom elements:\n\n<youasked-feature-card limit="3"></youasked-feature-card>\n<youasked-request-button variant="row"></youasked-request-button>\n<a href="#" data-youasked-open>Request a feature</a>`,
   );
   if (p.label === "Vue" || p.label === "Nuxt") manual.push(`Tell Vue the youasked- tags are custom elements, in vite.config (or nuxt.config vue.compilerOptions):\n\nvue({ template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith("youasked-") } } })`);

@@ -1,0 +1,276 @@
+// The colour of the app's main button, so the widget matches the first time somebody opens it.
+import fs from "node:fs";
+import path from "node:path";
+import { exists, read } from "./project.js";
+
+/**
+ * `follows`: the widget reads this from the page by itself, so there's nothing to write.
+ * `accent`: the value to pass, and `from`, where it came from in the developer's words.
+ * @typedef {{ follows: string } | { accent: string, from: string }} Look
+ */
+
+/** Names the web widget reads from the page (packages/react/src/theme.ts has the same list). */
+const READ_FROM_PAGE = [
+  "--primary", "--color-primary", "--color-brand", "--ui-primary", "--bs-primary", "--mui-palette-primary-main", "--mantine-primary-color-filled",
+  "--ion-color-primary", "--v-theme-primary", "--el-color-primary", "--p-primary-color", "--q-primary", "--bulma-primary",
+  "--pico-primary-background", "--cds-button-primary", "--wa-color-brand-fill-loud", "--sl-color-primary-600",
+];
+
+/**
+ * Kits that put one of those names on the page by themselves, and the first major version that does.
+ * @type {Record<string, [string, number]>}
+ */
+const KITS = {
+  daisyui: ["DaisyUI", 5], "@nuxt/ui": ["Nuxt UI", 3], bootstrap: ["Bootstrap", 4], "react-bootstrap": ["Bootstrap", 1], "@mantine/core": ["Mantine", 7],
+  "@ionic/react": ["Ionic", 8], "@ionic/vue": ["Ionic", 8], "@ionic/angular": ["Ionic", 8], vuetify: ["Vuetify", 3], "element-plus": ["Element Plus", 2],
+  primevue: ["PrimeVue", 4], quasar: ["Quasar", 2], bulma: ["Bulma", 1], "@picocss/pico": ["Pico", 1], "@carbon/react": ["Carbon", 1], "@carbon/styles": ["Carbon", 1],
+  "@awesome.me/webawesome": ["Web Awesome", 3], "@shoelace-style/shoelace": ["Shoelace", 2],
+};
+/** The major version asked for in package.json. "latest" and the like count as the newest. */
+const major = (/** @type {string | undefined} */ range) => Number(/\d+/.exec(range ?? "")?.[0] ?? 99);
+
+/** Tailwind 4 puts the colours in `@theme` on the page, but writes the ones in `@theme inline` straight into the classes. */
+const INLINE = /@theme\s[^{};]*\binline\b[^{};]*\{([^{}]*)\}/g;
+
+const SKIP = /^(node_modules|dist|build|out|coverage|public|static|ios|android|vendor|tests?|__tests__|__mocks__|e2e|cypress|stories|storybook-static|\..*)$/;
+const CODE = /\.(tsx|jsx|ts|js|mjs|vue|svelte|astro|html)$/;
+const SHEET = /\.(css|scss|sass|less)$/;
+const MARKUP = /\.(vue|svelte|astro|html)$/;
+const TESTS = /\.(test|spec|stories|d)\.\w+$/;
+
+/** The project's own code and styles, nearest first, up to a sensible amount. */
+function sources(/** @type {string} */ root, /** @type {boolean} */ markup) {
+  /** @type {{ rel: string, text: string }[]} */
+  const out = [];
+  const queue = [root];
+  let room = 4_000_000;
+  for (let i = 0; i < queue.length && i < 1500 && out.length < 800 && room > 0; i++) {
+    const dir = queue[i];
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const e of entries) {
+      const abs = path.join(dir, e.name);
+      if (e.isDirectory()) {
+        if (!SKIP.test(e.name)) queue.push(abs);
+      } else if (e.isFile() && (MARKUP.test(e.name) ? markup : CODE.test(e.name) || SHEET.test(e.name)) && !TESTS.test(e.name)) {
+        try {
+          if (fs.statSync(abs).size > 200_000) continue;
+          const text = read(abs);
+          room -= text.length;
+          out.push({ rel: path.relative(root, abs), text });
+        } catch {
+          // Gone or unreadable: not worth stopping for.
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** @returns {Look | null} */
+export function findLook(/** @type {import("./project.js").Project} */ p) {
+  if (p.kind === "ios" || p.kind === "android" || p.kind === "unknown") return null;
+  const deps = { ...p.pkg?.dependencies, ...p.pkg?.devDependencies };
+  const files = sources(p.cwd, p.kind === "web");
+  if (p.kind === "expo") return fromNativeTheme(files) ?? fromTailwind(p.cwd, files, "", deps, true);
+
+  const css = files
+    .map((f) => (SHEET.test(f.rel) ? f.text : MARKUP.test(f.rel) ? [...f.text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n") : ""))
+    .join("\n")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
+  const onPage = css.replace(INLINE, "");
+  const named = READ_FROM_PAGE.find((n) => defines(onPage, n));
+  if (named) return { follows: named === "--primary" ? "your theme's --primary" : named };
+  const kit = Object.keys(KITS).find((k) => k in deps && major(deps[k]) >= KITS[k][1]);
+  if (kit) return { follows: `${KITS[kit][0]}'s main colour` };
+  if ("daisyui" in deps) return { accent: "oklch(var(--p))", from: "DaisyUI's primary colour" };
+  return fromThemeObject(files, deps) ?? fromTailwind(p.cwd, files, css, deps, false) ?? fromCss(css);
+}
+
+const valueOf = (/** @type {string} */ css, /** @type {string} */ name) => new RegExp(`(?:^|[\\s;{])${name}\\s*:\\s*([^;}]+)`).exec(css)?.[1].trim() ?? null;
+const defines = (/** @type {string} */ css, /** @type {string} */ name) => valueOf(css, name) !== null;
+
+// ---------------------------------------------------------------- MUI, Ant Design and Chakra: a colour in code
+
+function fromThemeObject(/** @type {{ rel: string, text: string }[]} */ files, /** @type {Record<string, string>} */ deps) {
+  const find = (/** @type {RegExp} */ re) => {
+    for (const f of files) {
+      const m = re.exec(f.text);
+      if (m) return m[1];
+    }
+    return null;
+  };
+  if ("@mui/material" in deps) {
+    if (find(/(cssVariables)\s*:\s*(?:true|\{)/)) return { follows: "MUI's main colour" };
+    return { accent: colour(find(/\bprimary\s*:\s*\{[^{}]*?\bmain\s*:\s*["'`]([^"'`]+)["'`]/)) ?? "#1976d2", from: "MUI's primary colour" };
+  }
+  if ("antd" in deps) return { accent: colour(find(/\bcolorPrimary\s*:\s*["'`]([^"'`]+)["'`]/)) ?? "#1677ff", from: "Ant Design's primary colour" };
+  if ("@chakra-ui/react" in deps) {
+    const palette = mostCommon(files.flatMap((f) => [...f.text.matchAll(/<(?:Icon)?Button\b[^>]*?\bcolorPalette=\{?["']([a-z]+)["']/g)].map((m) => m[1])));
+    if (palette) return { accent: `var(--chakra-colors-${palette}-solid)`, from: `Chakra's ${palette}, like your buttons` };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- Tailwind: the class most buttons are filled with
+
+const NEUTRAL = /^(black|slate|gray|zinc|neutral|stone|mauve|olive|mist|taupe)$/;
+const TAG = /<(button|a|input|summary|Link|NavLink|Pressable|Touchable\w+|(?:[A-Z]\w*)?(?:Button|Btn|Cta|CTA))\b/g;
+// Not hover:bg-…, dark:bg-… or bg-…/10: only what a button is filled with as it stands.
+const FILL = /(?<![\w:/-])bg-(?:([a-z]+(?:-[a-z]+)*?)(?:-(\d{2,3}))?|\[([^\]\s]+)\]|\((--[\w-]+)\))(?![\w/[-])/g;
+
+/** A tag from `<button` to its closing `>`, past any `=>` and quoted text on the way. */
+function openingTag(/** @type {string} */ code, /** @type {number} */ from) {
+  let depth = 0;
+  let quote = "";
+  const end = Math.min(code.length, from + 3000);
+  for (let i = from; i < end; i++) {
+    const c = code[i];
+    if (quote) {
+      if (c === quote) quote = "";
+    } else if (c === '"' || c === "'" || c === "`") quote = c;
+    else if (c === "{") depth++;
+    else if (c === "}") depth--;
+    else if (c === ">" && depth <= 0) return code.slice(from, i);
+  }
+  return code.slice(from, end);
+}
+
+function fromTailwind(/** @type {string} */ cwd, /** @type {{ rel: string, text: string }[]} */ files, /** @type {string} */ css, /** @type {Record<string, string>} */ deps, /** @type {boolean} */ native) {
+  const four = Object.keys(deps).some((d) => /^@tailwindcss\/(postcss|vite|cli)$/.test(d)) || /@import\s+["']tailwindcss["']/.test(css);
+  if (!four && !("tailwindcss" in deps) && !("nativewind" in deps)) return null;
+
+  /** @type {Map<string, { accent: string | null, points: number }>} */
+  const seen = new Map();
+  for (const f of files.filter((x) => CODE.test(x.rel))) {
+    const inButtonFile = /button|btn/i.test(path.basename(f.rel));
+    const places = inButtonFile ? [f.text] : [...f.text.matchAll(TAG)].map((m) => openingTag(f.text, m.index));
+    for (const place of places) {
+      const solid = /(?<![\w:-])text-(white|black|[a-z]+-(50|950))(?![\w-])/.test(place);
+      for (const [cls, name, shade, value, variable] of place.matchAll(FILL)) {
+        // A wash behind a label isn't a button's colour, and neither is a mid grey.
+        if (name && shade && (NEUTRAL.test(name) ? Number(shade) < 800 : Number(shade) < 400)) continue;
+        const key = cls.slice(3);
+        if (!seen.has(key)) {
+          const accent = name ? lookUp(cwd, css, name, shade, four) : colour(variable ? `var(${variable})` : value.replace(/_/g, " ").replace(/^(--[\w-]+)$/, "var($1)"));
+          // Tailwind's own shades stand out by now. A colour named in this project may be anything, white included.
+          const ours = /^var\((--color-[\w-]+)\)$/.exec(accent ?? "")?.[1];
+          const known = Boolean(shade && ours && !defines(css, ours));
+          seen.set(key, { accent: accent && (known || shows(accent, css)) ? accent : null, points: 0 });
+        }
+        /** @type {{ points: number }} */ (seen.get(key)).points += solid ? 3 : 1;
+      }
+    }
+  }
+  // React Native has no var(), and can't read Tailwind 4's oklch().
+  const usable = [...seen].filter(([, v]) => v.accent && (!native || /^(#|rgb|hsl)/.test(v.accent))).sort((a, b) => b[1].points - a[1].points);
+  // Red is usually "Delete", so it only counts when it's the only colour there is.
+  const best = usable.find(([k]) => !/^(red|rose)-/.test(k)) ?? usable[0];
+  return best ? { accent: /** @type {string} */ (best[1].accent), from: `${best[0].replace(/^\[(.*)\]$/, "$1")}, like your buttons` } : null;
+}
+
+/** What a Tailwind colour stands for in this project: its variable in version 4, its value in version 3. */
+function lookUp(/** @type {string} */ cwd, /** @type {string} */ css, /** @type {string} */ name, /** @type {string | undefined} */ shade, /** @type {boolean} */ four) {
+  const key = shade ? `${name}-${shade}` : name;
+  if (four) {
+    for (const [, block] of css.matchAll(INLINE)) {
+      const written = valueOf(block, `--color-${key}`);
+      if (written) return colour(written);
+    }
+    if (defines(css, `--color-${key}`)) return `var(--color-${key})`;
+    const theme = near(cwd, "node_modules/tailwindcss/theme.css");
+    if (theme ? defines(theme, `--color-${key}`) : shade) return `var(--color-${key})`;
+    return null;
+  }
+  const config = ["js", "ts", "cjs", "mjs"].map((e) => path.join(cwd, `tailwind.config.${e}`)).find(exists);
+  for (const text of [config ? read(config) : null, near(cwd, "node_modules/tailwindcss/lib/public/colors.js")]) {
+    if (!text) continue;
+    const word = name.replace(/[^\w-]/g, "");
+    const flat = new RegExp(`["']?\\b${word}["']?\\s*:\\s*["'\`]([^"'\`]+)["'\`]`).exec(text)?.[1];
+    if (!shade && flat) return colour(flat);
+    const shades = new RegExp(`["']?\\b${word}["']?\\s*:\\s*\\{([^{}]*)\\}`).exec(text)?.[1];
+    const one = shades && new RegExp(`["']?\\b${shade ?? "DEFAULT"}["']?\\s*:\\s*["'\`]([^"'\`]+)["'\`]`).exec(shades)?.[1];
+    if (one) return colour(one);
+  }
+  return null;
+}
+
+/** A file in this folder's node_modules, or a parent's in a monorepo. */
+function near(/** @type {string} */ cwd, /** @type {string} */ rel) {
+  for (let dir = cwd; ; dir = path.dirname(dir)) {
+    const f = path.join(dir, rel);
+    if (exists(f)) return read(f);
+    if (dir === path.dirname(dir)) return null;
+  }
+}
+
+// ---------------------------------------------------------------- plain CSS: what `button` or `.btn-primary` is filled with
+
+function fromCss(/** @type {string} */ css) {
+  let best = /** @type {{ accent: string, from: string, points: number } | null} */ (null);
+  for (const part of css.split("}")) {
+    const open = part.lastIndexOf("{");
+    const fill = open < 0 ? null : /(?:^|[;\s])background(?:-color)?\s*:\s*([^;]+)/.exec(part.slice(open + 1))?.[1].replace("!important", "").trim();
+    if (!fill || !shows(fill, css)) continue;
+    const before = part.slice(0, open);
+    for (const selector of before.slice(Math.max(before.lastIndexOf("{"), before.lastIndexOf(";")) + 1).split(",").map((x) => x.trim())) {
+      if (/:(hover|focus|active|disabled|before|after)|ghost|secondary|outline|link|danger|delete|destroy|close|icon|\.dark\b/i.test(selector)) continue;
+      const last = selector.split(/[\s>+~]+/).pop() ?? "";
+      const points = /(btn|button|cta)[\w-]*primary|primary[\w-]*(btn|button)|\bcta\b/i.test(last) ? 3 : /\.(btn|button)$/.test(last) ? 2 : /^(button|input\[type=["']?submit["']?\])$/.test(last) ? 1 : 0;
+      if (points > (best?.points ?? 0)) best = { accent: fill, from: `your ${last} style`, points };
+    }
+  }
+  return best && { accent: best.accent, from: best.from };
+}
+
+/** Whether a fill is a colour that stands out, following var() to where it's set. White and light greys aren't a brand. */
+function shows(/** @type {string} */ value, /** @type {string} */ css, /** @type {number} */ deep = 0) {
+  const name = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
+  if (name) {
+    const set = valueOf(css, name);
+    return Boolean(set && deep < 4 && shows(set, css, deep + 1));
+  }
+  if (!colour(value)) return false;
+  // Something you can see through is a shade over the page, not a button.
+  const see = /[,/]\s*([\d.]+)(%?)\s*\)$/.exec(value);
+  if (see && (value.includes("/") || /^(rgba|hsla)/.test(value)) && Number(see[1]) / (see[2] ? 100 : 1) < 0.9) return false;
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value)?.[1];
+  const rgb = hex ? (hex.length === 3 ? [...hex].map((c) => c + c) : hex.match(/../g) ?? []).map((c) => parseInt(c, 16)) : /^rgb/.test(value) ? (value.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number) : null;
+  if (rgb) return Math.max(...rgb) - Math.min(...rgb) > 40 || Math.max(...rgb) < 70;
+  const [a, b, c] = (value.match(/[\d.]+/g) ?? []).map(Number);
+  if (/^hsl/.test(value)) return (b > 25 && c < 90) || c < 25;
+  return /^oklch/.test(value) ? c === undefined || b > 0.05 || (a > 1 ? a < 40 : a < 0.4) : true;
+}
+
+/**
+ * The text when it's a colour CSS would take, else null. Named colours are left out: `button { background: gray }` says little.
+ * It ends up in the developer's code, so nothing that could close a string gets through.
+ */
+const colour = (/** @type {string | null | undefined} */ v) => (v && /^(#[0-9a-f]{3,8}|(rgba?|hsla?|oklch|oklab|lab|lch|color)\([\w .,%/()+*-]+\)|var\(--[\w-]+\))$/i.test(v.trim()) ? v.trim() : null);
+
+// ---------------------------------------------------------------- React Native: a theme file, or a button's style
+
+function fromNativeTheme(/** @type {{ rel: string, text: string }[]} */ files) {
+  const HEX = `["'\`](#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3}|(?:rgb|hsl)a?\\([\\d .,%/]+\\))["'\`]`;
+  const themes = files.filter((f) => /(^|[/\\])[\w.-]*(theme|colou?rs|palette|tokens)[\w.-]*\.(ts|tsx|js|jsx)$/i.test(f.rel));
+  for (const word of ["primary", "brand", "accent", "tint"]) {
+    for (const f of themes) {
+      const m = new RegExp(`\\b${word}(?:Colou?r)?(?:Light)?["']?\\s*[:=]\\s*${HEX}`).exec(f.text);
+      if (m) return { accent: m[1], from: `${word} in ${f.rel}` };
+    }
+  }
+  const fills = files.flatMap((f) => [...f.text.matchAll(new RegExp(`\\b\\w*(?:button|btn|cta|fab)\\w*\\s*:\\s*\\{[^{}]*?backgroundColor\\s*:\\s*${HEX}`, "gi"))].map((m) => m[1]).filter((c) => shows(c, "")));
+  const most = mostCommon(fills);
+  return most ? { accent: most, from: "like your buttons" } : null;
+}
+
+function mostCommon(/** @type {string[]} */ list) {
+  /** @type {Map<string, number>} */
+  const n = new Map();
+  for (const x of list) n.set(x, (n.get(x) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
