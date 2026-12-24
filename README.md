@@ -37,8 +37,12 @@ add more apps and remove the "Feedback by YouAsked" line.
 ## Quick start
 
 ```sh
-npx youasked init
+npx youasked init            # makes a free test app, saves its keys, installs the package, adds the widget
+npx youasked doctor --send   # sends a test request and removes it again
 ```
+
+No account, email or card. `init` sends the app's name, the kind of project and which tool ran it, and nothing about your
+code. `--dry-run` shows what it would do first. The full guide, for you or your agent: [youasked.dev/install](https://youasked.dev/install).
 
 Then, to let your agent read and ship requests:
 

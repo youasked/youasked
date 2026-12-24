@@ -234,6 +234,9 @@ export function markdownTwin(source: string, page: { title: string; lede: string
       return "```bash\n" + cmd + (p.after ? `\n${p.after}` : "") + "\n```";
     })
     .replace(/```(\w+)\s+title="([^"]*)"/g, "```$1 title=\"$2\"")
-    .replace(/^(#{2,4} .*?)[ \t]*\{#[a-z0-9-]+\}[ \t]*$/gm, "$1");
+    .replace(/^(#{2,4} .*?)[ \t]*\{#[a-z0-9-]+\}[ \t]*$/gm, "$1")
+    // Read on its own, a page needs whole links, and links within it have lost their targets.
+    .replace(/\]\(\/(?!\/)/g, `](${new URL(page.url).origin}/`)
+    .replace(/\[([^\]]+)\]\(#[^)]*\)/g, "$1");
   return `# ${page.title}\n\n> ${page.lede}\n\nSource: ${page.url}\n\n${body.trim()}\n`;
 }

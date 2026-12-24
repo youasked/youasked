@@ -6,24 +6,24 @@ In a JavaScript project (Next.js, React, Expo, Vue, Svelte and more), run this i
 run youasked init
 ```
 
-It works out your framework, creates the app, writes the keys to your env file, installs the package and adds the components you pick. Then:
+It works out your framework, creates a free test app, writes the keys to your env file, installs the package and adds the components you pick. No account, email or card is needed, and it sends nothing about your code ([what it sends](/docs/cli#sends)). Then:
 
 1. Start your app on `localhost`, or a development build on a phone or simulator.
 2. Tap the round button in the corner (or the entry point you picked) and ask for something.
 3. The request lands in your dashboard at [app.youasked.dev](https://app.youasked.dev). Connect [Telegram, Slack or Discord](/docs/integrations) to get it on your phone.
 
-Not sure it worked? `npx youasked doctor` checks the keys, the install and that the API accepts them.
+Not sure it worked? `npx youasked doctor --send` checks the keys and the install, sends a test request and removes it again.
 
 For Swift or Kotlin, follow the [iOS](/docs/ios) or [Android](/docs/android) guide. `youasked init` in an Xcode or Gradle folder creates the app and prints the steps.
 
 ## Let your coding agent do it {#agent}
 
-Paste this into Claude Code, Codex or Cursor. The agent reads [install.md](/install.md), proposes where the entry points go, and waits for your OK before changing anything.
+Paste this into Claude Code, Codex or Cursor. The agent reads the [install guide](/install), proposes where the entry points go, and waits for your OK before changing anything.
 
 ```text
 Add YouAsked to this app so people can ask for features, vote, and hear when what they asked for ships.
 
-Read https://youasked.dev/install.md and follow it from start to finish.
+Read https://youasked.dev/install and follow it from start to finish.
 ```
 
 ## How it fits together {#concepts}

@@ -9,7 +9,7 @@ Paste this into Claude Code, Codex or Cursor:
 ```
 Add YouAsked to this app so people can ask for features, vote, and hear when what they asked for ships.
 
-Read https://youasked.dev/install.md and follow it from start to finish:
+Read https://youasked.dev/install and follow it from start to finish:
 1. Before changing anything, work out the platforms (web, React Native or Expo, or both) and how the app is laid out.
 2. Propose where the entry points should go and why, and whether users will be signed in. Wait for my OK, and ask me anything you can't tell from the code.
 3. Set it up with `npx youasked init`, sign users on the server if the app has sign-in, and match our theme in light and dark.
@@ -17,7 +17,14 @@ Read https://youasked.dev/install.md and follow it from start to finish:
 5. Finish with what changed, where each entry point lives, and what I need to do to go live.
 ```
 
-Or run `npx youasked init` yourself.
+Or run it yourself, in the root of your project:
+
+```bash
+npx youasked init            # makes a free test app, saves its keys, installs the package, adds the widget
+npx youasked doctor --send   # sends a test request and removes it again, so you know it works
+```
+
+No account, email or card is needed. `init` sends us the app's name, the kind of project and which tool ran it, and nothing about your code. `--dry-run` shows what it would do first, and `--keys-only` leaves your code alone.
 
 ## How it works
 
@@ -39,7 +46,7 @@ All of them follow your colours, font, corners and dark mode (shadcn tokens auto
 
 ## For agents
 
-- Install guide: https://youasked.dev/install.md
+- Install guide: https://youasked.dev/install (as Markdown: https://youasked.dev/install.md)
 - Claude Code skill: https://youasked.dev/skill.md
 - MCP server: `claude mcp add --transport http youasked https://api.youasked.dev/mcp`, then `/mcp` in Claude Code to sign in
 

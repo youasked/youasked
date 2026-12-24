@@ -1,7 +1,7 @@
 // Bundle with esbuild, run with node --test. Real headers, copied from what browsers and assistants send.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isTeam, pageName, reader, source } from "../worker/count";
+import { isTeam, markdownPath, pageName, reader, source } from "../worker/count";
 
 const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
 const browser = (extra: Record<string, string> = {}) => ({ "user-agent": CHROME, "sec-fetch-mode": "navigate", "sec-fetch-dest": "document", "sec-fetch-site": "none", ...extra });
@@ -49,4 +49,21 @@ test("page names are tidy, boards stay anonymous, and our own team is left out",
   assert.equal(isTeam(new Headers({ cookie: "ya_ref=hn; ya_team=1" })), true);
   assert.equal(isTeam(new Headers({ cookie: "xya_team=1" })), false);
   assert.equal(isTeam(new Headers()), false);
+});
+
+test("assistants that ask for Markdown, and docs opened with curl, get the Markdown version", () => {
+  const claude = new Headers({ "user-agent": "Claude-User (claude-code/2.1.355; +https://support.anthropic.com/)", accept: "text/markdown, text/html, */*" });
+  const curl = new Headers({ "user-agent": "curl/8.7.1", accept: "*/*" });
+  assert.equal(markdownPath(claude, "/install"), "/install.md");
+  assert.equal(markdownPath(claude, "/docs/nextjs/"), "/docs/nextjs.md");
+  assert.equal(markdownPath(claude, "/docs"), "/docs.md");
+  assert.equal(markdownPath(claude, "/guides/close-the-loop-with-commits"), "/guides/close-the-loop-with-commits.md");
+  assert.equal(markdownPath(claude, "/"), "/index.md");
+  assert.equal(markdownPath(claude, "/pricing"), null, "no Markdown version, so the page itself");
+  assert.equal(markdownPath(claude, "/docs/nextjs.md"), null, "already Markdown");
+  assert.equal(markdownPath(claude, "/plantpal"), null, "a public board");
+  assert.equal(markdownPath(curl, "/install"), "/install.md");
+  assert.equal(markdownPath(curl, "/"), null, "a link checker still sees the home page");
+  assert.equal(markdownPath(new Headers({ ...browser(), accept: "text/html,application/xhtml+xml,*/*;q=0.8" }), "/install"), null);
+  assert.equal(markdownPath(new Headers({ "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1)", accept: "text/html,*/*" }), "/install"), null, "search engines see what people see");
 });

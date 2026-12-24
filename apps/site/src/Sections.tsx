@@ -85,8 +85,8 @@ export function Agents() {
           <a className="ai-link" href="/llms.txt">
             <code>llms.txt</code> overview for AI
           </a>
-          <a className="ai-link" href="/install.md">
-            <code>install.md</code> step by step
+          <a className="ai-link" href="/install">
+            <code>/install</code> step by step
           </a>
           <a className="ai-link" href="/skill.md">
             <code>skill.md</code> Claude Code skill
@@ -197,7 +197,7 @@ const FOOT_GROUPS: { title: string; links: [string, string][] }[] = [
     title: "For agents",
     links: [
       ["llms.txt", "/llms.txt"],
-      ["install.md", "/install.md"],
+      ["Install guide", "/install"],
       ["skill.md", "/skill.md"],
       ["This site as Markdown", "/index.md"],
     ],

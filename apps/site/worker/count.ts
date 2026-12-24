@@ -68,6 +68,19 @@ export function source(request: Request): string | null {
   return known ? known[1] : `site:${host.replace(/^www\./, "")}`.slice(0, 80);
 }
 
+/**
+ * The Markdown version of a page, for whoever reads that better: assistants that ask for it (Claude Code sends
+ * "Accept: text/markdown, text/html"), and docs opened from a terminal with curl. Null for everyone else.
+ */
+export function markdownPath(h: Headers, path: string): string | null {
+  const p = path.replace(/\/+$/, "");
+  const doc = /^\/(install|docs|guides\/[a-z0-9-]+)(\/[a-z0-9-]+)?$/.test(p);
+  if (p && !doc) return null;
+  const asked = /\btext\/markdown\b/i.test(h.get("accept") ?? "");
+  if (!asked && !(doc && reader(h) === "terminal")) return null;
+  return p ? `${p}.md` : "/index.md";
+}
+
 /** Our own page's path, tidy. A public board is just "/board": whose it is stays out of our totals. */
 export const pageName = (path: string, board: boolean) => (board ? "/board" : (path.replace(/\/+$/, "") || "/").toLowerCase());
 

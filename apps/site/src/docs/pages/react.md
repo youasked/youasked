@@ -6,7 +6,7 @@ In the project root:
 run youasked init
 ```
 
-It detects Vite, Remix (and React Router) or Create React App, creates the app, writes the publishable key to `.env`, installs `@youasked/react` and wraps `<App />` in `src/main.tsx` (or `<Outlet />` in Remix's `app/root.tsx`). Skip to [check it works](#check).
+It detects Vite, Remix (and React Router) or Create React App, creates a free test app, writes the keys to `.env.local` (`.env` in Remix and React Router), installs `@youasked/react` and wraps `<App />` in `src/main.tsx` (or `<Outlet />` in Remix's `app/root.tsx`). Skip to [check it works](#check).
 
 ## Install the package {#install}
 
@@ -22,8 +22,9 @@ The variable name depends on your build tool, so the key reaches client code:
 
 | Build tool | File | Variable | Read it with |
 |---|---|---|---|
-| Vite, Remix | `.env` | `VITE_YOUASKED_KEY` | `import.meta.env.VITE_YOUASKED_KEY` |
-| Create React App | `.env` | `REACT_APP_YOUASKED_KEY` | `process.env.REACT_APP_YOUASKED_KEY` |
+| Vite | `.env.local` | `VITE_YOUASKED_KEY` | `import.meta.env.VITE_YOUASKED_KEY` |
+| Remix, React Router | `.env` | `VITE_YOUASKED_KEY` | `import.meta.env.VITE_YOUASKED_KEY` |
+| Create React App | `.env.local` | `REACT_APP_YOUASKED_KEY` | `process.env.REACT_APP_YOUASKED_KEY` |
 
 The secret key (`YOUASKED_SECRET_KEY`) belongs on your server only. Never give it one of these prefixes.
 

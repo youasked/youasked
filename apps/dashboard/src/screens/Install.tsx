@@ -8,7 +8,7 @@ import { secretStore } from "./FirstRun";
 export const setupPrompt = (name: string, publicKey: string) =>
   `Add YouAsked to ${name} so people can ask for features, vote, and hear when what they asked for ships.
 
-Read https://youasked.dev/install.md and follow it from start to finish:
+Read https://youasked.dev/install and follow it from start to finish:
 1. Before changing anything, work out the platforms (web, React Native or Expo, or both) and how the app is laid out.
 2. Propose where the entry points should go and why, and whether users will be signed in. Wait for my OK, and ask me anything you can't tell from the code.
 3. Set it up with \`npx youasked init --key ${publicKey}\` (my publishable key; it's safe in client code). The secret key is only for the server: ask me for it, keep it out of git, and never ship it in the app.

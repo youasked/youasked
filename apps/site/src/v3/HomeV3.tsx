@@ -71,7 +71,7 @@ const FOOTER: [heading: string, links: [label: string, href: string][]][] = [
       ["Pricing", "/pricing"],
       ["Changelog", "/changelog"],
       ["MCP server", "/mcp"],
-      ["Install with an agent", "/install.md"],
+      ["Install with an agent", "/install"],
     ],
   ],
   [

@@ -6,7 +6,9 @@ In the project root:
 run youasked init
 ```
 
-It creates the app, writes both keys to `.env.local`, installs `@youasked/react`, adds a `FeatureRequests` provider in `components/feature-requests.tsx` and wraps `{children}` in your root layout (or `<Component />` in `pages/_app.tsx`). If you say your users sign in, it also writes the identity route below. Skip to [check it works](#check).
+It creates a free test app, writes both keys to `.env.local`, installs `@youasked/react`, adds a `FeatureRequests` provider in `components/feature-requests.tsx` and wraps `{children}` in your root layout (or `<Component />` in `pages/_app.tsx`). If your users sign in with Supabase, Clerk, Better Auth or Auth.js, it also writes the identity route below, ready to use. Skip to [check it works](#check).
+
+Want to see it first? `npx youasked init --dry-run` lists what it would send and change, and stops. `npx youasked init --keys-only` creates the app and saves the keys without touching your code. No account, email or card is needed for either.
 
 ## Install the package {#install}
 
@@ -85,7 +87,7 @@ Nothing there? Run the doctor in the project root:
 run youasked doctor
 ```
 
-It checks both keys, that the package is installed, that `<FeatureRequests>` or `<YouAsked>` is in your source, and that the API accepts your keys. It also tells you whether the app is live or in [test mode](/docs/test-mode). The browser console shows a `[youasked]` warning if the app is in test mode on a non-local address. More fixes in [troubleshooting](/docs/troubleshooting).
+It checks both keys, that the package is installed, that `<FeatureRequests>` or `<YouAsked>` is in your source, and that the API accepts your keys. It also tells you whether the app is live or in [test mode](/docs/test-mode). Add `--send` and it sends a real test request, reads it back and removes it, which is the quickest check when there's no browser to hand. The browser console shows a `[youasked]` warning if the app is in test mode on a non-local address. More fixes in [troubleshooting](/docs/troubleshooting).
 
 ## Pick where people ask {#entry-points}
 
@@ -113,15 +115,69 @@ async function getCurrentUser(): Promise<{ id: string; email?: string; name?: st
   return null;
 }
 
-export const dynamic = "force-dynamic";
-
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return Response.json(null, { status: 401 });
   const signature = await signUser(process.env.YOUASKED_SECRET_KEY!, user.id);
-  return Response.json({ user, signature });
+  return Response.json({ user, signature }, { headers: { "cache-control": "private, no-store" } });
 }
 ```
+
+Here is `getCurrentUser` for the usual sign-in libraries. `npx youasked init` recognises them and writes this for you:
+
+```ts title="Supabase (@supabase/ssr)"
+import { createClient } from "@/lib/supabase/server";
+
+async function getCurrentUser() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  return data.user ? { id: data.user.id } : null;
+}
+```
+
+```ts title="Clerk"
+import { auth } from "@clerk/nextjs/server";
+
+async function getCurrentUser() {
+  const { userId } = await auth();
+  return userId ? { id: userId } : null;
+}
+```
+
+```ts title="Better Auth"
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
+
+async function getCurrentUser() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  return session ? { id: session.user.id } : null;
+}
+```
+
+```ts title="Auth.js (next-auth 5)"
+import { createHash } from "node:crypto";
+import { auth } from "@/auth";
+
+async function getCurrentUser() {
+  const user = (await auth())?.user;
+  // Auth.js doesn't always give an id, so this falls back to one made from the email, without showing the email.
+  const id = user?.id ?? (user?.email && createHash("sha256").update(user.email).digest("hex").slice(0, 32));
+  return id ? { id } : null;
+}
+```
+
+```ts title="NextAuth (next-auth 4)"
+import { createHash } from "node:crypto";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+
+async function getCurrentUser() {
+  const email = (await getServerSession(authOptions))?.user?.email;
+  return email ? { id: createHash("sha256").update(email).digest("hex").slice(0, 32) } : null;
+}
+```
+
+Reading the session makes the route run on every request, so it needs no `dynamic` setting. That matters with [Cache Components](https://nextjs.org/docs/app/getting-started/cache-components) (`cacheComponents: true`), where Next.js refuses `export const dynamic`.
 
 Then fetch it in the provider, and hold the widget with `ready` until the answer is in:
 

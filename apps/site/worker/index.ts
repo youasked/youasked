@@ -3,7 +3,7 @@
 //  - render public boards (/<slug>, /<slug>/roadmap, /<slug>/changelog, /<slug>/shipped/<n>) from the API,
 //  - draw share cards (/og/<slug>/<n>.png).
 import { boardPage, shell, shippedPage, type BoardApp, type Req, type Tab } from "./board";
-import { isTeam, pageName, reader, source } from "./count";
+import { isTeam, markdownPath, pageName, reader, source } from "./count";
 import { renderCard } from "./og";
 
 type Env = {
@@ -107,6 +107,14 @@ export default {
   },
 };
 
+/** The same address answers in HTML or Markdown, so caches must keep the two apart. */
+function varied(res: Response): Response {
+  if (!/^text\/(html|markdown)/.test(res.headers.get("content-type") ?? "")) return res;
+  const out = new Response(res.body, res);
+  out.headers.set("vary", "accept, user-agent");
+  return out;
+}
+
 /** One page read, for our daily totals. Runs after the page is on its way, and a failure is nobody's problem. */
 function tally(request: Request, env: Env, ctx: ExecutionContext, res: Response, board: boolean) {
   if (!env.COUNT || request.method !== "GET" || isTeam(request.headers)) return;
@@ -166,8 +174,14 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
       const og = OG.exec(url.pathname);
       if (og) return await card(env, request, ctx, og[1], og[2]);
 
+      const md = markdownPath(request.headers, url.pathname);
+      if (md) {
+        const twin = await env.ASSETS.fetch(new Request(new URL(md, url), request));
+        if (twin.status !== 404) return varied(twin);
+      }
+
       // A real file or prerendered page wins.
-      const asset = await env.ASSETS.fetch(request);
+      const asset = varied(await env.ASSETS.fetch(request));
       if (asset.status !== 404) return asset;
 
       const m = BOARD.exec(url.pathname);

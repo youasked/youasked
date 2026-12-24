@@ -6,7 +6,7 @@ In the project root:
 run youasked init
 ```
 
-It creates the app, writes `EXPO_PUBLIC_YOUASKED_KEY` to `.env`, installs `@youasked/react-native` plus the two optional helpers below, and writes a `FeatureRequests` wrapper in `components/FeatureRequests.tsx`. It prints the line to add to your root layout rather than editing it, so do the [wrap step](#wrap) yourself.
+It creates a free test app, writes `EXPO_PUBLIC_YOUASKED_KEY` to `.env.local`, installs `@youasked/react-native` plus the two optional helpers below, and writes a `FeatureRequests` wrapper in `components/FeatureRequests.tsx`. It prints the line to add to your root layout rather than editing it, so do the [wrap step](#wrap) yourself.
 
 ## Install the package {#install}
 
@@ -19,7 +19,7 @@ The package is plain React Native views with no native modules of its own, so it
 
 ## Add your key {#keys}
 
-```env title=".env"
+```env title=".env.local"
 EXPO_PUBLIC_YOUASKED_KEY=ya_pub_…
 ```
 

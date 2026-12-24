@@ -24,15 +24,15 @@ async function getCurrentUser(): Promise<{ id: string; email?: string; name?: st
   return null;
 }
 
-export const dynamic = "force-dynamic";
-
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return Response.json(null, { status: 401 });
   const signature = await signUser(process.env.YOUASKED_SECRET_KEY!, user.id);
-  return Response.json({ user, signature });
+  return Response.json({ user, signature }, { headers: { "cache-control": "private, no-store" } });
 }
 ```
+
+Ready-made `getCurrentUser` functions for Supabase, Clerk, Better Auth and Auth.js are on the [Next.js page](/docs/nextjs#identity).
 
 Another language? It is a plain HMAC, for example in Python:
 

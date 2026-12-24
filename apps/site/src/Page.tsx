@@ -23,7 +23,7 @@ export const CRUMBS: Record<string, [name: string, href: string][]> = {
 };
 
 export function crumbsFor(path: string): [name: string, href: string][] {
-  const doc = path.startsWith("/docs/") || path.startsWith("/guides/") ? docByPath(path) : undefined;
+  const doc = path !== "/docs" ? docByPath(path) : undefined;
   if (doc) return [["Docs", "/docs"], [doc.nav, path]];
   const vs = path.startsWith("/alternatives/") && !CRUMBS[path] ? COMPARISONS.find((c) => c.href === path) : undefined;
   if (vs) return [["Alternatives", "/alternatives"], [vs.name, path]];

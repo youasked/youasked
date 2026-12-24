@@ -10,7 +10,7 @@ const TILES: { href: string; name: string; note: string; logo: PlatformKey | nul
   { href: "/docs/ios", name: "iOS", note: "Swift package, SwiftUI", logo: "swift" },
   { href: "/docs/android", name: "Android", note: "Kotlin, Jetpack Compose", logo: "android" },
   { href: "/docs/web", name: "Any website", note: "Vue, Svelte, Angular, HTML", logo: "html5" },
-  { href: "/install.md", name: "Your coding agent", note: "Claude Code, Codex, Cursor", logo: null },
+  { href: "/install", name: "Your coding agent", note: "Claude Code, Codex, Cursor", logo: null },
 ];
 
 export function FrameworkChooser() {

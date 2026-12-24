@@ -4,8 +4,18 @@
 
 YouAsked is in beta. There is a free plan: one live app with unlimited end users and votes, no card, with a small "Feedback by YouAsked" line. Paid plans are Solo, Pro and Studio (flat price, unlimited end users and votes; monthly, yearly, or a lifetime licence paid once: $99 Solo, $199 Pro, first 150 licences, Heard elsewhere not included). A new app runs in test mode (localhost and development builds, first 25 people) until its owner claims it by signing in at https://app.youasked.dev; the first app in a workspace is then live for free. Paid plans have a 14-day money-back guarantee. SDKs: `@youasked/react` (React and Next.js), `@youasked/js` (any other website: Vue, Svelte, Angular, Nuxt, Astro, plain HTML, script tag), `@youasked/react-native` (React Native and Expo), a Swift package for iOS (`https://github.com/youasked/youasked`, SwiftUI) and an Android library (`com.github.youasked:youasked` on JitPack, Jetpack Compose). Also `youasked` (setup CLI) and `@youasked/mcp` (agent tools).
 
+## Add it to an app
+Run these in the root of a Next.js, React, Expo or other web project:
+
+```
+npx youasked init --yes
+npx youasked doctor --send
+```
+
+The first makes a free test app (no account, email or card), saves its keys to the env file, installs the package, wraps the app and recognises people signed in with Supabase, Clerk, Better Auth or Auth.js. It sends us the app's name, the kind of project and which tool ran it, and nothing about the code. `--dry-run` shows all of it without doing it, and `--keys-only` leaves the code alone. The second sends a test request and removes it again. Then give the developer the claim link `init` printed: they open it and sign in, and the app is live for free.
+
 ## Docs for agents
-- [Install guide](https://youasked.dev/install.md): step by step for every platform (React, Next.js, Vue, Svelte, Angular, plain HTML, React Native, Expo, Swift, Kotlin), entry points, signing users, theming.
+- [Install guide](https://youasked.dev/install) ([Markdown](https://youasked.dev/install.md)): step by step for every platform (React, Next.js, Vue, Svelte, Angular, plain HTML, React Native, Expo, Swift, Kotlin), entry points, signing users, theming.
 - [All docs in one file](https://youasked.dev/llms-full.txt): every docs page below as Markdown.
 - [Claude Code skill](https://youasked.dev/skill.md): drop into .claude/skills/youasked/SKILL.md.
 - [This page as Markdown](https://youasked.dev/index.md)

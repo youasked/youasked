@@ -39,6 +39,16 @@ export const DOCS: DocPage[] = [
     lede: "Feature requests and voting inside your app, a ping on your phone, and a note to everyone who asked when you ship. Pick your platform to start.",
   },
   {
+    slug: "install",
+    nav: "Install",
+    group: "Start",
+    title: "Install YouAsked",
+    seoTitle: "Install YouAsked: add feature requests to your app in one command",
+    description:
+      "npx youasked init adds in-app feature requests and voting to a Next.js, React, Expo or web app. What it sends, what it changes, and a full guide your coding agent can follow.",
+    lede: "One command adds feature requests to your app. Below it is the full guide, written so Claude Code, Codex or Cursor can follow it from start to finish.",
+  },
+  {
     slug: "test-mode",
     nav: "Test mode",
     group: "Start",
@@ -271,8 +281,8 @@ export const DOCS: DocPage[] = [
   },
 ];
 
-/** Docs live under /docs; long-form guides (slugs starting "guides/") under /guides. */
-export const docPath = (slug: string) => (slug.startsWith("guides/") ? `/${slug}` : slug ? `/docs/${slug}` : "/docs");
+/** Docs live under /docs; long-form guides (slugs starting "guides/") under /guides; the install guide at /install, the address people paste to their agents. */
+export const docPath = (slug: string) => (slug === "install" || slug.startsWith("guides/") ? `/${slug}` : slug ? `/docs/${slug}` : "/docs");
 export const docMdPath = (slug: string) => `${docPath(slug)}.md`;
 export const docBySlug = (slug: string) => DOCS.find((d) => d.slug === slug);
 export const docByPath = (path: string) => DOCS.find((d) => docPath(d.slug) === path);
@@ -287,7 +297,7 @@ export const EXTRA_NAV: Partial<Record<DocGroup, [label: string, href: string][]
 
 /** Old single-page anchors (/docs#react-native) and where that content lives now. */
 export const LEGACY_ANCHORS: Record<string, string> = {
-  install: "/docs/nextjs",
+  install: "/install",
   "install-nextjs": "/docs/nextjs",
   "test-mode": "/docs/test-mode",
   "entry-points": "/docs/entry-points",

@@ -14,7 +14,7 @@ Paste this into your agent. It reads the install guide, proposes where the entry
 ```text
 Add YouAsked to this app so people can ask for features, vote, and hear when what they asked for ships.
 
-Read https://youasked.dev/install.md and follow it from start to finish.
+Read https://youasked.dev/install and follow it from start to finish.
 ```
 
 Or run the setup yourself in the project root:
@@ -23,7 +23,7 @@ Or run the setup yourself in the project root:
 run youasked init
 ```
 
-`init` detects Next.js, Vite, Remix, Create React App, Expo and plain web projects, creates the app, writes the keys, installs the package and wires it in. It can also add a Claude Code skill (`.claude/skills/youasked/SKILL.md`) and a section in `AGENTS.md`, so later sessions know how YouAsked is set up. Details are in the [CLI reference](/docs/cli).
+`init` detects Next.js, Vite, Remix, Create React App, Expo and plain web projects, creates a free test app, writes the keys, installs the package and wires it in. It sends the app's name, the kind of project and which tool ran it, and nothing about your code. Add `--dry-run` to see all of it first. It can also add a Claude Code skill (`.claude/skills/youasked/SKILL.md`) and a section in `AGENTS.md`, so later sessions know how YouAsked is set up. Details are in the [CLI reference](/docs/cli).
 
 Your first app is live on the free plan as soon as it's in your workspace. Until you claim it, it works on `localhost` and in development builds: that's [test mode](/docs/test-mode).
 
