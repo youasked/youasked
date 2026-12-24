@@ -190,6 +190,7 @@
   .v3-links, .v3-quiet { display: none; }
   .v3-nav-cta { gap: 10px; }
   .v3-menu-btn { display: inline-flex; }
+  .v3-nav-in .v3-nav-cta :is(.v3-btn, .v3-menu-btn) { height: 44px; }
   .v3-sheet { display: block; position: absolute; top: 100%; left: 0; right: 0; max-height: calc(100dvh - 64px); overflow-y: auto; padding: 4px 20px 24px; background: #fff; border-bottom: 1px solid var(--line); border-radius: 0 0 28px 28px; box-shadow: 0 30px 60px -30px rgba(11, 13, 18, 0.35); }
 }
 /* Keep the full mark and both actions on one line on narrow phones. */

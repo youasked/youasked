@@ -77,7 +77,7 @@
 /* Every other button on the page, the nav included, is a pill too. */
 .v3-nav .v3-btn, .v5 .v3-btn { border-radius: 999px; }
 .v5 .v3-btn { height: 46px; padding: 0 22px; }
-.v3-nav[data-tone="dark"] { background: rgba(3, 5, 26, 0.55); -webkit-backdrop-filter: saturate(1.4) blur(18px); backdrop-filter: saturate(1.4) blur(18px); border-bottom-color: rgba(255, 255, 255, 0.07); }
+.v3-nav[data-tone="dark"] { background: rgba(3, 5, 26, 0.86); -webkit-backdrop-filter: saturate(1.4) blur(18px); backdrop-filter: saturate(1.4) blur(18px); border-bottom-color: rgba(255, 255, 255, 0.07); }
 
 /* ------------------------------------------------------------------ hero */
 
@@ -228,11 +228,11 @@
 .sc-chip { flex: none; padding: 5px 9px; border-radius: 999px; font: 600 11.5px/1 Switzer, system-ui, sans-serif; }
 .sc-chip.planned { background: #eef1fe; color: #2b4bee; }
 .sc-chip.doing { background: #fff3dd; color: #a35f00; }
-.sc-chip.shipped { background: #e4f6ec; color: #0b8a48; }
+.sc-chip.shipped { background: #e4f6ec; color: #07753d; }
 
 .sc-mini { flex: none; height: 34px; padding: 0 16px; border-radius: 999px; background: #2b4bee; color: #fff; font: 600 13px/34px Switzer, system-ui, sans-serif; transition: transform 0.18s, background 0.3s, color 0.3s; }
 .sc-mini.press { transform: scale(0.9); }
-.sc-mini.done { background: #e4f6ec; color: #0b8a48; }
+.sc-mini.done { background: #e4f6ec; color: #07753d; }
 .sc-plus { position: absolute; right: 16px; font: 700 12.5px Switzer, system-ui, sans-serif; color: #2b4bee; animation: sc-plus 0.9s ease-out both; }
 @keyframes sc-plus { from { opacity: 0; transform: translateY(8px); } 30% { opacity: 1; } to { opacity: 0; transform: translateY(-18px); } }
 .sc-foot { margin-top: 12px; text-align: center; font-size: 13.5px; color: #6e7385; opacity: 0; transition: opacity 0.4s; }
