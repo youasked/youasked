@@ -507,7 +507,8 @@ test("phone apps: the steps carry the key, and doctor finds it in the code", asy
   const ios = project("ios", { "Ember.xcodeproj/project.pbxproj": "", "Ember/EmberApp.swift": "@main struct EmberApp: App {}" });
   const { code, out } = await run(ios, ["init", "--yes"]);
   assert.equal(code, 0, out);
-  assert.match(out, /YouAsked\.configure\(appKey: "ya_pub_abc"\)/);
+  // With an API of your own, the phone has to know its address too.
+  assert.ok(out.includes(`YouAsked.configure(appKey: "ya_pub_abc", apiURL: URL(string: "${api}")!)`), out);
   const before = await run(ios, ["doctor"]);
   assert.match(before.out, /Couldn't find the widget in your code. I looked for YouAsked\.configure/);
   fs.writeFileSync(path.join(ios, "Ember/EmberApp.swift"), 'init() { YouAsked.configure(appKey: "ya_pub_abc") }');
@@ -515,7 +516,9 @@ test("phone apps: the steps carry the key, and doctor finds it in the code", asy
   assert.equal(checked.code, 0, checked.out);
   assert.match(checked.out, /The widget is in Ember\/EmberApp\.swift/);
   const android = project("android", { "settings.gradle.kts": "", "app/src/main/AndroidManifest.xml": "" });
-  assert.match((await run(android, ["init", "--yes"])).out, /Found an Android project/);
+  const droid = await run(android, ["init", "--yes"]);
+  assert.match(droid.out, /Found an Android project/);
+  assert.ok(droid.out.includes(`YouAsked.configure(this, appKey = "ya_pub_abc", apiUrl = "${api}")`), droid.out);
 });
 
 test("folders it doesn't know: it says where to go, and keys only works anywhere", async () => {

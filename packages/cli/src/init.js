@@ -234,7 +234,7 @@ export async function init({ flags, cwd }) {
       manual.push(`Put this line just before </body> in your pages. It needs nothing installed:\n\n${scriptTag(how)}`);
     } else if (project.kind === "ios" || project.kind === "android") {
       next("Add it to your app");
-      printNative(project, how.key, manual);
+      printNative(project, how);
     } else if (project.kind === "web") {
       next("Your code");
       const accent = accentFrom(project, look);
@@ -674,16 +674,16 @@ function addFeedbackPage(/** @type {Project} */ p, changes, /** @type {string[]}
 }
 
 /** Native iOS and Android: the publishable key is safe in the app; the secret stays on your server. */
-function printNative(/** @type {Project} */ p, /** @type {string} */ key, /** @type {string[]} */ manual) {
+function printNative(/** @type {Project} */ p, /** @type {{ key: string, api: string, manual: string[] }} */ { key, api, manual }) {
   if (p.kind === "ios") {
     manual.push(
-      `Configure once and add the modifier to your root view:\n\nimport YouAsked\n\n@main struct MyApp: App {\n    init() { YouAsked.configure(appKey: "${key}") }\n    var body: some Scene {\n        WindowGroup { ContentView().youAsked() }\n    }\n}`,
+      `Configure once and add the modifier to your root view:\n\nimport YouAsked\n\n@main struct MyApp: App {\n    init() { YouAsked.configure(appKey: "${key}"${api ? `, apiURL: URL(string: "${api}")!` : ""}) }\n    var body: some Scene {\n        WindowGroup { ContentView().youAsked() }\n    }\n}`,
       `Put entry points where people already look: YARequestButton(.row) in settings, YARequestButton(.icon) in a toolbar, YAFeatureCard() on a home screen, YAAskAbout(topic: "charts") next to a feature. Or YouAsked.open() from any button.`,
       `If people sign in, sign their id on your server with ${p.secretVar} (never in the app) and call YouAsked.identify(user:signature:). See https://youasked.dev/docs/ios`,
     );
   } else {
     manual.push(
-      `Configure once in Application.onCreate, and wrap your UI:\n\nYouAsked.configure(this, appKey = "${key}")\n\nsetContent {\n    YouAskedHost {\n        AppContent()\n    }\n}`,
+      `Configure once in Application.onCreate, and wrap your UI:\n\nYouAsked.configure(this, appKey = "${key}"${api ? `, apiUrl = "${api}"` : ""})\n\nsetContent {\n    YouAskedHost {\n        AppContent()\n    }\n}`,
       `Put entry points where people already look: RequestButton(variant = Row) in settings, FeatureCard() on a home screen, AskAbout(topic = "charts") next to a feature. Or YouAsked.open() from any button.`,
       `If people sign in, sign their id on your server with ${p.secretVar} (never in the app) and call YouAsked.identify(user, signature). See https://youasked.dev/docs/android`,
     );
