@@ -243,10 +243,10 @@ export function startApp(/** @type {string} */ code, /** @type {{ setup: string[
   const started = inInit(code, plain, { app, unit, eol, before: bodyAt.index, setup });
   if (!started) return null;
   const importAt = imports.index + imports[0].length;
+  /** @type {{ at: number, text: string, drop?: number }[]} */
+  const edits = [shown, started, { at: importAt, text: `import YouAsked${eol}` }];
   // From the end of the file to its start, so that every place still is where it was.
-  return [shown, started, { at: importAt, text: `import YouAsked${eol}` }]
-    .sort((a, b) => b.at - a.at)
-    .reduce((out, e) => out.slice(0, e.at) + e.text + out.slice(e.at + ("drop" in e ? e.drop : 0)), code);
+  return edits.sort((a, b) => b.at - a.at).reduce((out, e) => out.slice(0, e.at) + e.text + out.slice(e.at + (e.drop ?? 0)), code);
 }
 
 /**
