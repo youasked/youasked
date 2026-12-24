@@ -392,6 +392,7 @@ test("nothing secret goes in a folder that gets handed out: a website's, or one 
     "html-go": [{ "home.html": doc(), "go.mod": "module x\n" }, false, /can end up on your website/],
     "flask-root": [{ "index.html": doc(), "requirements.txt": "flask\n" }, true, /to \.env/],
     forge: [{ "package.json": { devDependencies: { electron: "38" } }, "src/index.html": doc(), "src/index.js": "" }, false, /Found an Electron app[\s\S]*because anything in this folder can end up inside your app/],
+    electron: [{ "package.json": { devDependencies: { electron: "38" } }, "index.html": doc(), "main.js": "" }, false, /Found an Electron app[\s\S]*can end up inside your app/],
     "electron-vite": [{ "package.json": vite, ...main }, false, /can end up inside your app/],
   };
   for (const [name, [files, inside, says]] of Object.entries(cases)) {

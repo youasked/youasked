@@ -173,7 +173,7 @@ export const isFlutter = (/** @type {string} */ cwd) => exists(path.join(cwd, "p
  * A folder that gets handed out holds no keys at all, unless somebody has put ours there before.
  */
 function withPrivateEnv(/** @type {Project} */ p) {
-  if (!p.open && packedIntoApp(p.cwd, readPackageJson(p.cwd))) {
+  if (packedIntoApp(p.cwd, readPackageJson(p.cwd))) {
     p.open = "app";
     if (p.site?.id === "html" && !isFlutter(p.cwd)) p.label = "an Electron app";
   }
