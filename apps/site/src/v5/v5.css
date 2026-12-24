@@ -239,12 +239,14 @@
 .sc-foot.on { opacity: 1; }
 .sc-foot b { color: #0b0d12; }
 .sc-yours { flex: none; font: 600 12.5px Switzer, system-ui, sans-serif; color: #2b4bee; }
+.sc-line, .sc-status, .sc-live p { text-wrap: balance; }
+.sc-bubble { text-wrap: pretty; }
 
 /* Ship: the message you get */
 .sc-dev { padding: 0; }
 .sc-dev-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px; background: #17212b; }
 .sc-dev-head b { display: block; font-size: 15px; font-weight: 600; }
-.sc-dev-head span { font-size: 13px; color: #6c7883; }
+.sc-dev-head span { font-size: 13px; color: #8b97a3; }
 .sc-bot { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #2b4bee; }
 .sc-bot svg { width: 22px; height: 22px; }
 .sc-apps { display: flex; gap: 10px; margin-left: auto; opacity: 0.9; }
@@ -254,7 +256,7 @@
 .sc-msg { max-width: 94%; padding: 12px 14px; border-radius: 16px 16px 16px 6px; background: #182533; }
 .sc-msg-kicker { display: block; font-size: 13.5px; font-weight: 600; color: #6ab3f3; }
 .sc-msg b { display: block; margin-top: 3px; font-size: 17px; }
-.sc-msg-meta { display: block; margin-top: 2px; font-size: 13px; color: #6c7883; }
+.sc-msg-meta { display: block; margin-top: 2px; font-size: 13px; color: #8b97a3; }
 .sc-msg p { margin-top: 8px; font-size: 14px; line-height: 1.45; color: #d5dbe2; }
 .sc-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-width: 94%; }
 .sc-keys span { display: grid; place-items: center; height: 40px; border-radius: 12px; background: #233140; font-size: 14px; font-weight: 600; transition: background 0.25s, transform 0.18s; }
@@ -266,7 +268,7 @@
 .sc-ok::after, .sc-live-icon::after { content: ""; position: absolute; left: 34%; top: 22%; width: 26%; height: 44%; border-right: 2.2px solid #fff; border-bottom: 2.2px solid #fff; transform: rotate(45deg); }
 .sc-commit { margin-top: auto; padding: 12px 14px; border-radius: 16px; background: #0a0f16; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); opacity: 0; transition: opacity 0.5s; }
 .sc-commit.on { opacity: 1; }
-.sc-commit span { display: block; margin-bottom: 5px; font-size: 12px; color: #6c7883; }
+.sc-commit span { display: block; margin-bottom: 5px; font-size: 12px; color: #8b97a3; }
 .sc-commit code { display: block; overflow: hidden; font: 400 13px "JetBrains Mono", ui-monospace, monospace; color: #c7cde2; white-space: nowrap; text-overflow: ellipsis; }
 
 /* Tell */
@@ -337,9 +339,13 @@
   .sc-tabs button { font-size: 14px; }
   .sc-line { font-size: 15px; }
   .sc-card { height: 468px; border-radius: 26px; }
-  .sc-pane { padding: 18px 14px 14px; }
+  .sc-pane:not(.sc-dev) { padding: 18px 14px 14px; }
+  .sc-commit code { font-size: 12.5px; line-height: 1.5; white-space: normal; } /* "closes #12" is the point of the line */
   .sc-row { gap: 10px; padding: 0 10px 0 7px; }
   .c5 { padding: 96px 0 104px; }
+}
+@media (max-width: 380px) {
+  .sc-suggest .sc-chip { display: none; } /* the title needs the room */
 }
 @media (prefers-reduced-motion: reduce) {
   .h5-mark, .c5-mark, .pill-primary::after { animation: none; }
