@@ -6,7 +6,7 @@ const Mail = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 export function PrivacyPage() {
   return (
     <>
-      <PageHead path="/privacy" eyebrow="Legal" title="Privacy policy" lede="Last updated 16 November 2026" />
+      <PageHead path="/privacy" eyebrow="Legal" title="Privacy policy" lede="Last updated 24 December 2026" />
       <div className="wrap narrow-doc">
         <Prose>
           <p>
@@ -16,6 +16,11 @@ export function PrivacyPage() {
           <h2>Developer accounts</h2>
           <p>
             When you sign in we store your email, and your name and avatar if you use Google or GitHub. You can also sign in with an email link. We use this to run your account, workspaces and billing.
+          </p>
+
+          <h2>Test apps made from the command line</h2>
+          <p>
+            <code>npx youasked init</code> makes an app without an account. It sends us the app&rsquo;s name, the kind of project (such as Next.js) and which tool ran it (such as Claude Code). It sends nothing about your code. We also keep the network address it came from, to limit how many apps can be made from one place, and delete it within two days.
           </p>
 
           <h2>What apps send about their users</h2>
@@ -32,7 +37,12 @@ export function PrivacyPage() {
 
           <h2>Cookies and device storage</h2>
           <p>
-            We set one session cookie on youasked.dev to keep developers signed in. The widget stores an anonymous ID in the device&rsquo;s local storage so a visitor can vote and get replies without an account. We don&rsquo;t use advertising or tracking cookies.
+            We set a session cookie on youasked.dev to keep developers signed in. If you arrive through a link with a code in it, such as the &ldquo;Feedback by YouAsked&rdquo; line in an app, a second cookie remembers that code for 90 days, so that a new account can say how it found us. The widget stores an anonymous ID in the device&rsquo;s local storage so a visitor can vote and get replies without an account. We don&rsquo;t use advertising cookies, and we don&rsquo;t follow anyone around the web.
+          </p>
+
+          <h2>What we count on this site</h2>
+          <p>
+            We keep daily totals: how often each page was opened, which site or search engine visits came from, whether a person or an AI assistant was reading, and how often people copied the install command, signed in or opened checkout. They are numbers only. We don&rsquo;t keep who it was, their network address or anything else that could identify them.
           </p>
 
           <h2>Who else handles data</h2>
