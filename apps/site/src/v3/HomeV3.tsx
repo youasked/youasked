@@ -92,6 +92,7 @@ const FOOTER: [heading: string, links: [label: string, href: string][]][] = [
     "Company",
     [
       ["Contact", `mailto:${CONTACT_EMAIL}`],
+      ["Made by Aderyx", "https://aderyx.com/?utm_source=youasked&utm_medium=site"],
       ["Support", "/support"],
       ["GitHub", "https://github.com/youasked/youasked"],
       ["Privacy", "/privacy"],

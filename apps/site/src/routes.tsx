@@ -270,9 +270,11 @@ export function jsonLdFor(route: Route): object[] {
       {
         "@context": "https://schema.org",
         "@type": "Organization",
+        "@id": `${SITE}/#org`,
         name: "YouAsked",
         url: SITE,
         logo: `${SITE}/apple-touch-icon.png`,
+        parentOrganization: { "@type": "Organization", "@id": "https://aderyx.com/#org", name: "Aderyx", url: "https://aderyx.com" },
         sameAs: ["https://github.com/youasked/youasked", "https://www.npmjs.com/package/@youasked/react", "https://chatgpt.com/plugins/plugin_asdk_app_6afb198a785881918c35d7fd771853d4", "https://claude.ai/directory/youasked"],
       },
     );
