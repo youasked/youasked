@@ -9,7 +9,7 @@ type Providers = { google: boolean; github: boolean; email: boolean; password?: 
 const LOGIN_ERRORS: Record<string, string> = {
   link_expired: "That sign-in link has expired. Request a new one below.",
   link_invalid: "That sign-in link isn't valid, or it was already used. Request a new one below.",
-  bad_state: "Sign-in took too long or was opened in a different browser. Please try again.",
+  bad_state: "Sign-in took too long, or came back in a different browser. Please try again. If your AI assistant sent you here, start from there.",
   denied: "Sign-in was canceled. You can try again whenever you like.",
   provider_unavailable: "That sign-in option isn't available right now. Try another way.",
   provider_error: "The provider had a problem signing you in. Try again, or use another way.",

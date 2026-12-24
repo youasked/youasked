@@ -1,34 +1,16 @@
 // Bundle with esbuild, run with node --test from apps/api. No external network.
 // "Everyone who asked is told": what happens when there are more people than one run, one day or our provider can take.
-import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { readdirSync, readFileSync } from "node:fs";
 import { linkRequests, setStatus, undoShip } from "../src/actions";
 import { DAILY_CAP, emailShipped, resumeMail } from "../src/mail";
+import { d1 } from "./d1";
 
 const DAY = 86_400_000;
 
 function fixture(t: TestContext, people: number) {
-  const db = new DatabaseSync(":memory:");
+  const { db, DB } = d1();
   t.after(() => db.close());
-  for (const f of readdirSync("migrations").filter((x) => x.endsWith(".sql")).sort()) db.exec(readFileSync("migrations/" + f, "utf8"));
-  // D1 takes ?1, ?2 and plain ?. Node's SQLite only binds plain ones by position, so spell them out in order.
-  const q = (sql: string) => {
-    const order: number[] = [];
-    let top = 0;
-    const st = db.prepare(sql.replace(/\?(\d*)/g, (_, n) => { const at = n ? Number(n) : top + 1; top = Math.max(top, at); order.push(at - 1); return "?"; }));
-    const bound = (...a: any[]) => {
-      const v = order.map((i) => a[i]);
-      return {
-        first: async () => st.get(...v) ?? null,
-        all: async () => ({ results: st.all(...v) }),
-        run: async () => ({ meta: { changes: Number(st.run(...v).changes) } }),
-      };
-    };
-    return { bind: bound, first: () => bound().first(), all: () => bound().all(), run: () => bound().run() };
-  };
-  const DB = { prepare: q, batch: async (list: any[]) => { const out = []; for (const s of list) out.push(await s.run()); return out; } } as any;
   t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 24, 3) });
   const now = Date.now();
   db.prepare("INSERT INTO apps (id, name, public_key, secret_key, always_live, created_at) VALUES ('app', 'Acme', 'ya_pub_1', 'x', 1, ?)").run(now);

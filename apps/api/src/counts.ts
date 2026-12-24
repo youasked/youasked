@@ -4,7 +4,7 @@ import type { Env } from "./types";
 /** The Singapore day, which is how the numbers are read. */
 export const countDay = (t: number = Date.now()) => new Date(t + 8 * 3_600_000).toISOString().slice(0, 10);
 
-const STEPS = new Set(["visit", "page", "missing", "copied", "signin", "checkout", "limit"]);
+const STEPS = new Set(["visit", "page", "missing", "copied", "signin", "checkout", "limit", "connect"]);
 const TIDY = /^[a-z0-9/][a-z0-9:/._-]{0,79}$/;
 
 /** Adds one. Anything untidy is dropped, and a failure never reaches the person waiting. */

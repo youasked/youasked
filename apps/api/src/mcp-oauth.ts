@@ -9,6 +9,7 @@ import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { apiBase, dashboardBase, fail, requireAccount, sha256Hex, type AuthVars } from "./auth";
+import { count, isTeam } from "./counts";
 import { cleanText, newId } from "./lib";
 import { overLimit } from "./spam";
 import type { Env } from "./types";
@@ -76,6 +77,16 @@ const clientRedirects = (c: ClientRow): string[] => {
     return [];
   }
 };
+
+/** One step of connecting an assistant, for our own totals: which kind of assistant, never who. */
+function step(c: Context<any>, what: "asked" | "shown" | "allowed" | "declined", assistant: string) {
+  if (isTeam(c.req.header("cookie"))) return;
+  // Directories open the address too. A person's browser says Mozilla, and doesn't call itself a check.
+  const agent = c.req.header("user-agent") ?? "";
+  const robot = !agent.startsWith("Mozilla/") || /bot|check|crawl|spider|headless/i.test(agent);
+  const kind = /claude|chatgpt|codex|cursor|copilot|windsurf|gemini/i.exec(assistant)?.[0].toLowerCase() ?? (/vs ?code|visual studio/i.test(assistant) ? "vscode" : "other");
+  c.executionCtx.waitUntil(count(c.env, "connect", what, robot ? "robot" : kind));
+}
 
 // ---------------------------------------------------------------- public endpoints
 
@@ -211,6 +222,7 @@ oauth.get("/oauth/authorize", async (c) => {
       t + REQUEST_MS,
     ),
   ]);
+  step(c, "asked", client.name);
   return c.redirect(`${dashboardBase(c.env)}/connect?req=${id}`, 302);
 });
 
@@ -378,6 +390,7 @@ connections.get("/oauth/requests/:id", async (c) => {
   const claimed = row.client_name ?? "An AI assistant";
   // A stranger's website calling itself "Claude" is shown as what it is (audit M5, 18 Dec 2026).
   const impostor = trust === "unverified" && LOOKALIKE.test(claimed);
+  step(c, "shown", claimed);
   return c.json({
     client: { name: impostor ? "An unverified app" : claimed, returnsTo, trust, ...(impostor ? { claimedName: claimed } : {}) },
     apps,
@@ -419,6 +432,7 @@ connections.post("/oauth/requests/:id/decision", async (c) => {
   const gone = await c.env.DB.prepare("DELETE FROM oauth_requests WHERE id = ?").bind(id).run();
   if (!gone.meta.changes) fail(404, "not_found");
 
+  step(c, body.allow === true ? "allowed" : "declined", row.client_name ?? "");
   const u = new URL(row.redirect_uri);
   if (row.state) u.searchParams.set("state", row.state);
   if (body.allow !== true) {

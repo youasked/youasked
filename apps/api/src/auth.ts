@@ -20,7 +20,7 @@ export type AuthCtx = Context<{ Bindings: Env; Variables: AuthVars }>;
 export const SESSION_COOKIE = "ya_session";
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 const LOGIN_TOKEN_MS = 15 * 60 * 1000;
-const OAUTH_COOKIE_SECONDS = 10 * 60;
+const OAUTH_COOKIE_SECONDS = 30 * 60; // Google may ask for a second step first, and an assistant's request waits 15 minutes
 
 export function fail(status: 400 | 401 | 402 | 403 | 404 | 409 | 429 | 502 | 503, error: string, extra: Record<string, unknown> = {}): never {
   throw new HTTPException(status, { res: Response.json({ error, ...extra }, { status }) });
@@ -260,7 +260,9 @@ auth.get("/claim", async (c) => {
   return c.json({ app: { name: app.name }, setup: await setupOf(c.env.DB, app.id) });
 });
 
-const loginError = (c: Context<any>, error: string) => c.redirect(`${dashboardBase(c.env)}/login?error=${error}`, 302);
+/** Back to the sign-in page with the reason, keeping where they were headed so that a second try still gets them there. */
+const loginError = (c: Context<any>, error: string, next = "/") =>
+  c.redirect(`${dashboardBase(c.env)}/login?error=${error}${next === "/" ? "" : `&next=${encodeURIComponent(next)}`}`, 302);
 
 /**
  * The ?ref= code someone first landed on youasked.dev with. The site sets it as the ya_ref cookie on
@@ -286,9 +288,9 @@ type Provider = "google" | "github";
 function oauthStart(provider: Provider) {
   return (c: Context<any>) => {
     const ready = provider === "google" ? hasGoogle(c.env) : hasGithub(c.env);
-    if (!ready) return loginError(c, "provider_unavailable");
-    const state = randomToken(16);
     const next = safeNext(c.req.query("next"));
+    if (!ready) return loginError(c, "provider_unavailable", next);
+    const state = randomToken(16);
     setCookie(c, `ya_oauth_${provider}`, `${state}.${encodeURIComponent(next)}`, {
       httpOnly: true,
       secure: !isLocalHost(new URL(c.req.url).hostname),
@@ -313,21 +315,18 @@ function oauthStart(provider: Provider) {
   };
 }
 
-/** Checks `state` against the cookie. Returns the `next` path, or null if it doesn't match. */
-function checkState(c: Context<any>, provider: Provider): string | null {
-  const cookie = getCookie(c, `ya_oauth_${provider}`);
+/** Whether `state` matches the cookie, and where they were headed, which holds even when it doesn't (our own cookie, our own page). */
+function checkState(c: Context<any>, provider: Provider): { ok: boolean; next: string } {
+  const cookie = getCookie(c, `ya_oauth_${provider}`) ?? "";
   deleteCookie(c, `ya_oauth_${provider}`, { path: "/v1/auth" });
-  const state = c.req.query("state");
-  if (!cookie || !state) return null;
-  const dot = cookie.indexOf(".");
-  const expected = dot < 0 ? cookie : cookie.slice(0, dot);
-  const next = dot < 0 ? "" : cookie.slice(dot + 1);
-  if (!expected || expected.length !== state.length || expected !== state) return null;
+  const [, expected = "", path = ""] = /^(\w+)\.(.+)$/.exec(cookie) ?? [];
+  let next = "/";
   try {
-    return safeNext(decodeURIComponent(next));
+    next = safeNext(decodeURIComponent(path));
   } catch {
-    return "/";
+    // Not one we wrote: the dashboard's front page.
   }
+  return { ok: safeEqual(expected, c.req.query("state")), next };
 }
 
 auth.get("/google/start", oauthStart("google"));
@@ -335,10 +334,10 @@ auth.get("/github/start", oauthStart("github"));
 
 auth.get("/google/callback", async (c) => {
   if (!hasGoogle(c.env)) return loginError(c, "provider_unavailable");
-  const next = checkState(c, "google");
-  if (next === null) return loginError(c, "bad_state");
+  const { ok, next } = checkState(c, "google");
+  if (!ok) return loginError(c, "bad_state", next);
   const code = c.req.query("code");
-  if (c.req.query("error") || !code) return loginError(c, "denied");
+  if (c.req.query("error") || !code) return loginError(c, "denied", next);
   const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -351,26 +350,26 @@ auth.get("/google/callback", async (c) => {
     }),
   }).catch(() => null);
   const tokens = (await tokenRes?.json().catch(() => null)) as { id_token?: string } | null;
-  if (!tokenRes?.ok || !tokens?.id_token) return loginError(c, "provider_error");
+  if (!tokenRes?.ok || !tokens?.id_token) return loginError(c, "provider_error", next);
   // The ID token came straight from Google's token endpoint over TLS, so its claims can be trusted.
   let claims: { sub?: string; email?: string; email_verified?: boolean | string; name?: string; picture?: string };
   try {
     const payload = tokens.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
     claims = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(payload + "=".repeat((4 - (payload.length % 4)) % 4)), (ch) => ch.charCodeAt(0))));
   } catch {
-    return loginError(c, "provider_error");
+    return loginError(c, "provider_error", next);
   }
-  if (!claims.sub || !claims.email) return loginError(c, "provider_error");
-  if (claims.email_verified !== true && claims.email_verified !== "true") return loginError(c, "email_unverified");
+  if (!claims.sub || !claims.email) return loginError(c, "provider_error", next);
+  if (claims.email_verified !== true && claims.email_verified !== "true") return loginError(c, "email_unverified", next);
   return finish(c, { provider: "google", subject: claims.sub, email: claims.email, name: claims.name, avatarUrl: claims.picture }, next);
 });
 
 auth.get("/github/callback", async (c) => {
   if (!hasGithub(c.env)) return loginError(c, "provider_unavailable");
-  const next = checkState(c, "github");
-  if (next === null) return loginError(c, "bad_state");
+  const { ok, next } = checkState(c, "github");
+  if (!ok) return loginError(c, "bad_state", next);
   const code = c.req.query("code");
-  if (c.req.query("error") || !code) return loginError(c, "denied");
+  if (c.req.query("error") || !code) return loginError(c, "denied", next);
   const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
@@ -382,7 +381,7 @@ auth.get("/github/callback", async (c) => {
     }),
   }).catch(() => null);
   const token = ((await tokenRes?.json().catch(() => null)) as { access_token?: string } | null)?.access_token;
-  if (!tokenRes?.ok || !token) return loginError(c, "provider_error");
+  if (!tokenRes?.ok || !token) return loginError(c, "provider_error", next);
   const headers = { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "youasked" };
   const [userRes, emailsRes] = await Promise.all([
     fetch("https://api.github.com/user", { headers }).catch(() => null),
@@ -390,9 +389,9 @@ auth.get("/github/callback", async (c) => {
   ]);
   const user = (await userRes?.json().catch(() => null)) as { id?: number; login?: string; name?: string; avatar_url?: string } | null;
   const emails = ((await emailsRes?.json().catch(() => null)) ?? []) as { email: string; primary: boolean; verified: boolean }[];
-  if (!userRes?.ok || !user?.id) return loginError(c, "provider_error");
+  if (!userRes?.ok || !user?.id) return loginError(c, "provider_error", next);
   const best = Array.isArray(emails) ? (emails.find((e) => e.primary && e.verified) ?? emails.find((e) => e.verified)) : undefined;
-  if (!best) return loginError(c, "email_unverified");
+  if (!best) return loginError(c, "email_unverified", next);
   return finish(c, { provider: "github", subject: String(user.id), email: best.email, name: user.name || user.login, avatarUrl: user.avatar_url }, next);
 });
 
@@ -430,16 +429,17 @@ auth.post("/email", async (c) => {
 
 auth.get("/email/verify", async (c) => {
   const token = c.req.query("token") ?? "";
-  if (!/^[0-9a-f]{64}$/.test(token)) return loginError(c, "link_invalid");
+  const next = safeNext(c.req.query("next"));
+  if (!/^[0-9a-f]{64}$/.test(token)) return loginError(c, "link_invalid", next);
   const id = await sha256Hex(token);
   const row = await c.env.DB.prepare("SELECT email FROM login_tokens WHERE id = ? AND used_at IS NULL AND expires_at > ?")
     .bind(id, Date.now())
     .first<{ email: string }>();
-  if (!row) return loginError(c, "link_expired");
+  if (!row) return loginError(c, "link_expired", next);
   // Single use: only one request can flip used_at.
   const claimed = await c.env.DB.prepare("UPDATE login_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL").bind(Date.now(), id).run();
-  if (!claimed.meta.changes) return loginError(c, "link_expired");
-  return finish(c, { provider: "email", subject: row.email, email: row.email }, safeNext(c.req.query("next")));
+  if (!claimed.meta.changes) return loginError(c, "link_expired", next);
+  return finish(c, { provider: "email", subject: row.email, email: row.email }, next);
 });
 
 // ---- reviewer password
