@@ -6,6 +6,7 @@ import { AppAvatar, RequestRow, Skeleton, useLoad } from "./shared";
 import { Navigator } from "./views";
 
 // Inline entry points. Each renders inside your layout (not a portal) and opens the same sheet.
+// They render nothing where the app isn't on.
 
 type Common = { className?: string; style?: CSSProperties };
 
@@ -20,10 +21,12 @@ function useScope(className?: string, style?: CSSProperties) {
 
 /** A chat-style input bar. Tapping it opens the composer. Good at the top of a home screen or under an empty state. */
 export function AskBar({ placeholder, className, style }: Common & { placeholder?: string }) {
-  const { open, appIcon, unseenCount, config, say } = useInternal();
+  const { open, appIcon, unseenCount, config, say, off } = useInternal();
+  const scope = useScope(className, style);
+  if (off) return null;
   placeholder ??= say(config?.private ? "placeholderPrivate" : "placeholder");
   return (
-    <div {...useScope(className, style)}>
+    <div {...scope}>
       <button type="button" className="ya-askbar" onClick={() => open({ view: "new" })}>
         {appIcon ? (
           <AppAvatar icon={appIcon} size={30} />
@@ -50,18 +53,20 @@ export function FeatureCard({
   className,
   style,
 }: Common & { heading?: string; description?: string; limit?: number }) {
-  const { client, open, config, markSeen, appName, say } = useInternal();
+  const { client, open, config, markSeen, appName, say, off } = useInternal();
+  const scope = useScope(className, style);
   // In private mode the card is about your own conversations, never anyone else's requests.
   const isPrivate = Boolean(config?.private);
   const { data } = useLoad(
     () => (!config ? new Promise<never>(() => {}) : isPrivate ? client.mine() : client.list("top", "active")),
     [client, Boolean(config), isPrivate],
   );
+  if (off) return null;
   heading ??= say(isPrivate ? "cardTitlePrivate" : "cardTitle", { app: appName });
   description ??= say(isPrivate ? "cardTextPrivate" : "cardText");
   const notice = config?.unseen.find((n) => n.kind === "shipped");
   return (
-    <div {...useScope(className, style)}>
+    <div {...scope}>
       <section className="ya-card">
         <div className="ya-card-head">
           <span className="ya-card-icon" aria-hidden="true">
@@ -127,10 +132,11 @@ export function RequestButton({
   className,
   style,
 }: Common & { variant?: "pill" | "icon" | "row"; label?: string; sublabel?: string }) {
-  const { open, unseenCount, config, say } = useInternal();
+  const { open, unseenCount, config, say, off } = useInternal();
   label ??= say(config?.private ? "askLabelPrivate" : "request");
   sublabel ??= say(config?.private ? "rowTextPrivate" : "rowText");
   const scope = useScope(className, style);
+  if (off) return null;
   const badge = unseenCount > 0 && (variant === "icon" ? <span className="ya-dot" aria-hidden="true" /> : <span className="ya-badge">{unseenCount}</span>);
   if (variant === "icon") {
     return (
@@ -180,9 +186,11 @@ export function AskAbout({
   className,
   style,
 }: Common & { topic: string; prompt?: string }) {
-  const { open, say } = useInternal();
+  const { open, say, off } = useInternal();
+  const scope = useScope(className, style);
+  if (off) return null;
   return (
-    <span {...useScope(className, style)}>
+    <span {...scope}>
       <button type="button" className="ya-askabout" onClick={() => open({ view: "new", topic })}>
         <IconIdea />
         {prompt ?? say("wantMore", { topic })}
@@ -196,11 +204,13 @@ export function AskAbout({
  * draft, tagged as a search so you can tell what people looked for and didn't find.
  */
 export function AskForIt({ query, className, style }: Common & { query: string }) {
-  const { open, say } = useInternal();
+  const { open, say, off } = useInternal();
+  const scope = useScope(className, style);
+  if (off) return null;
   const q = query.trim();
   const shown = q.length > 40 ? `${q.slice(0, 39).trimEnd()}…` : q;
   return (
-    <span {...useScope(className, style)}>
+    <span {...scope}>
       <button type="button" className="ya-askforit" onClick={() => open({ view: "new", draft: q, topic: "search" })}>
         <span>{shown ? say("cantFind", { query: shown }) : say("cantFindIt")}</span>
         <b>
@@ -220,8 +230,10 @@ export function FeatureBoard({
   style,
 }: Common & { start?: "home" | "board"; height?: number | string }) {
   const [route, setRoute] = useState<Route>(start === "board" ? { view: "board" } : { view: "home" });
+  const scope = useScope(className, style);
+  if (useInternal().off) return null;
   return (
-    <div {...useScope(className, style)}>
+    <div {...scope}>
       <div className="ya-embed" style={{ height }}>
         <Navigator route={route} setRoute={setRoute} />
       </div>

@@ -34,19 +34,27 @@ type NavProps = { route: Route; setRoute: (r: Route) => void; onClose?: () => vo
 
 /** Renders the current screen. Shared by the sheet and the embedded board. */
 export function Navigator({ route, setRoute, onClose }: NavProps) {
+  const { styles: s, keyless } = useInternal();
   const key = route.view === "home" ? `home${route.draft ?? ""}${route.focus ? "f" : ""}${route.topic ?? ""}` : route.view === "detail" ? `d${route.id}` : route.view;
   return (
-    <FadeIn key={key}>
-      {route.view === "home" ? (
-        <Home route={route} setRoute={setRoute} onClose={onClose} />
-      ) : route.view === "board" ? (
-        <Board initialTab={route.tab} setRoute={setRoute} onClose={onClose} />
-      ) : route.view === "detail" ? (
-        <Detail id={route.id} from={route.from} setRoute={setRoute} onClose={onClose} />
-      ) : (
-        <Mine setRoute={setRoute} onClose={onClose} />
+    <>
+      <FadeIn key={key}>
+        {route.view === "home" ? (
+          <Home route={route} setRoute={setRoute} onClose={onClose} />
+        ) : route.view === "board" ? (
+          <Board initialTab={route.tab} setRoute={setRoute} onClose={onClose} />
+        ) : route.view === "detail" ? (
+          <Detail id={route.id} from={route.from} setRoute={setRoute} onClose={onClose} />
+        ) : (
+          <Mine setRoute={setRoute} onClose={onClose} />
+        )}
+      </FadeIn>
+      {keyless && (
+        <T style={s.keyless}>
+          Sample requests. Run <T style={s.bold}>npx youasked init</T> to connect.
+        </T>
       )}
-    </FadeIn>
+    </>
   );
 }
 

@@ -119,14 +119,14 @@ Never put the secret key in the browser. `email` and `name` are optional; only s
 
 ## Appearance
 
-It picks up shadcn-style CSS variables (`--primary`, `--background`, `--radius`) on its own. Otherwise:
+It takes your font, dark mode and main colour from the page by itself, when the page names that colour: `--primary`, Tailwind's `--color-primary` or `--color-brand`, and Bootstrap, Nuxt UI, DaisyUI, Vuetify, Element Plus, PrimeVue, Quasar and [others](https://youasked.dev/docs/theming). Otherwise it's blue until you say:
 
 ```js
 init({
   appKey: "ya_pub_…",
   appearance: {
     accent: "#2b4bee",
-    mode: "auto",          // follows a .dark class or data-theme on the page
+    mode: "auto",          // a dark class or data-theme, or else how dark the page is
     radius: 16,            // cards, rows and the sheet
     buttonRadius: "pill",  // buttons, the ask bar, the composer and chips
     fontFamily: "inherit",

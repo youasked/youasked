@@ -6,7 +6,7 @@ Site and live demo: https://youasked.dev. Docs: https://youasked.dev/docs
 
 ## Set up
 
-The quickest way is to run this in your project root. It makes a free test app (no account, email or card), saves the keys, installs this package, wraps your app and recognises people signed in with Supabase, Clerk, Better Auth or Auth.js:
+The quickest way is to run this in your project root. It makes a free test app (no account, email or card), saves the keys, installs this package, wraps your app in your main button's colour and recognises people signed in with Supabase, Clerk, Better Auth or Auth.js:
 
 ```sh
 npx youasked init            # add --dry-run to see what it would send and change first
@@ -27,6 +27,8 @@ export function FeatureRequests({ children }: { children: React.ReactNode }) {
   return <YouAsked appKey={process.env.NEXT_PUBLIC_YOUASKED_KEY!}>{children}</YouAsked>;
 }
 ```
+
+No key yet? Leave `appKey` out. On `localhost` you get sample requests and nothing leaves the page; on a live site nothing shows until there's a key.
 
 `trigger="floating"` (the default) adds a chat bubble in the corner. Use `trigger="none"` and the entry points below if you'd rather place it yourself.
 
@@ -81,7 +83,7 @@ Then pass `user={identity?.user} signature={identity?.signature} ready={loaded}`
 
 ## Theming
 
-It reads shadcn tokens (`--primary`, `--background`, `--radius` and so on) on its own. Otherwise pass `appearance`:
+It takes your font, dark mode and main colour from the page by itself, when the page names that colour: shadcn/ui's `--primary` and its other tokens, Tailwind's `--color-primary` or `--color-brand`, and Bootstrap, Mantine, DaisyUI, Nuxt UI, Vuetify and [others](https://youasked.dev/docs/theming). Otherwise it's blue until you pass `appearance`:
 
 ```tsx
 <YouAsked appKey="ya_pub_…" appearance={{ accent: "#5b3df5", radius: 16, buttonRadius: "pill", fontFamily: "inherit" }} />
@@ -89,7 +91,7 @@ It reads shadcn tokens (`--primary`, `--background`, `--radius` and so on) on it
 
 `radius` shapes cards, rows and the sheet; `buttonRadius` shapes buttons, the ask bar, the composer and chips (a number in px, any CSS length, or `"pill"`). Leave `buttonRadius` out and each control keeps its own shape.
 
-Dark mode follows the page's `.dark` class or `data-theme`.
+Light or dark follows a `dark` class or `data-theme` on `<html>` or `<body>`, or else how dark your page is.
 
 ## Other languages
 

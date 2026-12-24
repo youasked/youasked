@@ -75,8 +75,10 @@ export type InternalContext = {
   dismissWhatsNew: () => void;
   theme: Theme;
   styles: Styles;
-  /** The API said this app is in test mode for this build: every component renders nothing. */
+  /** The API said this app is in test mode for this build, or it has no key: every component renders nothing. */
   disabled: boolean;
+  /** Sample requests because there's no key yet, in a development build. */
+  keyless: boolean;
   appName: string;
   appIcon: ImageSourcePropType | null;
   title: string;

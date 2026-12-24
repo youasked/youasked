@@ -117,6 +117,8 @@ function base64Url(text: string): string {
 }
 
 declare const __DEV__: boolean | undefined;
+/** Expo Go, development builds and debug builds. */
+export const inDev = () => typeof __DEV__ !== "undefined" && Boolean(__DEV__);
 
 export type ClientOptions = {
   appKey: string;
@@ -139,7 +141,7 @@ export function createClient({ appKey, apiUrl, user, signature, getAnon }: Clien
     };
     const device = clientInfoHeader();
     if (device) h["x-youasked-client"] = device;
-    if (typeof __DEV__ !== "undefined" && __DEV__) h["x-youasked-dev"] = "1";
+    if (inDev()) h["x-youasked-dev"] = "1";
     if (user && user.id !== undefined && user.id !== null && user.id !== "") {
       h["x-youasked-user"] = base64Url(
         JSON.stringify({ id: String(user.id), email: user.email ?? undefined, name: user.name ?? undefined }),

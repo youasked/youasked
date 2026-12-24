@@ -353,6 +353,7 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 .ya-capture[data-bar-high] .ya-capture-hint{top:auto;bottom:calc(var(--_offset) + 12px + env(safe-area-inset-bottom))}
 .ya-capture[data-busy] .ya-capture-surface{cursor:progress}
 
+.ya-keyless{flex:none;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--_border);text-align:center;font-size:12.5px;line-height:1.5;color:var(--_muted)}.ya-keyless code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:var(--_fg);background:var(--_surface);border-radius:6px;padding:2px 6px;white-space:nowrap;user-select:all}
 .ya-embed{position:relative;display:flex;flex-direction:column;background:var(--_bg);border-radius:calc(var(--_radius) + 6px);overflow:hidden;border:1px solid var(--_border)}
 
 .ya-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

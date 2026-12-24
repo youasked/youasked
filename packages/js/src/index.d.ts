@@ -16,7 +16,7 @@ export type Appearance = {
   /** Corners of buttons, the ask bar, the composer and chips: a number in px, any CSS length, or "pill". */
   buttonRadius?: string | number | "pill";
   fontFamily?: string;
-  /** Set false to ignore the page's shadcn-style tokens (--primary, --background, …). */
+  /** Set false to ignore the page's own theme (shadcn's --primary and --background, and other kits' main colour). */
   inherit?: boolean;
 };
 
@@ -31,7 +31,7 @@ export type NudgeSettings = {
 };
 
 export type Options = {
-  /** Publishable key (ya_pub_…). Safe in client code. Not needed with `demo`. */
+  /** Publishable key (ya_pub_…). Safe in client code. Without one you get a demo on localhost, and nothing anywhere else. */
   appKey?: string;
   /** Sample data and a pretend team, no network. */
   demo?: boolean;

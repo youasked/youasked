@@ -17,7 +17,10 @@ let warnedTestMode = false;
 export const DEFAULT_API_URL = "https://api.youasked.dev";
 
 export type YouAskedProps = {
-  /** Publishable key (ya_pub_…). Safe to ship in client code. Not needed with `demo`. */
+  /**
+   * Publishable key (ya_pub_…). Safe to ship in client code. Without one you get a demo with sample requests on
+   * localhost, and nothing at all anywhere else.
+   */
   appKey?: string;
   /**
    * Runs entirely in the browser with sample requests and a pretend team, no network. Posting, voting,
@@ -86,13 +89,18 @@ function lastWhatsNew(key: string | null): number {
   }
 }
 
+let saidKeyless = false;
+
+/** The same addresses test mode counts as development. */
+const onThisComputer = () => /^(localhost|127\.0\.0\.1|\[::1\])$|\.(localhost|local)$/.test(location.hostname);
+
 function coveredBy(news: WhatsNew | null, n: Notice): boolean {
   return n.kind === "shipped" && Boolean(news?.items.some((i) => i.id === n.requestId));
 }
 
 export function YouAsked({
   appKey = "",
-  demo = false,
+  demo: asked = false,
   cards = true,
   nudge: nudgeProp,
   persona: personaProp,
@@ -121,6 +129,10 @@ export function YouAsked({
   const userId = user?.id;
   const userEmail = user?.email;
   const userName = user?.name;
+  // Known after the first render, so the server's HTML and the browser's agree.
+  const [here, setHere] = useState(false);
+  const keyless = !appKey && !asked;
+  const demo = asked || (keyless && here ? "quiet" : false);
   const client = useMemo(
     () =>
       demo
@@ -132,8 +144,9 @@ export function YouAsked({
   const [mounted, setMounted] = useState(false);
   const [route, setRoute] = useState<Route | null>(null);
   const [config, setConfig] = useState<Config | null>(null);
-  // An app that isn't on a paid plan only works on localhost; elsewhere the widget stays out of the way.
+  // Until somebody claims the app it only works on localhost; elsewhere the widget stays out of the way.
   const [testMode, setTestMode] = useState(false);
+  const off = testMode || (keyless && !here);
   const [whatsNew, setWhatsNew] = useState<WhatsNew | null>(null);
   const [whatsNewToast, setWhatsNewToast] = useState(false);
   const [capture, setCapture] = useState<{
@@ -151,7 +164,15 @@ export function YouAsked({
   useEffect(() => {
     injectStyles();
     setMounted(true);
+    setHere(onThisComputer());
   }, []);
+
+  useEffect(() => {
+    if (!keyless || saidKeyless) return;
+    saidKeyless = true;
+    if (onThisComputer()) console.info("[youasked] No appKey yet, so these are sample requests and nothing leaves this page. To connect your app, run: npx youasked init. Already did? Restart your dev server so it reads the new key.");
+    else console.warn("[youasked] No appKey, so nothing is shown here. Add your ya_pub_… key to your host's environment variables, then deploy again.");
+  }, [keyless]);
 
   // Tabs stay open for days, so look for replies and "it's live" again when someone comes back to the
   // tab (at most once a minute).
@@ -166,7 +187,7 @@ export function YouAsked({
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || (keyless && !here)) return;
     let alive = true;
     lastLoad.current = Date.now();
     client
@@ -187,14 +208,14 @@ export function YouAsked({
         setTestMode(true);
         if (!warnedTestMode) {
           warnedTestMode = true;
-          console.warn(`[youasked] ${err.detail ?? "This app is in test mode. It works on localhost until it's on a paid plan."}`);
+          console.warn(`[youasked] ${err.detail ?? "This app is in test mode. It works on localhost until somebody claims it: https://app.youasked.dev"}`);
         }
       });
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, ready, refresh]);
+  }, [client, ready, refresh, keyless && !here]);
 
   // The demo's pretend team writes in a few seconds after you post.
   useEffect(() => {
@@ -228,9 +249,10 @@ export function YouAsked({
   );
 
   const open = useCallback((options?: OpenOptions) => {
+    if (off) return;
     openerRef.current = document.activeElement;
     setRoute(toRoute(options, say));
-  }, [say]);
+  }, [say, off]);
 
   const close = useCallback(() => {
     setRoute(null);
@@ -292,8 +314,10 @@ export function YouAsked({
       persona,
       say,
       message,
+      off,
+      keyless,
     }),
-    [open, close, route, unseen.length, client, config, markSeen, whatsNew, dismissWhatsNew, pointAtIt, scopeStyle, tokens?.mode, appName, appIcon, detectedIcon, title, greeting, persona, say, message],
+    [open, close, route, unseen.length, client, config, markSeen, whatsNew, dismissWhatsNew, pointAtIt, scopeStyle, tokens?.mode, appName, appIcon, detectedIcon, title, greeting, persona, say, message, off, keyless],
   );
 
   // "It's live" notices for things already in the what's-new list wait for that list instead of saying it twice.
@@ -312,7 +336,7 @@ export function YouAsked({
     if (route !== null) nudge.engaged();
   }, [route, nudge.engaged]);
 
-  if (testMode) return <YouAskedContext.Provider value={value}>{children}</YouAskedContext.Provider>;
+  if (off) return <YouAskedContext.Provider value={value}>{children}</YouAskedContext.Provider>;
 
   return (
     <YouAskedContext.Provider value={value}>

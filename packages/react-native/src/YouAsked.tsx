@@ -10,12 +10,15 @@ import { makeStyles } from "./styles";
 import { resolveTheme, type Appearance } from "./theme";
 import { Button, T, Tap, useNative, whatsNewHeading } from "./ui";
 import { Navigator } from "./views";
-import { YouAskedError } from "./client";
+import { YouAskedError, inDev } from "./client";
 
 export const DEFAULT_API_URL = "https://api.youasked.dev";
 
 export type YouAskedProps = {
-  /** Publishable key (ya_pub_…). Safe to ship in your app. Not needed with `demo`. */
+  /**
+   * Publishable key (ya_pub_…). Safe to ship in your app. Without one you get a demo with sample requests in
+   * development builds, and nothing at all in a released app.
+   */
   appKey?: string;
   /**
    * Runs entirely on the device with sample requests and a pretend team, no network. Posting, voting,
@@ -64,6 +67,7 @@ export type YouAskedProps = {
 };
 
 let warnedTestMode = false;
+let saidKeyless = false;
 
 function coveredBy(news: WhatsNew | null, n: Notice): boolean {
   return n.kind === "shipped" && Boolean(news?.items.some((i) => i.id === n.requestId));
@@ -71,7 +75,7 @@ function coveredBy(news: WhatsNew | null, n: Notice): boolean {
 
 export function YouAsked({
   appKey = "",
-  demo = false,
+  demo: asked = false,
   cards = true,
   user,
   signature,
@@ -98,6 +102,8 @@ export function YouAsked({
   const userId = user?.id;
   const userEmail = user?.email;
   const userName = user?.name;
+  const keyless = !appKey && !asked;
+  const demo = asked || (keyless && inDev());
   const client = useMemo(
     () =>
       demo
@@ -117,7 +123,8 @@ export function YouAsked({
   const [config, setConfig] = useState<Config | null>(null);
   const [whatsNew, setWhatsNew] = useState<WhatsNew | null>(null);
   const [whatsNewToast, setWhatsNewToast] = useState(false);
-  const [disabled, setDisabled] = useState(false);
+  const [testMode, setTestMode] = useState(false);
+  const disabled = testMode || (keyless && !demo);
   const dismissRef = useRef<(() => void) | null>(null);
 
   const icon = useMemo<ImageSourcePropType | null>(
@@ -137,7 +144,14 @@ export function YouAsked({
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!keyless || saidKeyless) return;
+    saidKeyless = true;
+    if (inDev()) console.log("[YouAsked] No appKey yet, so these are sample requests and nothing leaves the device. To connect your app, run: npx youasked init. Already did? Restart Metro so it reads the new key.");
+    else console.warn("[YouAsked] No appKey in this build, so nothing is shown. Add your ya_pub_… key to the build's environment variables.");
+  }, [keyless]);
+
+  useEffect(() => {
+    if (!ready || (keyless && !demo)) return;
     let alive = true;
     (async () => {
       try {
@@ -148,7 +162,7 @@ export function YouAsked({
         if (!alive) return;
         const items = c.whatsNew?.items.filter((i) => i.shippedAt > seenAt) ?? [];
         const news = c.whatsNew && items.length ? { ...c.whatsNew, items } : null;
-        setDisabled(false);
+        setTestMode(false);
         setConfig(c);
         setWhatsNew(news);
         // A toast on first load, unless a notice that isn't already part of the list is waiting.
@@ -156,11 +170,11 @@ export function YouAsked({
       } catch (err) {
         if (!alive) return;
         if (err instanceof YouAskedError && err.code === "test_mode") {
-          setDisabled(true);
+          setTestMode(true);
           if (!warnedTestMode) {
             warnedTestMode = true;
             console.warn(
-              "[YouAsked] This app is in test mode, so feature requests are hidden in this build. Subscribe at https://app.youasked.dev to turn them on.",
+              "[YouAsked] This app is in test mode, so feature requests are hidden in this build. Claim it at https://app.youasked.dev to turn them on. Your first app is free.",
             );
           }
         }
@@ -225,6 +239,7 @@ export function YouAsked({
       theme,
       styles,
       disabled,
+      keyless,
       appName: appName ?? config?.app.name ?? "us",
       appIcon: icon,
       title,
@@ -232,7 +247,7 @@ export function YouAsked({
       captureScreenshot,
       pickImage,
     }),
-    [open, close, route, unseen.length, client, config, markSeen, whatsNew, dismissWhatsNew, theme, styles, disabled, appName, icon, title, greeting, captureScreenshot, pickImage],
+    [open, close, route, unseen.length, client, config, markSeen, whatsNew, dismissWhatsNew, theme, styles, disabled, keyless, appName, icon, title, greeting, captureScreenshot, pickImage],
   );
 
   // "It's live" notices for things already in the what's-new list wait for that list instead of saying it twice.

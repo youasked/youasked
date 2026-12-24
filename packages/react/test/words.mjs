@@ -1,7 +1,8 @@
 // Opens every screen of the widget in a real browser and checks that all its words can be replaced, that they follow a
-// language change without a reload, and that a conversation with pictures opens at its newest message.
-// Run: node test/words.mjs [folder for screenshots]. Needs Chrome (set CHROME to use another path). The two halves run at
-// the same time: "words" opens every screen, "chat" does languages and pictures.
+// language change without a reload, that a conversation with pictures opens at its newest message, and that nothing shows
+// where the app isn't on.
+// Run: node test/words.mjs [folder for screenshots]. Needs Chrome (set CHROME to use another path). The parts run at the
+// same time: "words" opens every screen, "chat" does languages and pictures, "off" is an app that isn't on, or has no key.
 import { build } from "esbuild";
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -13,7 +14,7 @@ const shots = process.argv[2];
 const half = process.env.HALF;
 if (!half) {
   const run = (h) => new Promise((r) => spawn(process.execPath, process.argv.slice(1), { stdio: "inherit", env: { ...process.env, HALF: h } }).on("exit", r));
-  process.exit((await Promise.all([run("words"), run("chat")])).some(Boolean) ? 1 : 0);
+  process.exit((await Promise.all([run("words"), run("chat"), run("off")])).some(Boolean) ? 1 : 0);
 }
 const dir = mkdtempSync(join(tmpdir(), "ya-words-"));
 await build({ entryPoints: [new URL("./page.tsx", import.meta.url).pathname], bundle: true, splitting: true, format: "esm", jsx: "automatic", outdir: join(dir, "js"), logLevel: "error" });
@@ -27,7 +28,7 @@ const server = createServer((q, r) => {
   r.writeHead(200, { "content-type": "text/html" }).end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="margin:0;font-family:system-ui"><div id="app"></div><script type="module" src="/js/page.js"></script>');
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const chrome = spawn(process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${join(dir, "chrome")}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+const chrome = spawn(process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--remote-debugging-port=0", "--host-resolver-rules=MAP shop.example 127.0.0.1", `--user-data-dir=${join(dir, "chrome")}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
 const ok = (yes, what, more = "") => {
@@ -43,10 +44,12 @@ try {
   let n = 0;
   const waiting = new Map();
   const errors = [];
+  const said = [];
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
     if (d.id) { waiting.get(d.id)(d); waiting.delete(d.id); }
     if (d.method === "Runtime.exceptionThrown") errors.push(d.params.exceptionDetails.exception?.description?.slice(0, 300));
+    if (d.method === "Runtime.consoleAPICalled") said.push(d.params.args.map((a) => a.value ?? "").join(" "));
     if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") errors.push(d.params.args.map((a) => a.value ?? a.description).join(" ").slice(0, 300));
   };
   const send = (method, params = {}) => new Promise((r) => { waiting.set(++n, r); ws.send(JSON.stringify({ id: n, method, params })); });
@@ -60,8 +63,11 @@ try {
   await send("Runtime.enable");
   await send("Page.enable");
   await size(375, 740);
-  await send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/` });
-  for (let i = 0; i < 100 && !(await ev("return !!window.T")); i++) await sleep(50);
+  const visit = async (host) => {
+    await send("Page.navigate", { url: `http://${host}:${server.address().port}/` });
+    for (let i = 0; i < 100 && !(await ev("return !!window.T && location.hostname === '" + host + "'")); i++) await sleep(50);
+  };
+  await visit("127.0.0.1");
 
   // Everything readable or announced, minus the markers. Latin letters that remain are words nobody could translate.
   const seen = new Set();
@@ -80,7 +86,43 @@ try {
   const type = (sel, text) => ev(`const e=document.querySelector("${sel}"); const set=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set; set.call(e,"${text}"); e.dispatchEvent(new Event("input",{bubbles:true}))`);
   const open = (o) => ev(`T.open(${o}); await new Promise(r=>setTimeout(r,350))`);
 
-  if (half === "words") {
+  if (half === "off") {
+    const pieces = "[...document.querySelectorAll('.ya-scope button, .ya-scope .ya-card')].filter((e) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed').length";
+    const look = () => ev(`return {pieces: ${pieces}, calls: T.state.calls, text: document.body.innerText}`);
+
+    await visit("shop.example");
+    await start(`{off:true}`);
+    await sleep(400);
+    let now = await look();
+    ok(now.pieces === 0, "an app that isn't on: nothing shows on a live site", `${now.pieces} pieces`);
+    ok(said.some((s) => /test mode/.test(s)), "and the console says why", said.join(" | "));
+    await open("{}");
+    ok(!(await ev("return !!document.querySelector('.ya-panel')")), "a button of the app's own opens nothing");
+
+    await visit("shop.example");
+    said.length = 0;
+    await start(`{}`, `appKey:undefined`);
+    await sleep(400);
+    now = await look();
+    ok(now.pieces === 0 && now.calls === 0, "no key on a live site: nothing shows and nothing is asked", JSON.stringify(now).slice(0, 200));
+    ok(said.length === 1 && /appKey/.test(said[0]), "and the console says it once", said.join(" | "));
+    await shot("off-live");
+
+    await visit("127.0.0.1");
+    said.length = 0;
+    await start(`{}`, `appKey:undefined, strings:{}, locale:"en"`);
+    await sleep(900);
+    now = await look();
+    ok(now.pieces > 6 && now.calls === 0, "no key on this computer: a demo, and nothing leaves it", JSON.stringify(now).slice(0, 200));
+    ok(said.length === 1 && /npx youasked init/.test(said[0]), "the console says how to connect it", said.join(" | "));
+    await open("{}");
+    await sleep(600);
+    ok(/npx youasked init/.test(await ev("return document.querySelector('.ya-panel')?.innerText ?? ''")), "and so does the sheet");
+    await shot("off-demo");
+    await start(`{}`, `appKey:undefined, demo:true, strings:{}, locale:"en"`);
+    await open("{}");
+    ok(!/npx youasked init/.test(await ev("return document.querySelector('.ya-panel')?.innerText ?? 'x npx youasked init'")), "a demo somebody asked for doesn't mention it");
+  } else if (half === "words") {
   // ---------------------------------------------------------------- an app with a public board
   await start(`{list:[T.req("1"),T.req("2",{status:"shipped",shippedAt:Date.now()-3*864e5,mine:true}),T.req("3",{votes:1,voted:true,status:"in_progress"})], config:{unseen:[T.notice("n1")]}}`);
   await check("the pieces in the page and the it's-live card");

@@ -63,6 +63,8 @@ Put `<YouAsked>` at the root, so the floating button and cards sit above your sc
 
 All of them open the same sheet, in your colours and dark mode. Use them inside `<YouAsked>`.
 
+No key yet? Leave `appKey` out. Development builds show sample requests and send nothing; a released app shows nothing until there's a key.
+
 | Component | Use it for |
 |---|---|
 | `<AskBar />` | A chat-style input on a home screen |

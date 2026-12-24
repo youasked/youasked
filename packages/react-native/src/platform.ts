@@ -122,7 +122,7 @@ export function loadSafeArea() {
 // ---------------------------------------------------------------- device and app version
 
 /** Bump with package.json. */
-export const SDK_VERSION = "0.4.2";
+export const SDK_VERSION = "0.4.3";
 
 let clientHeader: string | undefined;
 

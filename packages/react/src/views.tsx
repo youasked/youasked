@@ -20,7 +20,21 @@ import {
 type NavProps = { route: Route; setRoute: (r: Route) => void; onClose?: () => void };
 
 /** Renders the current screen. Shared by the overlay sheet and the embedded page. */
-export function Navigator({ route, setRoute, onClose }: NavProps) {
+export function Navigator(props: NavProps) {
+  return (
+    <>
+      <Screen {...props} />
+      {/* Only ever seen by the developer, on their own computer, so it isn't one of the words an app can translate. */}
+      {useInternal().keyless && (
+        <p className="ya-keyless">
+          Sample requests. Run <code>npx youasked init</code> to connect.
+        </p>
+      )}
+    </>
+  );
+}
+
+function Screen({ route, setRoute, onClose }: NavProps) {
   const { config } = useInternal();
   switch (route.view) {
     case "home":

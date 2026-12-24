@@ -24,7 +24,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "node build.mjs && tsc -p tsconfig.json --emitDeclarationOnly",
+    "build": "node ../../scripts/sdk-version.mjs src/client.ts && node build.mjs && tsc -p tsconfig.json --emitDeclarationOnly",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node test/words.mjs",
     "playground": "esbuild playground/main.tsx --bundle --splitting --format=esm --jsx=automatic --entry-names=bundle --outdir=playground/out",

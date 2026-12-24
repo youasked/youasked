@@ -82,6 +82,10 @@ export type InternalContext = {
   say: Say;
   /** The corner message's words. */
   message: string;
+  /** The app isn't on for this site, or it has no key: nothing shows, so visitors never meet a button that does nothing. */
+  off: boolean;
+  /** Sample requests because there's no key yet, on the developer's own computer. */
+  keyless: boolean;
 };
 
 export const YouAskedContext = createContext<InternalContext | null>(null);

@@ -120,6 +120,7 @@ export function makeStyles(t: Theme) {
     switchTrackOn: { backgroundColor: t.accent },
     switchKnob: { position: "absolute", left: 2, top: 2, width: 16, height: 16, borderRadius: 8, backgroundColor: "#fff", ...shadow(0.3, 1.5, 1, 2) },
     mark: { textAlign: "center", fontSize: 11.5, color: t.muted, marginTop: 8 },
+    keyless: { textAlign: "center", fontSize: 12.5, lineHeight: 18, color: t.muted, paddingVertical: 10, paddingHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border },
     shot: { flexDirection: "row", alignItems: "center", gap: 8, padding: 4, borderRadius: 14, backgroundColor: t.surface, alignSelf: "flex-start", marginBottom: 8 },
     shotImg: { width: 40, height: 40, borderRadius: 10 },
 
