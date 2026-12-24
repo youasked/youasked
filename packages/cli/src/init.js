@@ -5,8 +5,8 @@ import path from "node:path";
 import { DEFAULT_API, runBy, signup, checkPublicKey } from "./api.js";
 import { detectAuth } from "./auth.js";
 import { secretFor } from "./connect.js";
-import { addImport, editFile, mode, writeNew } from "./files.js";
-import { findLook } from "./look.js";
+import { addImport, editFile, mode, wrapRoot, writeNew } from "./files.js";
+import { findLook, sources } from "./look.js";
 import { nameOf } from "./name.js";
 import { scriptTag } from "./pages.js";
 import { appsBelow, detect, ensureIgnored, exists, firstExisting, hasDependency, homeEnvFor, inGit, installCommand, read, readEnv, serverWithoutPages, shown, taggedKeys, unrecognised, upsertEnv } from "./project.js";
@@ -239,16 +239,17 @@ export async function init({ flags, cwd }) {
       const entries = await ask.multi(
         "Entry points",
         [
+          { key: "floating", label: "Floating launcher", hint: "a round button in the corner, above your tabs if you have them" },
           { key: "settings", label: "Settings row", hint: "a row in your settings or profile screen" },
           { key: "icon", label: "Header button", hint: "a round icon in a screen header" },
           { key: "card", label: "Feature card", hint: "top requests with vote buttons, for a home screen" },
           { key: "askbar", label: "Ask bar", hint: "chat-style input for a home screen" },
-          { key: "floating", label: "Floating launcher", hint: "a chat bubble in the corner (skip it if you have a tab bar)" },
         ],
-        ["settings", "icon"],
+        ["floating"],
       );
       next("Code");
-      addExpoProvider(project, { ...how, floating: entries.includes("floating"), look });
+      const floating = entries.includes("floating");
+      addExpoProvider(project, { ...how, floating, look });
       const rnSnippets = {
         settings: { import: "RequestButton", jsx: '<RequestButton variant="row" />', what: "settings row" },
         icon: { import: "RequestButton", jsx: '<RequestButton variant="icon" />', what: "header button" },
@@ -260,6 +261,9 @@ export async function init({ flags, cwd }) {
           const sn = rnSnippets[key];
           manual.push(`Put the ${sn.what} where it fits your screens:\n\nimport { ${sn.import} } from "@youasked/react-native";\n\n${sn.jsx}`);
         }
+      }
+      if (entries.join() === "floating") {
+        manual.push(`Rather have it in your settings screen than in the corner? Put this row there, and set trigger="none" on <YouAsked>:\n\nimport { RequestButton } from "@youasked/react-native";\n\n<RequestButton variant="row" />`);
       }
       manual.push(
         `If people sign in, sign their id on your server (never in the app) and pass it in, so nobody can vote as someone else:\n\n// server: signUser(process.env.YOUASKED_SECRET_KEY, user.id) from "@youasked/react/server"\n<YouAsked appKey={…} user={{ id: userId }} signature={signature} ready={loaded}>`,
@@ -357,7 +361,7 @@ export async function init({ flags, cwd }) {
     const then = (/** @type {string} */ what) => say(`  ${++count}. ${what}`);
     then(
       project.kind === "expo"
-        ? `Start the app (${cyan("npx expo start")}), open an entry point and add a request (it counts as your vote). Dev builds count as test mode.`
+        ? `Start the app (${cyan("npx expo start")}) and tap the round button in the corner. Ask for something (it counts as your vote). Expo Go and development builds are its test mode.`
         : native
           ? "Run a debug build (it's in test mode) and tap the bubble in the corner. Add a request (it counts as your vote)."
           : `${outside ? "Open your page in a browser, straight from the folder or on localhost," : project.kind === "site" ? "Open your site on localhost" : "Start your dev server"} and look for the button in the corner. Add a request (it counts as your vote).`,
@@ -611,11 +615,20 @@ function wireProvider(/** @type {Project} */ p, { key, entries, identity, api, l
   return true;
 }
 
-/** Expo: a FeatureRequests wrapper the root layout uses. Editing the root layout is left to the developer, since layouts vary too much to edit safely. */
+/** How far up the launcher sits so that it clears the tabs at the bottom, or "" without any. Android's native bar is taller. */
+function aboveTabs(/** @type {Project} */ p) {
+  const code = sources(p.cwd, false).map((f) => f.text);
+  if (code.some((t) => /<NativeTabs\b|createNativeBottomTabNavigator/.test(t))) return 'Platform.OS === "android" ? 92 : 60';
+  return code.some((t) => /<Tabs\b|createBottomTabNavigator/.test(t)) ? "60" : "";
+}
+
+/** Expo: a FeatureRequests wrapper, and the app's root inside it. */
 function addExpoProvider(/** @type {Project} */ p, { key, floating, api, look, changes, manual }) {
   const dir = exists(path.join(p.cwd, "src")) ? "src/components" : "components";
   const rel = `${dir}/FeatureRequests.${p.ts ? "tsx" : "jsx"}`;
   const props = [`appKey={${p.keyExpr} || "${key}"}`, `trigger="${floating ? "floating" : "none"}"`];
+  const offset = floating ? aboveTabs(p) : "";
+  if (offset) props.push(`offset={${offset}}`);
   if (api) props.push(`apiUrl={${p.apiExpr} || "${api}"}`);
   const accent = accentFrom(p, look);
   if (accent) props.push(`appearance={{ accent: ${JSON.stringify(accent)} }}`);
@@ -623,7 +636,7 @@ function addExpoProvider(/** @type {Project} */ p, { key, floating, api, look, c
   writeNew(
     p.cwd,
     rel,
-    `import { YouAsked } from "@youasked/react-native";
+    `${offset.includes("Platform") ? 'import { Platform } from "react-native";\n' : ""}import { YouAsked } from "@youasked/react-native";
 
 // Feature requests: people ask and vote inside the app, and hear when what they asked for ships.
 // The key is made to be public. It's written here so store builds have it too, where .env.local never goes.
@@ -633,10 +646,17 @@ export function FeatureRequests({ children }${typed}) {
 `,
     changes,
   );
-  const layout = firstExisting(p.cwd, ["app/_layout.tsx", "app/_layout.jsx", "src/app/_layout.tsx", "App.tsx", "App.jsx", "App.js"]);
-  manual.push(
-    `Wrap your root ${layout ? `in ${layout}` : "component"} so every screen can open the sheet:\n\nimport { FeatureRequests } from "${layout?.startsWith("src/") ? "../components/FeatureRequests" : layout?.startsWith("app/") ? "../components/FeatureRequests" : "./components/FeatureRequests"}";\n\n<FeatureRequests>\n  {/* your navigator */}\n</FeatureRequests>`,
-  );
+  const names = ["app/_layout", "src/app/_layout", "App", "src/App"];
+  const layout = firstExisting(p.cwd, names.flatMap((n) => ["tsx", "jsx", "js"].map((e) => `${n}.${e}`)));
+  const line = `import { FeatureRequests } from "${specifier(p.cwd, path.join(p.cwd, layout ?? "App.js"), rel.replace(/\.\w+$/, ""))}";`;
+  const wrap = (/** @type {string} */ code) => {
+    const wrapped = wrapRoot(code);
+    return wrapped === null || wrapped === code ? wrapped : addImport(wrapped, line);
+  };
+  if (layout && editFile(p.cwd, layout, wrap, changes)) return true;
+  if (layout) warn(`Couldn't safely edit ${layout}.`);
+  manual.push(`Wrap your root ${layout ? `in ${layout}` : "component"} so every screen can open the sheet:\n\n${line}\n\n<FeatureRequests>\n  {/* your navigator */}\n</FeatureRequests>`);
+  return false;
 }
 
 function addIdentityRoute(/** @type {Project} */ p, changes, /** @type {import("./auth.js").Auth | null} */ auth) {
@@ -713,7 +733,7 @@ function saySite(/** @type {Project} */ p, /** @type {string[]} */ manual) {
   const id = p.site?.id ?? "";
   if (id === "extension") return;
   if (!SAME_FOR_ALL.includes(id)) {
-    const own = id === "wordpress" ? "php" : ["django", "rails", "laravel", "flask", "phoenix", "express", "php"].includes(id) ? id : "server-pages";
+    const own = ["django", "rails", "laravel", "flask", "phoenix", "express", "php", "wordpress"].includes(id) ? id : "server-pages";
     manual.push(`If people sign in, say who they are in the same tag, signed by your server. Then their votes follow them and nobody can vote as someone else. The lines for ${p.label}: https://youasked.dev/docs/identity#${own}`);
   }
   if (id === "wordpress") manual.push("Is the theme somebody else's? Its next update undoes this. Keep these lines in a child theme instead, or in a plugin that adds code to every page.");

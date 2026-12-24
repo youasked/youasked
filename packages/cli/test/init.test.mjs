@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { runBy } from "../src/api.js";
 import { detectAuth } from "../src/auth.js";
 import { canConnect } from "../src/connect.js";
+import { addImport, wrapRoot } from "../src/files.js";
 import { parseJsonc, wrapOnce } from "../src/init.js";
 import { findLook } from "../src/look.js";
 import { nameOf } from "../src/name.js";
@@ -585,6 +586,13 @@ test("the publishable key is in the code, so a deploy works without setting anyt
   const expo = project("key-expo", { "package.json": { dependencies: { expo: "55" } }, "tsconfig.json": {} });
   await run(expo, ["init", "--yes", "--no-install"]);
   assert.match(snapshot(expo)["components/FeatureRequests.tsx"], /appKey=\{process\.env\.EXPO_PUBLIC_YOUASKED_KEY \|\| "ya_pub_abc"\}/);
+  // The launcher shows straight away, and clears the tabs.
+  const tabs = project("key-expo-tabs", { "package.json": { dependencies: { expo: "58" } }, "tsconfig.json": { compilerOptions: { paths: { "@/*": ["./src/*"] } } }, "src/app/_layout.tsx": "export default function L() {\n  return <Nav />;\n}\n", "src/components/nav.tsx": "export const Nav = () => <NativeTabs />;" });
+  const said = await run(tabs, ["init", "--yes", "--no-install"]);
+  assert.match(snapshot(tabs)["src/components/FeatureRequests.tsx"], /import \{ Platform \}[\s\S]*trigger="floating" offset=\{Platform\.OS === "android" \? 92 : 60\}/);
+  assert.match(snapshot(tabs)["src/app/_layout.tsx"], /^import \{ FeatureRequests \} from "@\/components\/FeatureRequests";\n[\s\S]*<FeatureRequests>\n      <Nav \/>\n    <\/FeatureRequests>/);
+  assert.match(said.out, /Rather have it in your settings screen/);
+  assert.doesNotMatch(said.out, /Wrap your root/);
 });
 
 test("phone apps: the steps carry the key, and doctor finds it in the code", async () => {
@@ -722,6 +730,22 @@ test("an email never becomes the id as it is", () => {
     const a = detectAuth(/** @type {any} */ (detectProject(project(`mail-${Object.values(deps)[0]}`, next(files, deps)))));
     assert.ok(a?.body.join("\n").includes('createHash("sha256")'));
   }
+});
+
+test("an Expo app's root goes inside the widget: where it's returned, or as a whole when it returns several things", () => {
+  const add = (/** @type {string} */ code) => { const w = wrapRoot(code); return w === null ? null : addImport(w, 'import { FeatureRequests } from "@/f";'); };
+  assert.equal(
+    add("import { Stack } from 'expo-router'\n\nexport default function L() {\n  useEffect(() => {\n    return () => stop()\n  }, [])\n  if (!ok) {\n    return null\n  }\n  return (\n    <Theme value={{ a: 1 }}>\n      <Stack />\n    </Theme>\n  )\n}\n"),
+    "import { Stack } from 'expo-router'\nimport { FeatureRequests } from '@/f'\n\nexport default function L() {\n  useEffect(() => {\n    return () => stop()\n  }, [])\n  if (!ok) {\n    return null\n  }\n  return (\n    <FeatureRequests>\n      <Theme value={{ a: 1 }}>\n        <Stack />\n      </Theme>\n    </FeatureRequests>\n  )\n}\n",
+  );
+  assert.equal(add('import x from "x";\nfunction App() {\n  return <Tabs a={{ b: 1 }} />;\n}\nexport default Sentry.wrap(App);\n'), 'import x from "x";\nimport { FeatureRequests } from "@/f";\nfunction App() {\n  return (\n    <FeatureRequests>\n      <Tabs a={{ b: 1 }} />\n    </FeatureRequests>\n  );\n}\nexport default Sentry.wrap(App);\n');
+  const two = "() {\n  if (!user) return <Login />;\n  return <Slot />;\n}\n";
+  const whole = "\nexport default function WithFeatureRequests() {\n  return (\n    <FeatureRequests>\n      <Root />\n    </FeatureRequests>\n  );\n}\n";
+  assert.equal(wrapRoot(`export default function Root${two}`), `function Root${two}${whole}`);
+  assert.equal(wrapRoot(`const Root = () => {\n  if (a) return <A />;\n  return <B />;\n};\n\nexport default Root;\n`), `const Root = () => {\n  if (a) return <A />;\n  return <B />;\n};\n${whole}`);
+  for (const odd of [`function Root${two}\nexport default Sentry.wrap(Root);\n`, 'export { default } from "./root";\n', "module.exports = App;\n", "export default class App extends React.Component {}\n"]) assert.equal(wrapRoot(odd), null, odd);
+  const done = 'export default function L() {\n  return <FeatureRequests><Stack /></FeatureRequests>;\n}\n';
+  assert.equal(wrapRoot(done), done);
 });
 
 test("reads a tsconfig with comments, trailing commas and glob strings", () => {

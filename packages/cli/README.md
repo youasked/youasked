@@ -16,7 +16,7 @@ Then open the claim link it prints and sign in. Your first app is live for free.
 | Project | SDK | What `init` does |
 |---|---|---|
 | Next.js (app or pages router), Vite + React, Remix / React Router, Create React App | `@youasked/react` | Installs it and wraps your app |
-| Expo / React Native | `@youasked/react-native` | Installs it, adds the provider, and prints where each entry point goes |
+| Expo / React Native | `@youasked/react-native` | Installs it and wraps your root layout, with the button above your tab bar if you have one |
 | Vue, Nuxt, Svelte, SvelteKit, Angular, Astro, plain Vite | `@youasked/js` | Installs it and starts the widget where your app starts |
 | Django, Rails, Laravel, Phoenix, Symfony, ASP.NET, Flask, FastAPI, Express, Spring Boot, Go, Rust, PHP, Jekyll, Hugo, Eleventy | A script tag | Adds it to the page your others are built from |
 | Plain HTML, WordPress themes | A script tag | Adds it to every page, or to the theme's footer. The keys stay outside the folder, because that's on the web. |

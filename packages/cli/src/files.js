@@ -49,8 +49,9 @@ export function editFile(/** @type {string} */ cwd, /** @type {string} */ rel, /
   return true;
 }
 
-/** Adds an import after the last existing one (or at the top, under a directive). */
-export function addImport(/** @type {string} */ code, /** @type {string} */ line) {
+/** Adds an import after the last existing one (or at the top, under a directive), with the quotes and semicolons the file uses. */
+export function addImport(/** @type {string} */ code, /** @type {string} */ written) {
+  const line = likeThese(code, written);
   if (code.includes(line)) return code;
   const re = /^import\s[^;]*?['"][^'"]+['"];?[ \t]*$/gm;
   let end = -1;
@@ -59,4 +60,63 @@ export function addImport(/** @type {string} */ code, /** @type {string} */ line
   const directive = /^\s*(['"])use (?:client|server)\1;?[ \t]*\n/.exec(code);
   const at = directive ? directive[0].length : 0;
   return `${code.slice(0, at)}${line}\n${at ? "" : "\n"}${code.slice(at)}`;
+}
+
+/** An import line in the style of a file's own. */
+function likeThese(/** @type {string} */ code, /** @type {string} */ line) {
+  const own = code.match(/^import\b[^;]*?['"][^'"\n]+['"];?[ \t]*$/gm) ?? [];
+  if (!own.length) return line;
+  const quoted = own.every((l) => /'[^'\n]+';?[ \t]*$/.test(l)) ? line.replace(/"/g, "'") : line;
+  return own.some((l) => l.includes(";")) ? quoted : quoted.replace(/;$/, "");
+}
+
+/** Where the brace, bracket or parenthesis at `from` is closed, or -1. */
+function closing(/** @type {string} */ code, /** @type {number} */ from) {
+  for (let i = from, depth = 0; i < code.length; i++) {
+    if ("({[".includes(code[i])) depth++;
+    else if (")}]".includes(code[i]) && --depth === 0) return i;
+  }
+  return -1;
+}
+
+/**
+ * Wraps what a file's default component shows in <FeatureRequests>, or null when that component can't be found. One
+ * `return ( … )` is wrapped where it stands. With several, the component moves into a new one that wraps it whole.
+ */
+export function wrapRoot(/** @type {string} */ code) {
+  if (code.includes("<FeatureRequests")) return code;
+  const inline = /^export default function (\w+)\s*\(/m.exec(code);
+  const apart = inline ? null : /^export default (\w+);?[ \t]*$/m.exec(code);
+  // `export default Sentry.wrap(RootLayout)` stays as it is, so only what RootLayout returns can be wrapped.
+  const held = inline || apart ? null : /^export default [\w.]+\((\w+)\);?[ \t]*$/m.exec(code);
+  const name = (inline ?? apart ?? held)?.[1];
+  const start = inline ?? (name && new RegExp(`^(?:function ${name}\\s*|const ${name}\\b[^=\\n]*=\\s*(?:function\\s*)?)\\(`, "m").exec(code));
+  if (!name || !start || !/^[A-Z]/.test(name)) return null;
+  const args = closing(code, start.index + start[0].length - 1);
+  const open = code.indexOf("{", args);
+  const end = args < 0 || open < 0 ? -1 : closing(code, open);
+  if (end < 0) return null;
+  const shown = [...code.slice(open, end).matchAll(/\breturn\s*(\(\s*)?<(?=[A-Z>])/g)];
+  const one = shown.length === 1 && shown[0][1] ? open + shown[0].index : -1;
+  if (one >= 0) {
+    const from = code.indexOf("(", one);
+    const to = closing(code, from);
+    const inner = code.slice(from + 1, to);
+    const pad = /\n([ \t]*)\S/.exec(inner)?.[1];
+    if (to > 0 && pad !== undefined && /^\s*</.test(inner) && />\s*$/.test(inner)) {
+      const eol = inner.includes("\r\n") ? "\r\n" : "\n";
+      const unit = pad.includes("\t") ? "\t" : "  ";
+      const deeper = inner.replace(/^\s*?\n/, "").trimEnd().split(/\r?\n/).map((l) => (l.trim() ? unit + l : l)).join(eol);
+      return `${code.slice(0, from + 1)}${eol}${pad}<FeatureRequests>${eol}${deeper}${eol}${pad}</FeatureRequests>${/\s*$/.exec(inner)?.[0]}${code.slice(to)}`;
+    }
+  }
+  const line = shown.length === 1 && !shown[0][1] ? /^([ \t]*)return[ \t]+(<.*>);?[ \t]*$/m.exec(code.slice(code.lastIndexOf("\n", open + shown[0].index) + 1)) : null;
+  if (line?.index === 0) {
+    const [all, pad, jsx] = line;
+    const at = code.lastIndexOf("\n", open + shown[0].index) + 1;
+    return `${code.slice(0, at)}${pad}return (\n${pad}  <FeatureRequests>\n${pad}    ${jsx}\n${pad}  </FeatureRequests>\n${pad})${all.trimEnd().endsWith(";") ? ";" : ""}${code.slice(at + all.length)}`;
+  }
+  if (held || /\bWithFeatureRequests\b/.test(code)) return null;
+  const bare = inline ? code.replace(inline[0], inline[0].replace("export default ", "")) : code.replace(/** @type {RegExpExecArray} */ (apart)[0], "").trimEnd();
+  return `${bare.trimEnd()}\n\nexport default function WithFeatureRequests() {\n  return (\n    <FeatureRequests>\n      <${name} />\n    </FeatureRequests>\n  );\n}\n`;
 }

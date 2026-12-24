@@ -6,7 +6,7 @@ In the project root:
 run youasked init
 ```
 
-It creates a free test app, writes `EXPO_PUBLIC_YOUASKED_KEY` to `.env.local`, installs `@youasked/react-native` plus the two optional helpers below, and writes a `FeatureRequests` wrapper in `components/FeatureRequests.tsx`, in your theme's main colour. It prints the line to add to your root layout rather than editing it, so do the [wrap step](#wrap) yourself.
+It creates a free test app, writes `EXPO_PUBLIC_YOUASKED_KEY` to `.env.local`, installs `@youasked/react-native` plus the two optional helpers below, writes a `FeatureRequests` wrapper in `components/FeatureRequests.tsx`, in your theme's main colour, and puts it around your root layout. If your app has a tab bar, the round button sits above it. Skip to [check it works](#check).
 
 **No account, email or card.** It sends us your app's name, the kind of project and which tool ran it, and nothing about your code. The test app it makes answers in development builds only, until you open the link it prints and sign in. `--dry-run` shows every step and stops there, and `--keys-only` leaves your code alone.
 

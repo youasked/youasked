@@ -40,7 +40,7 @@ const MARKUP = /\.(vue|svelte|astro|html)$/;
 const TESTS = /\.(test|spec|stories|d)\.\w+$/;
 
 /** The project's own code and styles, nearest first, up to a sensible amount. A site keeps its styles in public folders. */
-function sources(/** @type {string} */ root, /** @type {boolean} */ markup, site = false) {
+export function sources(/** @type {string} */ root, /** @type {boolean} */ markup, site = false) {
   /** @type {{ rel: string, text: string }[]} */
   const out = [];
   const queue = [root];
