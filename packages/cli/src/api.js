@@ -2,7 +2,7 @@
 export const DEFAULT_API = "https://api.youasked.dev";
 
 const MESSAGES = {
-  too_many_apps: "That's the limit of new apps from this network for today. Reuse one with --key ya_pub_… --secret ya_sec_….",
+  too_many_apps: "Too many new apps came from this network today. Name yours at https://app.youasked.dev instead (free, no card), then run the command it shows you there.",
   name_too_short: "App names need at least two characters.",
   bad_name: "App names can't contain links.",
   bad_email: "That email doesn't look right.",

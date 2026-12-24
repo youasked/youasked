@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import auth, { sha256Hex } from "../src/auth";
 import { createDash } from "../src/dash";
 import { setupOf } from "../src/setup";
+import signup from "../src/signup";
 
 const TOKEN = "ab".repeat(32);
 
@@ -119,4 +120,15 @@ test("what counts as installed", async () => {
   assert.equal((await now()).cli, false);
   w.db.prepare("INSERT INTO signups (id, app_id, ip, created_at) VALUES ('s', 'one', '', 1)").run();
   assert.equal((await now()).cli, true);
+});
+
+test("new apps from one address: a busy office gets through, a script doesn't, and we can see when it happens", async () => {
+  const w = await world();
+  const make = (ip: string) => signup.request("/signup", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": ip }, body: JSON.stringify({ name: "Plant Pal", kind: "vite", agent: "codex" }) }, w.env);
+  for (let i = 0; i < 25; i++) assert.equal((await make("203.0.113.9")).status, 201);
+  const no = await make("203.0.113.9");
+  assert.equal(no.status, 429);
+  assert.deepEqual(await no.json(), { error: "too_many_apps" });
+  assert.equal((await make("203.0.113.10")).status, 201, "everyone else carries on");
+  assert.deepEqual({ ...(w.db.prepare("SELECT what, n FROM counts WHERE step = 'limit'").get() as object) }, { what: "new-apps-address", n: 1 });
 });

@@ -69,10 +69,10 @@ let capApp;
   ok(first.status === 201, "npx youasked init still creates an app", String(first.status));
   capApp = sql("SELECT id FROM apps WHERE name = 'Cap test'")[0]?.id;
   sql(
-    `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100) INSERT INTO signups (id, app_id, ip, email, created_at) SELECT 'sgn_bot' || i, 'app_none', 'bot-' || i, NULL, ${Date.now()} FROM n`,
+    `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000) INSERT INTO signups (id, app_id, ip, email, created_at) SELECT 'sgn_bot' || i, 'app_none', 'bot-' || i, NULL, ${Date.now()} FROM n`,
   );
   const capped = await signup("One too many");
-  ok(capped.status === 429 && (await capped.json()).error === "too_many_apps", "past 100 sign-ups a day from everyone, new ones get too_many_apps");
+  ok(capped.status === 429 && (await capped.json()).error === "too_many_apps", "past 1,000 sign-ups a day from everyone, new ones get too_many_apps");
 }
 
 // ------------------------------------------------------------ M5: MCP consent shows where access goes

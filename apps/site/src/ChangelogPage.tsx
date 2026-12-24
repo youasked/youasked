@@ -7,7 +7,7 @@ export const ENTRIES: Entry[] = [
   {
     date: "2026-12-24",
     title: "The installer shows you first, and wires up sign-in",
-    body: "npx youasked init now recognises Supabase, Clerk, Better Auth and Auth.js, and writes the route that tells YouAsked who is signed in. Add --dry-run to see exactly what it would send and change, or --keys-only to wire it up yourself. npx youasked doctor --send checks everything with a real test request, then removes it. The install guide is now an ordinary page at youasked.dev/install, so any assistant can read it.",
+    body: "npx youasked init now recognises Supabase, Clerk, Better Auth and Auth.js, and writes the route that tells YouAsked who is signed in. Add --dry-run to see exactly what it would send and change, or --keys-only to wire it up yourself. npx youasked doctor --send checks everything with a real test request, then removes it. Made your app on the website first? Your browser hands over its secret key with one tap, so nobody pastes it into a chat. The install guide is now an ordinary page at youasked.dev/install, so any assistant can read it.",
     tags: ["Improved", "Agents"],
   },
   {

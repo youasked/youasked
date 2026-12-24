@@ -162,7 +162,9 @@ export async function signInIdentity(env: Env, id: Identity, ref: string | null 
   if (!accountId) {
     accountId = newId("acc");
     const name = cleanText(id.name, 120) || null;
-    const raw = (name ?? email.split("@")[0]).split(/\s+/)[0];
+    // maya.tan+apps@… becomes Maya, like the first word of a name does.
+    const local = email.split("@")[0];
+    const raw = name ? name.split(/\s+/)[0] : (local.split(/[._+\-\d]+/).find((p) => p.length > 1) ?? local);
     const first = raw.charAt(0).toUpperCase() + raw.slice(1);
     try {
       await db.batch([
