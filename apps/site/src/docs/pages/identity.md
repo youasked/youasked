@@ -138,6 +138,8 @@ const signature = await signUser(process.env.YOUASKED_SECRET_KEY!, user.id, user
 return Response.json({ user: { id: user.id, email: user.email, name: user.name }, signature });
 ```
 
-The signature then covers `` `${id}\n${email}` ``, with the email trimmed and lowercased. YouAsked only ever emails an address your server signed, and only from apps on a plan, so nobody can make it mail an address they typed in. A signature over the id alone is still valid; the email is just dropped.
+The signature then covers `` `${id}\n${email}` ``, with the email trimmed and lowercased. YouAsked only ever emails an address your server signed, and only from live apps (the free plan counts), so nobody can make it mail an address they typed in. A signature over the id alone is still valid; the email is just dropped.
+
+Up to 300 emails a day go out for each app. When more people are waiting, the rest go out the next day. Everyone still sees the news in your app straight away.
 
 Prefer to tell people yourself? Use [webhooks](/docs/webhooks) and keep emails out of YouAsked entirely.

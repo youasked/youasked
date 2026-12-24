@@ -1,8 +1,11 @@
 // Email for the people who asked: when their request ships, and when the team replies.
 // Only people with a known email who aren't anonymous and haven't unsubscribed. Each person gets
 // each event once (email_log), whichever of the dashboard, Telegram or GitHub triggered it.
+//
+// Nobody is left out when there are many of them: the request that ships only gets about 30 seconds of background
+// work, so each event is a job (mail_jobs) that stays until everyone has had theirs, and the 10-minute tick carries on.
 import { senderAddress } from "./sender";
-import { sendEmail } from "./email";
+import { sendEmail, trySend } from "./email";
 import { esc, requestEmail } from "./email-kit";
 import { replyAddress } from "./inbox";
 import { siteUrl } from "./public";
@@ -49,8 +52,22 @@ async function claim(db: D1Database, requestId: string, userId: string, kind: st
   return (res.meta.changes ?? 0) > 0;
 }
 
-/** Emails per app per day. Far above a real ship (people who asked), far below a spam run. */
-const DAILY_CAP = 300;
+/** Takes that back, when the email didn't go out after all. */
+const unclaim = (db: D1Database, requestId: string, userId: string, kind: string) =>
+  db.prepare("DELETE FROM email_log WHERE request_id = ? AND user_id = ? AND kind = ?").bind(requestId, userId, kind).run();
+
+/** Emails per app per day. Far below a spam run. When more people are waiting, the rest go out the next day (docs: /docs/identity#email). */
+export const DAILY_CAP = 300;
+
+const MIN = 60_000;
+/** How long a run may send for: background work after a response is cancelled at 30 seconds. */
+const RUN_MS = 20_000;
+/** People looked up per run. */
+const BATCH = 200;
+/** A job this old gives up, so one address our provider keeps refusing can't come back for ever. */
+const GIVE_UP_MS = 21 * 24 * 60 * MIN;
+
+const tomorrow = () => (Math.floor(Date.now() / 86_400_000) + 1) * 86_400_000 + 5 * MIN;
 
 /** Only live apps (paid, free or ones we run) email their users, so a throwaway test-mode app can't send mail. */
 async function canEmail(env: Env, appId: string): Promise<boolean> {
@@ -62,48 +79,105 @@ async function canEmail(env: Env, appId: string): Promise<boolean> {
 
 type Composed = { subject: string; text: string; html: string; fromName?: string; replyTo?: string };
 
-async function deliver(env: Env, people: Person[], r: RequestRow, kind: string, compose: (p: Person, unsubscribeUrl: string) => Composed) {
-  return deliverEach(env, people, r, kind, async (p, u) => compose(p, u));
+/**
+ * Sends one event to everyone in `people` (at most BATCH of them, who haven't had it), and remembers when some are
+ * left. `until` is when this run has to stop.
+ */
+async function deliver(env: Env, people: Person[], r: RequestRow, kind: string, until: number, compose: (p: Person, unsubscribeUrl: string) => Composed | Promise<Composed>) {
+  if (!people.length) return void (await jobDone(env.DB, r.id, kind));
+  // Saved first, a little ahead, so a run that is cut off is picked up again and this one isn't doubled.
+  await env.DB.prepare("INSERT INTO mail_jobs (request_id, kind, created_at, next_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (request_id, kind) DO UPDATE SET next_at = ?4")
+    .bind(r.id, kind, Date.now(), Date.now() + 5 * MIN)
+    .run();
+  const left = await deliverEach(env, people, r, kind, until, compose);
+  if (left === null && people.length < BATCH) return void (await jobDone(env.DB, r.id, kind));
+  await env.DB.prepare("UPDATE mail_jobs SET next_at = ? WHERE request_id = ? AND kind = ?").bind(left ?? Date.now(), r.id, kind).run();
 }
 
-async function deliverEach(env: Env, people: Person[], r: RequestRow, kind: string, compose: (p: Person, unsubscribeUrl: string) => Promise<Composed>) {
-  if (!people.length || !(await canEmail(env, r.app_id))) return;
+const jobDone = (db: D1Database, requestId: string, kind: string) => db.prepare("DELETE FROM mail_jobs WHERE request_id = ? AND kind = ?").bind(requestId, kind).run();
+
+/** Emails people one at a time. Returns null when all of them are done, or the time to carry on with the rest. */
+async function deliverEach(env: Env, people: Person[], r: RequestRow, kind: string, until: number, compose: (p: Person, unsubscribeUrl: string) => Composed | Promise<Composed>): Promise<number | null> {
+  if (!(await canEmail(env, r.app_id))) return null;
   const day = Math.floor(Date.now() / 86_400_000);
   for (const p of people) {
+    if (Date.now() > until) return Date.now();
+    if (!(await claim(env.DB, r.id, p.id, kind))) continue;
+    const sent = await env.DB.prepare("INSERT INTO rate_limits (key, bucket, n) VALUES (?1, ?2, 1) ON CONFLICT (key, bucket) DO UPDATE SET n = n + 1 RETURNING n")
+      .bind(`mail:${r.app_id}`, day)
+      .first<{ n: number }>();
+    if ((sent?.n ?? 1) > DAILY_CAP) {
+      await unclaim(env.DB, r.id, p.id, kind);
+      await alert(env, `mail-cap:${r.app_id}`, `App ${r.app_id} hit the daily email cap (${DAILY_CAP}). The rest go out tomorrow.`, 6 * 60 * 60_000);
+      return tomorrow();
+    }
     try {
-      const sent = await env.DB.prepare("INSERT INTO rate_limits (key, bucket, n) VALUES (?1, ?2, 1) ON CONFLICT (key, bucket) DO UPDATE SET n = n + 1 RETURNING n")
-        .bind(`mail:${r.app_id}`, day)
-        .first<{ n: number }>();
-      if ((sent?.n ?? 1) > DAILY_CAP) {
-        await alert(env, `mail-cap:${r.app_id}`, `App ${r.app_id} hit the daily email cap (${DAILY_CAP}). Emails are held until tomorrow.`, 6 * 60 * 60_000);
-        return;
-      }
-      if (!(await claim(env.DB, r.id, p.id, kind))) continue;
       const unsub = `${apiOrigin(env)}/v1/unsubscribe?token=${encodeURIComponent(await unsubscribeToken(env, p.id))}`;
       const { subject, text, html, fromName, replyTo } = await compose(p, unsub);
       const body = `${text}\n\n--\nDon't want these? Unsubscribe: ${unsub}`;
-      await sendEmail(env, { to: p.email, subject, text: body, html, fromName, replyTo });
+      if ((await trySend(env, { to: p.email, subject, text: body, html, fromName, replyTo })) === "down") {
+        await unclaim(env.DB, r.id, p.id, kind);
+        return Date.now() + 30 * MIN;
+      }
     } catch (err) {
       console.error("[mail] failed", err);
     }
   }
+  return null;
+}
+
+/** Carries on with the emails an earlier run couldn't finish. Every 10 minutes. */
+export async function resumeMail(env: Env, until = Date.now() + 4 * MIN): Promise<void> {
+  const { results } = await env.DB.prepare("SELECT request_id, kind, created_at FROM mail_jobs WHERE next_at <= ? ORDER BY next_at LIMIT 500")
+    .bind(Date.now())
+    .all<{ request_id: string; kind: string; created_at: number }>();
+  for (const j of results) {
+    if (Date.now() > until) return;
+    const r = await env.DB.prepare("SELECT * FROM requests WHERE id = ?").bind(j.request_id).first<RequestRow>();
+    if (r && Date.now() - j.created_at < GIVE_UP_MS) {
+      if (j.kind === "shipped" && r.status === "shipped") {
+        await emailShipped(env, r, until);
+        continue;
+      }
+      const id = j.kind.startsWith("reply:") ? j.kind.slice(6) : "";
+      const c = id && (await env.DB.prepare("SELECT body, author_name FROM comments WHERE id = ? AND request_id = ?").bind(id, r.id).first<{ body: string; author_name: string | null }>());
+      if (c) {
+        const { results: pics } = await env.DB.prepare("SELECT id FROM uploads WHERE comment_id = ? ORDER BY created_at").bind(id).all<{ id: string }>();
+        await emailReply(env, r, c.body, id, pics.map((u) => u.id), c.author_name, until);
+        continue;
+      }
+    }
+    // Unshipped again, deleted, or too old to be news.
+    await jobDone(env.DB, j.request_id, j.kind);
+  }
 }
 
 const REACHABLE = "u.email IS NOT NULL AND u.email != '' AND u.is_anon = 0 AND u.email_optout = 0";
+/** Reachable, and hasn't had this one yet. Takes the request as ?2 and the kind as ?3. */
+const WAITING = `${REACHABLE} AND NOT EXISTS (SELECT 1 FROM email_log l WHERE l.request_id = ?2 AND l.user_id = u.id AND l.kind = ?3)`;
 
-export async function emailShipped(env: Env, r: RequestRow): Promise<void> {
-  const { results } = await env.DB.prepare(
+/** Saves the "it shipped" emails for a request and the conversations linked to it, in the same write that ships it. */
+export const queueShipped = (db: D1Database, rootId: string, t: number) =>
+  db
+    .prepare(
+      `INSERT INTO mail_jobs (request_id, kind, created_at, next_at)
+       SELECT id, 'shipped', ?2, ?3 FROM requests WHERE (id = ?1 OR linked_to = ?1) AND status = 'shipped'
+       ON CONFLICT (request_id, kind) DO NOTHING`,
+    )
+    .bind(rootId, t, t + 5 * MIN);
+
+export async function emailShipped(env: Env, r: RequestRow, until = Date.now() + RUN_MS): Promise<void> {
+  const { results: people } = await env.DB.prepare(
     `SELECT DISTINCT u.id, u.email, u.name FROM users u
-     WHERE ${REACHABLE} AND (u.id = ?1 OR u.id IN (SELECT user_id FROM votes WHERE request_id = ?2))`,
+     WHERE ${WAITING} AND (u.id = ?1 OR u.id IN (SELECT user_id FROM votes WHERE request_id = ?2)) LIMIT ${BATCH}`,
   )
-    .bind(r.author_id, r.id)
+    .bind(r.author_id, r.id, "shipped")
     .all<Person>();
-  const people = results;
-  if (!people.length) return;
+  if (!people.length) return void (await jobDone(env.DB, r.id, "shipped"));
   const app = await appNameOf(env.DB, r.app_id);
   const page = await sharePageOf(env, r);
   const appUrl = (await env.DB.prepare("SELECT app_url FROM apps WHERE id = ?").bind(r.app_id).first<{ app_url: string | null }>())?.app_url ?? null;
-  await deliver(env, people, r, "shipped", (p, unsubscribe) => {
+  await deliver(env, people, r, "shipped", until, (p, unsubscribe) => {
     const first = p.name ? p.name.split(/\s+/)[0] : null;
     const asked = p.id === r.author_id;
     const text =
@@ -179,16 +253,16 @@ export function composeReply(o: {
   };
 }
 
-export async function emailReply(env: Env, r: RequestRow, body: string, commentId: string, images: string[] = [], author: string | null = null): Promise<void> {
+export async function emailReply(env: Env, r: RequestRow, body: string, commentId: string, images: string[] = [], author: string | null = null, until = Date.now() + RUN_MS): Promise<void> {
   const ctx = parseContext(r.context);
   if (ctx?.via === "email") return emailReplyAsEmail(env, r, { subject: ctx.subject ?? r.title }, body, commentId, images, author);
   const { results } = await env.DB.prepare(
     `SELECT DISTINCT u.id, u.email, u.name FROM users u
-     WHERE ${REACHABLE} AND (u.id = ?1 OR u.id IN (SELECT user_id FROM comments WHERE request_id = ?2 AND is_team = 0 AND user_id IS NOT NULL))`,
+     WHERE ${WAITING} AND (u.id = ?1 OR u.id IN (SELECT user_id FROM comments WHERE request_id = ?2 AND is_team = 0 AND user_id IS NOT NULL)) LIMIT ${BATCH}`,
   )
-    .bind(r.author_id, r.id)
+    .bind(r.author_id, r.id, `reply:${commentId}`)
     .all<Person>();
-  if (!results.length) return;
+  if (!results.length) return void (await jobDone(env.DB, r.id, `reply:${commentId}`));
   const a = await env.DB.prepare("SELECT name, email_inbox, email_token, app_url, persona FROM apps WHERE id = ?")
     .bind(r.app_id)
     .first<Pick<AppRow, "name" | "email_inbox" | "email_token" | "app_url" | "persona">>();
@@ -197,7 +271,7 @@ export async function emailReply(env: Env, r: RequestRow, body: string, commentI
   // Answers come back into this conversation through the app's email inbox, when it has one.
   const replyTo = a.email_inbox ? replyAddress(env, a, r.number) : null;
   const links = images.map((id) => `${apiOrigin(env)}/v1/uploads/${id}`);
-  await deliverEach(env, results, r, `reply:${commentId}`, async (p, unsubscribe) => {
+  await deliver(env, results, r, `reply:${commentId}`, until, async (p, unsubscribe) => {
     const last = await env.DB.prepare("SELECT body FROM comments WHERE request_id = ? AND user_id = ? AND is_team = 0 ORDER BY created_at DESC LIMIT 1")
       .bind(r.id, p.id)
       .first<{ body: string }>();
@@ -254,5 +328,5 @@ ${sign ? `<p style="margin:18px 0 0;color:#374151">${esc(sign)}</p>` : ""}
 </div></body></html>`;
   const fromName = own ? (who ? `${who} from ${a.name}` : a.name) : `${a.name} via YouAsked`;
   const sent = await sendEmail(env, { to: person.email, subject, text, html, fromName, replyTo, ...(own ? { fromEmail: own } : {}) });
-  if (!sent) await env.DB.prepare("DELETE FROM email_log WHERE request_id = ? AND user_id = ? AND kind = ?").bind(r.id, person.id, `reply:${commentId}`).run();
+  if (!sent) await unclaim(env.DB, r.id, person.id, `reply:${commentId}`);
 }

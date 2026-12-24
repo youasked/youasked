@@ -70,6 +70,7 @@ export async function purgeRequest(env: Env, r: RequestRow): Promise<void> {
     env.DB.prepare("DELETE FROM early_access WHERE request_id = ?").bind(r.id),
     env.DB.prepare("DELETE FROM uploads WHERE request_id = ?").bind(r.id),
     env.DB.prepare("DELETE FROM email_log WHERE request_id = ?").bind(r.id),
+    env.DB.prepare("DELETE FROM mail_jobs WHERE request_id = ?").bind(r.id),
     env.DB.prepare("DELETE FROM drafts WHERE request_id = ?").bind(r.id),
     env.DB.prepare("DELETE FROM live_checks WHERE request_id = ?").bind(r.id),
     env.DB.prepare("DELETE FROM outcomes WHERE request_id = ?").bind(r.id),

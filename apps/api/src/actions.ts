@@ -2,7 +2,7 @@
 // so everyone who asked hears about it the same way whichever one was used.
 import { newId } from "./lib";
 import { emitReply, emitShipped } from "./events";
-import { emailReply, emailShipped, type Mail } from "./mail";
+import { emailReply, emailShipped, queueShipped, type Mail } from "./mail";
 import type { RequestRow, Status } from "./types";
 
 export const ref = (r: Pick<RequestRow, "number">) => `YA-${r.number}`;
@@ -74,10 +74,21 @@ const noticeLinked = (db: D1Database, rootId: string, t: number) =>
     )
     .bind(rootId, t);
 
-/** Emails each linked conversation's author about their own conversation (each once, see email_log). */
-async function emailLinkedShipped(mail: Mail, rootId: string) {
-  const { results } = await mail.env.DB.prepare("SELECT * FROM requests WHERE linked_to = ? AND status = 'shipped'").bind(rootId).all<RequestRow>();
-  for (const l of results) await emailShipped(mail.env, l);
+/**
+ * Emails each linked conversation's author about their own conversation (each once, see email_log). What doesn't fit in
+ * the time left after the response is already saved (queueShipped), and goes out from the 10-minute tick.
+ */
+async function emailLinkedShipped(mail: Mail, rootId: string, until = Date.now() + 20_000) {
+  const { results } = await mail.env.DB.prepare(
+    `SELECT * FROM requests l WHERE linked_to = ? AND status = 'shipped'
+       AND NOT EXISTS (SELECT 1 FROM email_log e WHERE e.request_id = l.id AND e.kind = 'shipped')`,
+  )
+    .bind(rootId)
+    .all<RequestRow>();
+  for (const l of results) {
+    if (Date.now() > until) return;
+    await emailShipped(mail.env, l, until);
+  }
 }
 
 /**
@@ -117,6 +128,7 @@ export async function setStatus(
         )
         .bind(r.id, t),
       noticeLinked(db, r.id, t),
+      ...(mail ? [queueShipped(db, r.id, t)] : []),
     );
   }
   const results = await db.batch(stmts);
@@ -124,8 +136,9 @@ export async function setStatus(
   if (becameShipped && mail) {
     mail.waitUntil(
       (async () => {
-        await emailShipped(mail.env, { ...r, status, ship_note: note, shipped_at: shippedAt });
-        await emailLinkedShipped(mail, r.id);
+        const until = Date.now() + 20_000;
+        await emailShipped(mail.env, { ...r, status, ship_note: note, shipped_at: shippedAt }, until);
+        await emailLinkedShipped(mail, r.id, until);
       })(),
     );
     mail.waitUntil(emitShipped(mail, { ...r, status, ship_note: note, shipped_at: shippedAt }));
@@ -270,7 +283,7 @@ export async function linkRequests(db: D1Database, from: RequestRow, into: Reque
       .bind(root.id, mirrored, root.ship_note, root.shipped_at, t, from.id),
     recount(db, root.id, t),
     ...(previous ? [recount(db, previous, t)] : []),
-    ...(root.status === "shipped" ? [noticeLinked(db, root.id, t)] : []),
+    ...(root.status === "shipped" ? [noticeLinked(db, root.id, t), ...(mail ? [queueShipped(db, root.id, t)] : [])] : []),
   ]);
   if (root.status === "shipped" && mail) mail.waitUntil(emailLinkedShipped(mail, root.id));
   return root;

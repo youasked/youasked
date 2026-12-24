@@ -24,9 +24,13 @@ export const FROM = { email: "hello@youasked.dev", name: "YouAsked" };
 /** A display name safe inside an address header. */
 const quoteName = (n: string) => (/[^\w .-]/.test(n) ? `"${n.replace(/["\\\r\n]/g, "")}"` : n);
 
-async function sendWithSes(env: Env, email: Email): Promise<boolean> {
+/** "down" is worth trying again later. "refused" isn't: a bad address, or nothing to send with (local dev and tests). */
+export type Outcome = "sent" | "refused" | "down";
+
+async function sendWithSes(env: Env, email: Email): Promise<Outcome> {
   const region = env.SES_REGION ?? "ap-southeast-1";
-  const aws = new AwsClient({ accessKeyId: env.SES_ACCESS_KEY_ID!, secretAccessKey: env.SES_SECRET_ACCESS_KEY!, service: "ses", region });
+  // Its default of 10 retries can take half a minute, longer than the time an email run has.
+  const aws = new AwsClient({ accessKeyId: env.SES_ACCESS_KEY_ID!, secretAccessKey: env.SES_SECRET_ACCESS_KEY!, service: "ses", region, retries: 4 });
   const res = await aws.fetch(`https://email.${region}.amazonaws.com/v2/email/outbound-emails`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -46,23 +50,25 @@ async function sendWithSes(env: Env, email: Email): Promise<boolean> {
     const why = (await res.text()).slice(0, 300);
     console.error(`[email] SES send to ${email.to} failed: ${res.status} ${why}`);
     await alert(env, "email:ses", `Email failed to send (SES ${res.status}). Sign-in links and notifications may not be arriving.\n${why}`, 30 * 60_000);
-    return false;
+    return res.status === 429 || res.status >= 500 ? "down" : "refused";
   }
-  return true;
+  return "sent";
 }
 
-export async function sendEmail(env: Env, email: Email): Promise<boolean> {
+export const sendEmail = async (env: Env, email: Email): Promise<boolean> => (await trySend(env, email)) === "sent";
+
+export async function trySend(env: Env, email: Email): Promise<Outcome> {
   if (env.SES_ACCESS_KEY_ID && env.SES_SECRET_ACCESS_KEY) {
     try {
       return await sendWithSes(env, email);
     } catch (err) {
       console.error(`[email] SES send to ${email.to} failed:`, err instanceof Error ? err.message : err);
-      return false;
+      return "down";
     }
   }
   if (!env.EMAIL) {
     console.log(`[email] to=${email.to} subject=${JSON.stringify(email.subject)}\n${email.text}`);
-    return false;
+    return "refused";
   }
   try {
     await env.EMAIL.send({
@@ -73,10 +79,10 @@ export async function sendEmail(env: Env, email: Email): Promise<boolean> {
       ...(email.html ? { html: email.html } : {}),
       ...(email.replyTo ? { replyTo: email.replyTo } : {}),
     } as Parameters<NonNullable<Env["EMAIL"]>["send"]>[0]);
-    return true;
+    return "sent";
   } catch (err) {
     console.error(`[email] send to ${email.to} failed:`, err instanceof Error ? err.message : err);
-    return false;
+    return "refused";
   }
 }
 
