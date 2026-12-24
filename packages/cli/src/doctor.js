@@ -1,7 +1,7 @@
 // `youasked doctor` and `youasked open`.
 import path from "node:path";
 import { DEFAULT_API, checkMode, checkSecretKey, roundTrip } from "./api.js";
-import { detect, exists, HANDED_OUT, hasDependency, inGit, readEnv, savedClaimLink, shown, unrecognised } from "./project.js";
+import { detect, exists, HANDED_OUT, hasDependency, homeEnvOf, inGit, readEnv, savedClaimLink, shown, unrecognised } from "./project.js";
 import { bad, bold, cyan, dim, ok, say, warn } from "./ui.js";
 import { findPolicy } from "./wire.js";
 import { envFileOf, findWiring, halfWithout, missingInKotlin } from "./wiring.js";
@@ -16,7 +16,7 @@ function loadKeys(/** @type {import("./project.js").Project} */ p, /** @type {st
 
 export async function doctor({ flags, cwd }) {
   const api = String(flags.api || process.env.YOUASKED_API_URL || DEFAULT_API).replace(/\/$/, "");
-  const p = detect(cwd) ?? ([".env", ".env.local"].some((f) => exists(path.join(cwd, f))) ? unrecognised(cwd) : null);
+  const p = detect(cwd) ?? ([".env", ".env.local"].some((f) => exists(path.join(cwd, f))) || homeEnvOf(cwd) ? unrecognised(cwd) : null);
   say(`\n${bold("YouAsked doctor")}`);
   if (!p) {
     bad("Nothing here that I recognise. Run this in the root of your project.");

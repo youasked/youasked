@@ -645,7 +645,7 @@ test("when the package can't be installed, the code stays as it was, and the nex
   fs.writeFileSync(path.join(bin, "npm"), "#!/bin/sh\nexit 1\n");
   const electron = project("no-install-electron", { "package.json": { dependencies: { react: "19" }, devDependencies: { vite: "7", electron: "38" } }, "src/main.jsx": 'import App from "./App";\ncreateRoot(el).render(<App />);\n' });
   const flutter = project("no-install-flutter", { "pubspec.yaml": "dependencies:\n  flutter:\n    sdk: flutter\n" });
-  const php = project("no-install-php", { "index.php": "<?php require 'boot.php';\n", "a.php": doc() + doc(), "app.py": "" });
+  const php = project("no-install-php", { "index.html": "<p>half a page</p>\n", "about.php": "<p>x</p>\n" });
   for (const [where, args] of /** @type {[string, string[]][]} */ ([[electron, []], [flutter, ["--keys-only"]], [php, ["--keys-only"]]])) {
     calls.length = 0;
     await run(where, ["init", "--yes", ...args], { env });
@@ -653,7 +653,7 @@ test("when the package can't be installed, the code stays as it was, and the nex
     const second = await run(where, ["init", "--yes", ...args], { env });
     assert.match(second.out, /Using your existing app/, where);
     assert.ok(!calls.some((c) => c.url === "/v1/signup"), where);
-    assert.doesNotMatch((await run(where, ["doctor"], { env })).out, /Run npx youasked init/, where);
+    assert.match((await run(where, ["doctor"], { env })).out, /YOUASKED_SECRET_KEY is set[\s\S]*Secret key works/, where);
   }
   // All three have the same app here, so its file says three folders, each once, and the keys are in it once.
   const kept = fs.readFileSync(path.join(root, "home/youasked/abc.env"), "utf8");
