@@ -15,7 +15,7 @@ YouAsked runs a hosted MCP server at **https://api.youasked.dev/mcp**. You sign 
 
   Then run `/mcp` in Claude Code and choose `youasked` to sign in.
 
-If you have more than one app, tools take an optional `app` argument (id or name); `list_apps` shows them. With one app it is picked for you. See and disconnect connections under **AI assistants** in the dashboard (https://app.youasked.dev/assistants).
+If you have more than one app, tools take an optional `app` argument (id or name); `list_apps` shows them. With one app it is picked for you. See and disconnect connections under **Agents** in the dashboard (https://app.youasked.dev/assistants).
 
 ## Option 2: this package, run locally with your key
 

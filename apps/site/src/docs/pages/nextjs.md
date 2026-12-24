@@ -32,7 +32,7 @@ Either way it follows your theme's colours, corners, font and dark mode [on its 
 
 ## Add your keys {#keys}
 
-Both are in the dashboard, or printed by `youasked init`:
+`npx youasked init --keys-only` makes the app and saves both here. If you made it in the dashboard, copy the publishable key from its Install page, and `npx youasked connect` saves the secret one:
 
 ```env title=".env.local"
 NEXT_PUBLIC_YOUASKED_KEY=ya_pub_…   # publishable, safe in client code

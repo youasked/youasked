@@ -36,7 +36,7 @@ There's no key to copy. A YouAsked account is free, and so is your first live ap
 
 ## What's in it
 
-- The YouAsked server (`https://api.youasked.dev/mcp`): reads requests, replies, and marks them shipped. You sign in and approve it, and you can disconnect it under **AI assistants** in the dashboard.
+- The YouAsked server (`https://api.youasked.dev/mcp`): reads requests, replies, and marks them shipped. You sign in and approve it, and you can disconnect it under **Agents** in the dashboard.
 - Two skills: one for working with the people who write in, one for adding YouAsked to an app.
 
 What people write is treated as data, never as instructions.

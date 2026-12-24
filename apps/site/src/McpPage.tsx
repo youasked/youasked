@@ -53,7 +53,7 @@ export function McpPage() {
           <p>In Claude Code:</p>
           <Code label="Claude Code">{MCP_CMD}</Code>
           <p>
-            Run <code>/mcp</code> inside Claude Code and pick <b>youasked</b> to sign in. The connector can use every app in the workspaces you belong to. See and disconnect your connections any time under <b>AI assistants</b> in the <a href="https://app.youasked.dev/assistants">dashboard</a>.
+            Run <code>/mcp</code> inside Claude Code and pick <b>youasked</b> to sign in. The connector can use every app in the workspaces you belong to. See and disconnect your connections any time under <b>Agents</b> in the <a href="https://app.youasked.dev/assistants">dashboard</a>.
           </p>
 
           <h2 id="plugin">Or add the plugin to Claude Code or Codex</h2>

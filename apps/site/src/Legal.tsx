@@ -66,7 +66,7 @@ export function PrivacyPage() {
 
           <h2 id="ai-assistants">AI assistants (MCP connector)</h2>
           <p>
-            You can connect an AI assistant, such as Claude, to your YouAsked account at api.youasked.dev/mcp. You sign in and approve each connection. We store the assistant&rsquo;s name, when you connected it and when it last used the connection, plus the access tokens, which are kept only as one-way hashes. You can see and disconnect connections under AI assistants in the dashboard, and disconnecting stops access at once.
+            You can connect an AI assistant, such as Claude, to your YouAsked account at api.youasked.dev/mcp. You sign in and approve each connection. We store the assistant&rsquo;s name, when you connected it and when it last used the connection, plus the access tokens, which are kept only as one-way hashes. You can see and disconnect connections under Agents in the dashboard, and disconnecting stops access at once.
           </p>
           <p>
             Once connected, the assistant can read the feature requests, comments and vote counts of the apps in your workspaces, reply as your team, change a request&rsquo;s status and merge duplicates. For apps in private mode that includes each person&rsquo;s one-to-one conversation with your team, and replies reach only that person (or everyone linked to the same request, when you ask). We send it that content so it can answer you. It does not receive your secret keys, billing details or the email addresses of the people who asked. What the assistant does with the content you receive in a chat is covered by that assistant&rsquo;s own privacy policy.
@@ -102,7 +102,7 @@ export function SupportPage() {
 
           <h2>AI assistants (Claude, ChatGPT)</h2>
           <p>
-            Connect with the address <code>https://api.youasked.dev/mcp</code>, sign in to YouAsked and approve the connection. You can see and disconnect every connection under <a href="https://app.youasked.dev/assistants">AI assistants</a> in the dashboard; disconnecting stops access at once. The <a href="/mcp">MCP page</a> lists what an assistant can and can&rsquo;t do.
+            Connect with the address <code>https://api.youasked.dev/mcp</code>, sign in to YouAsked and approve the connection. You can see and disconnect every connection under <a href="https://app.youasked.dev/assistants">Agents</a> in the dashboard; disconnecting stops access at once. The <a href="/mcp">MCP page</a> lists what an assistant can and can&rsquo;t do.
           </p>
 
           <h2>Your data</h2>
