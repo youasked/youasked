@@ -20,7 +20,7 @@ import { findWiring } from "../src/wiring.js";
 import { addPackage, appFile, startApp } from "../src/xcode.js";
 
 const BIN = fileURLToPath(new URL("../bin/youasked.js", import.meta.url));
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "youasked-cli-"));
+const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "youasked-cli-"))); // on a Mac the temporary folder is behind a link
 
 /** @type {{ method: string, url: string, headers: any, body: any }[]} */
 let calls = [];
