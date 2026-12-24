@@ -53,7 +53,7 @@ export async function doctor({ flags, cwd }) {
   }
 
   if (wired) ok(`The widget is in ${wired.file}${wired.more ? ` and ${wired.more} more` : ""}`);
-  else warn(`Couldn't find the widget in your ${p.kind === "site" ? "pages" : "code"}. ${LOOKED_FOR[p.kind] ?? LOOKED_FOR.unknown}`);
+  else warn(`Couldn't find the widget in your ${p.kind === "site" ? "pages" : "code"}. ${LOOKED_FOR[p.kind] ?? LOOKED_FOR.react}`);
   const policy = p.kind === "expo" || p.kind === "ios" || p.kind === "android" ? "" : findPolicy(p);
   if (policy) warn(`${policy} sets a Content-Security-Policy. If the widget doesn't show, allow it there: ${cyan("https://youasked.dev/docs/troubleshooting#csp")}`);
 
@@ -106,7 +106,8 @@ const LOOKED_FOR = {
   web: 'I looked for an import of "@youasked/js".',
   ios: "I looked for YouAsked.configure(appKey:) in your Swift files.",
   android: "I looked for YouAsked.configure(…) in your Kotlin files.",
-  unknown: "I looked for <YouAsked> and <FeatureRequests>.",
+  react: "I looked for <YouAsked> and <FeatureRequests>.",
+  unknown: "If your pages are made in another folder, run this there.",
 };
 
 /** What the widget looks like in each kind of project. @type {[RegExp, RegExp][]} */

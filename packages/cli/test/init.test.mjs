@@ -630,6 +630,7 @@ test("folders it doesn't know: it says where to go, and keys only works anywhere
   assert.deepEqual(Object.keys(snapshot(empty)).sort(), [".env", ".gitignore", "notes.txt"]);
   const checked = await run(empty, ["doctor", "--send"]);
   assert.equal(checked.code, 0, checked.out);
+  assert.match(checked.out, /Couldn't find the widget in your code\. If your pages are made in another folder, run this there\./);
 });
 
 test("a monorepo root points at the app's folder and makes nothing", async () => {
