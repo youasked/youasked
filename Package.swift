@@ -10,7 +10,11 @@ let package = Package(
         .library(name: "YouAsked", targets: ["YouAsked"]),
     ],
     targets: [
-        .target(name: "YouAsked", path: "packages/swift/Sources/YouAsked"),
+        .target(
+            name: "YouAsked",
+            path: "packages/swift/Sources/YouAsked",
+            resources: [.process("PrivacyInfo.xcprivacy")]
+        ),
         .testTarget(name: "YouAskedTests", dependencies: ["YouAsked"], path: "packages/swift/Tests/YouAskedTests"),
     ]
 )
