@@ -312,8 +312,14 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     return json({ url: `${location.origin}/billing?workspace=${WID}&checkout=success` });
   }
   if ((m = p.match(/^\/v1\/dash\/workspaces\/([^/]+)\/portal$/))) return json({ url: `${location.origin}/billing?portal=1` });
+  if (p === "/v1/auth/claim") {
+    if (q.get("token") === "bad") return err(404, "not_found");
+    return json({ app: { name: "PlantPal" }, setup: { seen: true, asked: false, alerts: false } });
+  }
   if (p === "/v1/dash/claim" && method === "POST") {
     if (b.claimToken === "bad") return err(404, "not_found");
+    if (b.claimToken === "swap" && !b.replace) return json({ error: "empty_app_in_the_way", empty: { id: s.app.id, name: s.app.name } }, 409);
+    if (b.claimToken === "full") return json({ error: "app_limit_reached_free_plan", upgrade: true }, 402);
     if (!s.app.id) s.app = { ...s.app, id: "app_cli", name: "My CLI app", publicKey: "ya_pub_Cl1Aim3dTz8Kq5Nw", secretKey: "ya_sec_cli", secretShown: false, slug: null as any, publicBoard: false, description: "" };
     return json({ app: { id: s.app.id, name: s.app.name, publicKey: s.app.publicKey } });
   }
@@ -390,6 +396,10 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     return json({ ok: true, requestId: "r_1" });
   }
 
+  // ?mock scenarios "new" (nothing installed yet) and "installed" (the widget has loaded, nobody has written).
+  const setup = { seen: scenario !== "new", asked: scenario !== "new" && scenario !== "installed", alerts: scenario !== "installed" && scenario !== "new" };
+  if (r === "/setup") return json(setup);
+  if (r === "/today" && !setup.asked) return json({ setup, agent: { name: null, seenAt: null, online: false }, replies: [], live: [], decide: [], working: [], waiting: [], waitingCount: 0, pendingCount: 0, repliesThisWeek: 0, workingThisWeek: 0 });
   if (r === "/today") {
     const empty = scenario === "quiet";
     const gone = ((s as any).todayGone ??= new Set<string>()) as Set<string>;

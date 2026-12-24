@@ -73,7 +73,7 @@ function fixture(t: TestContext) {
     return Response.json(session);
   });
   const open = (plan = "pro", interval = "month", wid = "a") =>
-    app.request("/workspaces/" + wid + "/checkout", { method: "POST", body: JSON.stringify({ plan, interval }) }, env);
+    app.request("/workspaces/" + wid + "/checkout", { method: "POST", body: JSON.stringify({ plan, interval }) }, env, { waitUntil() {}, passThroughOnException() {} } as any);
   const hook = async (type: string, object: object) => {
     Object.assign(crypto.subtle, { timingSafeEqual });
     const body = JSON.stringify({ type, data: { object } });

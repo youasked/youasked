@@ -10,6 +10,7 @@ import { clientLine } from "./client-info";
 import { cleanText, newId, replierName } from "./lib";
 import type { Mail } from "./mail";
 import { notifyTeam } from "./notify";
+import { setupOf } from "./setup";
 import { parseContext, type Env, type RequestRow } from "./types";
 
 const MIN = 60_000;
@@ -167,7 +168,7 @@ export async function saveOutcome(db: D1Database, r: RequestRow, userId: string,
 }
 
 const drafts = new Hono<AppEnv>();
-for (const p of ["/agent/*", "/today", "/brief", "/drafts/*", "/live/*"]) drafts.use(p, requireApp);
+for (const p of ["/agent/*", "/today", "/setup", "/brief", "/drafts/*", "/live/*"]) drafts.use(p, requireApp);
 
 // ---------------------------------------------------------------- the agent's side
 
@@ -310,7 +311,13 @@ const card = (r: Conv) => {
 };
 
 /** Everything that wants a decision, and nothing else. */
-drafts.get("/today", async (c) => c.json(await today(c.env.DB, c.get("app"))));
+drafts.get("/today", async (c) => {
+  const [now, setup] = await Promise.all([today(c.env.DB, c.get("app")), setupOf(c.env.DB, c.get("app").id)]);
+  return c.json({ ...now, setup });
+});
+
+/** For the install page, which watches for the widget to load. */
+drafts.get("/setup", async (c) => c.json(await setupOf(c.env.DB, c.get("app").id)));
 
 /** The same picture in words, for the person's coding agent: "anything I should know?" */
 drafts.get("/brief", async (c) => {

@@ -184,10 +184,15 @@ export class ApiError extends Error {
     public code: string,
     public upgrade = false,
     public serverMessage = "",
+    /** The whole answer, for the few errors that carry something to act on. */
+    public data: Record<string, unknown> = {},
   ) {
     super(code);
   }
 }
+
+/** How far an app has got. seen: the widget has loaded in it. asked: something has arrived. alerts: someone gets told. cli: `npx youasked init` made it. */
+export type Setup = { seen: boolean; asked: boolean; alerts: boolean; cli?: boolean };
 
 /** Turns an API error into a sentence that says what went wrong and what to do. */
 export function explain(e: unknown): string {
@@ -253,7 +258,7 @@ export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T
   }
   if (!res.ok) {
     const j = (await res.json().catch(() => ({}))) as { error?: string; upgrade?: boolean; message?: string };
-    throw new ApiError(res.status, j.error ?? "", Boolean(j.upgrade), j.message ?? "");
+    throw new ApiError(res.status, j.error ?? "", Boolean(j.upgrade), j.message ?? "", j);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;

@@ -37,7 +37,7 @@ export function Assistants({ app }: { app?: WorkspaceApp }) {
         <section className="ag-card">
           <h2>{today.data.agent.name ?? "Your coding agent"} drafts your replies</h2>
           <p>It reads what people send {app!.name}, looks through your code and drafts an answer. Nothing goes out until you send it.</p>
-          <AgentLine d={today.data} />
+          <AgentLine d={today.data} under />
           {today.data.agent.online && <p className="ag-note">It runs in a terminal window on your computer, and stops when you close that window. It can't change your code{today.data.agent.name === "Codex" ? ", but Codex can read other files on your computer" : ""}.</p>}
         </section>
       )}

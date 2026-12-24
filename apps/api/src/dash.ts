@@ -18,6 +18,7 @@ import { connections } from "./mcp-oauth";
 import { alert } from "./alert";
 import { TEAM_COOKIE, count, isTeam } from "./counts";
 import { FREE, appLive, freeAppId, isLive, limitsOf, planOf, subscriptionLive, type WorkspaceRow } from "./plans";
+import { emptyApp, setupOf } from "./setup";
 import type { AppRow, Env } from "./types";
 
 type Ctx = { Bindings: Env; Variables: AuthVars & { app: AppRow } };
@@ -240,7 +241,7 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
   });
 
   dash.post("/claim", async (c) => {
-    const body = await c.req.json<{ claimToken?: string; secretKey?: string; workspaceId?: string }>().catch(() => ({}) as Record<string, string>);
+    const body = await c.req.json<{ claimToken?: string; secretKey?: string; workspaceId?: string; replace?: string }>().catch(() => ({}) as Record<string, string>);
     if (!body.workspaceId || (!body.claimToken && !body.secretKey)) fail(400, "bad_request");
     const { ws, role } = await membership(c, body.workspaceId);
     if (!canManage(role)) fail(403, "forbidden");
@@ -249,11 +250,20 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
       : await c.env.DB.prepare("SELECT * FROM apps WHERE secret_key = ?").bind(String(body.secretKey)).first<AppRow>();
     if (!app) fail(404, "not_found");
     if (app.workspace_id) fail(409, "already_claimed");
-    await checkAppRoom(c.env, ws);
+
+    // Someone who named an app on the website and then ran `npx youasked init` has two, and the first is empty.
+    // Offer to swap them instead of asking for money. Only an app nothing ever happened in can go.
+    const limit = limitsFor(ws).apps;
+    const full = limit !== null && (await usage(c.env.DB, ws.id)).apps >= limit;
+    const spare = full ? await emptyApp(c.env.DB, ws.id) : null;
+    if (spare && body.replace !== spare.id) fail(409, "empty_app_in_the_way", { empty: spare });
+    if (!spare) await checkAppRoom(c.env, ws);
+
     // The WHERE guard makes a double claim (two tabs) a no-op for the second one.
     const moved = await c.env.DB.prepare("UPDATE apps SET workspace_id = ?, claim_token = NULL, claimed_at = ? WHERE id = ? AND workspace_id IS NULL").bind(ws.id, Date.now(), app.id).run();
     if (!moved.meta.changes) fail(409, "already_claimed");
-    return c.json({ app: appView(app, isLive(ws) || (await freeAppId(c.env.DB, ws.id)) === app.id) });
+    if (spare) await c.env.DB.prepare("DELETE FROM apps WHERE id = ? AND workspace_id = ? AND NOT EXISTS (SELECT 1 FROM users WHERE app_id = apps.id) AND NOT EXISTS (SELECT 1 FROM requests WHERE app_id = apps.id)").bind(spare.id, ws.id).run();
+    return c.json({ app: appView(app, isLive(ws) || (await freeAppId(c.env.DB, ws.id)) === app.id), setup: await setupOf(c.env.DB, app.id) });
   });
 
   // ------------------------------------------------------------ team

@@ -19,6 +19,10 @@ const LOGIN_ERRORS: Record<string, string> = {
 
 export function SignIn({ next, onSignedIn, error }: { next: string; onSignedIn: () => void; error?: string | null }) {
   const providers = useLoad(() => api<Providers>(`/v1/auth/providers?for=${/^\/(claim|billing|invite|cli)\b/.exec(next)?.[1] ?? "start"}`), []);
+  // Straight from `npx youasked init`: say which app this is about.
+  const token = /^\/claim\?(?:.*&)?token=([\w-]+)/.exec(next)?.[1];
+  const claim = useLoad(() => (token ? api<{ app: { name: string } }>(`/v1/auth/claim?token=${token}`).catch(() => null) : Promise.resolve(null)), [token]);
+  const claiming = claim.data?.app.name;
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -62,8 +66,8 @@ export function SignIn({ next, onSignedIn, error }: { next: string; onSignedIn: 
           </div>
         ) : (
           <>
-            <h1>Sign in to YouAsked</h1>
-            <p className="sub">Feature requests that tell people when you ship.</p>
+            <h1>{claiming ? `Put ${claiming} live` : "Sign in to YouAsked"}</h1>
+            <p className="sub">{claiming ? "Sign in and it's yours. Free for one app, no card." : "Feature requests that tell people when you ship."}</p>
             {error && <p className="inline-error" role="alert"><Icon name="warn" size={16} /> {LOGIN_ERRORS[error] ?? "Sign-in didn't work. Try again."}</p>}
             {providers.loading && !p && <Spinner />}
             {providers.error != null && <ErrorState error={providers.error} retry={providers.retry} />}

@@ -1,7 +1,7 @@
 // Today: only what wants a decision. Your coding agent reads each new message and leaves a reply here;
 // nothing reaches a user until someone taps Send. List and detail side by side on a desktop, cards on a phone.
 import { useEffect, useRef, useState } from "react";
-import { appApi, explain, type Req, type WorkspaceApp } from "../api";
+import { appApi, explain, type Req, type Setup, type WorkspaceApp } from "../api";
 import { Link } from "../router";
 import { appUrl, useSession } from "../session";
 import { Button, CopyButton, Dialog, ErrorState, Icon, Skeleton, timeAgo, useFail, useInterval, useLoad, useMedia, useToast } from "../ui";
@@ -15,6 +15,8 @@ type Draft = { id: string; agent: string; kind: "bug" | "question" | "idea" | "o
 type Drafted = TodayCard & { draft: Draft };
 type LiveCheck = TodayCard & { sha: string; note: string | null; asks?: boolean };
 export type TodayData = {
+  /** Left out by servers that don't know yet; the page then acts as if everything is set up. */
+  setup?: Setup;
   agent: { name: string | null; seenAt: number | null; online: boolean };
   replies: Drafted[]; live: LiveCheck[]; decide: Drafted[]; working: TodayCard[]; waiting: TodayCard[]; waitingCount: number; pendingCount: number; repliesThisWeek: number; workingThisWeek: number;
 };
@@ -110,7 +112,8 @@ export function Today({ app }: { app: WorkspaceApp }) {
   const drafted = here([...d.replies, ...d.decide]).filter((x) => !finished.has(x.draft.id));
   const waiting = here(d.waiting);
   const open = drafted.find((x) => x.id === picked) ?? drafted[0] ?? null;
-  const nothing = drafted.length + d.live.length + d.waitingCount + d.pendingCount + d.working.length === 0;
+  const fresh = d.setup && !d.setup.asked ? d.setup : null;
+  const nothing = !fresh && drafted.length + d.live.length + d.waitingCount + d.pendingCount + d.working.length === 0;
 
   const list = (items: Drafted[], title: string) =>
     items.length > 0 && (
@@ -141,7 +144,8 @@ export function Today({ app }: { app: WorkspaceApp }) {
     <div className="page today" data-split={(wide && drafted.length > 0) || undefined}>
       <div className="td-main">
         <h1>Today</h1>
-        <AgentLine d={d} />
+        {fresh ? <Fresh app={app} setup={fresh} /> : null}
+        {(!fresh || d.agent.name) && <AgentLine d={d} />}
         {list(drafted, drafted.length === 1 ? "1 message to check" : `${drafted.length} messages to check`)}
         {d.live.length > 0 && (
           <section className="td-group">
@@ -194,11 +198,48 @@ export function Today({ app }: { app: WorkspaceApp }) {
   );
 }
 
+/** Before anything has arrived: the one thing to do next, then the one thing worth setting up while you wait. */
+function Fresh({ app, setup }: { app: WorkspaceApp; setup: Setup }) {
+  if (!setup.seen && setup.cli) {
+    return (
+      <section className="td-start td-fresh">
+        <b>{app.live ? `${app.name} is live` : `${app.name} is set up`}</b>
+        <p>Open your app once to check that YouAsked shows up. This page notices by itself.</p>
+        <Link to={appUrl(app.id, "/install")} className="btn btn-default">It's not there yet</Link>
+      </section>
+    );
+  }
+  if (!setup.seen) {
+    return (
+      <section className="td-start td-fresh">
+        <b>Add YouAsked to {app.name}</b>
+        <p>Your coding agent can do it, or you run one command. What people ask for then shows up here.</p>
+        <Link to={appUrl(app.id, "/install")} className="btn btn-primary">Show me how</Link>
+        <small>Already added it? Open {app.name} once and this page will notice.</small>
+      </section>
+    );
+  }
+  return (
+    <section className="td-start td-fresh" data-on>
+      <span className="td-tick"><Icon name="check" size={22} /></span>
+      <b>{app.live ? `${app.name} is live` : `YouAsked is running in ${app.name}`}</b>
+      <p>{app.live ? "Anyone using it can ask for something now. Release a version with YouAsked in it, and what they send shows up here." : "It works on your own computer for now. Send a test request and it shows up here."}</p>
+      {!setup.alerts && (
+        <>
+          <p>While you wait, choose where to hear about new messages.</p>
+          <Link to={appUrl(app.id, "/integrations")} className="btn btn-default">Telegram, Slack or Discord</Link>
+        </>
+      )}
+    </section>
+  );
+}
+
 /** What kind of message it is. "Still stuck" comes first: they've already waited for one fix. */
 const Tag = ({ c }: { c: Drafted }) => (c.stuck ? <em className="td-tag" data-warn>Still stuck</em> : c.draft.kind === "other" ? null : <em className="td-tag">{KIND[c.draft.kind]}</em>);
 
 /** Whether the agent is running, and the one command that starts it. */
-export function AgentLine({ d }: { d: TodayData }) {
+/** under: the card above it has already said what this does. */
+export function AgentLine({ d, under }: { d: TodayData; under?: boolean }) {
   const { agent, working } = d;
   const [codex, setCodex] = useState(agent.name === "Codex");
   const phone = useMedia("(max-width: 860px)");
@@ -213,8 +254,8 @@ export function AgentLine({ d }: { d: TodayData }) {
   const where = phone ? "On your computer, run this in your app's folder:" : "Run this in your app's folder:";
   return (
     <div className="td-start">
-      <b>{agent.name ? <><i />{agent.name} stopped {agent.seenAt ? timeAgo(agent.seenAt) : ""}</> : "Let your coding agent write the first reply"}</b>
-      <p>{agent.name ? "Messages still arrive, but new ones won't get a draft. " : "It reads the message, looks through your code and drafts an answer. You check it and hit send. "}{where}</p>
+      {(agent.name || !under) && <b>{agent.name ? <><i />{agent.name} stopped {agent.seenAt ? timeAgo(agent.seenAt) : ""}</> : "Let your coding agent write the first reply"}</b>}
+      <p>{agent.name ? "Messages still arrive, but new ones won't get a draft. " : under ? "" : "It reads the message, looks through your code and drafts an answer. You check it and hit send. "}{where}</p>
       <div className="td-cmd"><code>{command}</code><CopyButton text={command} /></div>
       {phone && typeof navigator.share === "function" && (
         <Button className="td-share" onClick={() => navigator.share({ text: `Run this in your app's folder:\n${command}` }).catch(() => {})}>Send it to my computer</Button>

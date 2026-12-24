@@ -193,8 +193,10 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
             <Link to="/billing" className="banner-link">See plans <Icon name="right" size={14} /></Link>
           </div>
         )}
-        <HeardFrom />
-        <main className="main">{children}</main>
+        <main className="main">
+          {children}
+          {appId && <HeardFrom />}
+        </main>
       </div>
 
       <nav className="tabbar" aria-label="Main">
@@ -264,7 +266,7 @@ const initials = (s: string) => s.split(/[\s@.]+/).filter(Boolean).slice(0, 2).m
 
 const SOURCES = ["Google or another search", "ChatGPT, Claude or another AI", "X / Twitter", "Reddit", "Hacker News", "Saw it in someone's app", "A friend or colleague", "GitHub or npm"];
 
-/** One question for new accounts, so we know which channels bring people. Answering or skipping hides it for good. */
+/** One question for new accounts, so we know which channels bring people. It waits under the page; answering or skipping hides it for good. */
 function HeardFrom() {
   const { me } = useSession();
   const [done, setDone] = useState(false);
@@ -277,22 +279,22 @@ function HeardFrom() {
     api("/v1/dash/me", { method: "PATCH", body: { heardFrom } }).catch(() => {});
   };
   return (
-    <div className="heard" role="region" aria-label="How did you hear about YouAsked?">
-      <span className="heard-q">How did you hear about YouAsked?</span>
-      <div className="heard-opts">
+    <div className="hear" role="region" aria-label="How did you hear about YouAsked?">
+      <span className="hear-q">How did you hear about YouAsked?</span>
+      <div className="hear-opts">
         {SOURCES.map((s) => (
-          <button key={s} type="button" className="heard-opt" onClick={() => send(s)}>{s}</button>
+          <button key={s} type="button" className="hear-opt" onClick={() => send(s)}>{s}</button>
         ))}
         {other === null ? (
-          <button type="button" className="heard-opt" onClick={() => setOther("")}>Somewhere else</button>
+          <button type="button" className="hear-opt" onClick={() => setOther("")}>Somewhere else</button>
         ) : (
-          <form className="heard-other" onSubmit={(e) => { e.preventDefault(); if (other.trim()) send(`Other: ${other.trim()}`); }}>
+          <form className="hear-other" onSubmit={(e) => { e.preventDefault(); if (other.trim()) send(`Other: ${other.trim()}`); }}>
             <input className="input" autoFocus maxLength={100} placeholder="Where?" value={other} onChange={(e) => setOther(e.target.value)} aria-label="Where did you hear about YouAsked?" />
-            <button type="submit" className="heard-opt">Send</button>
+            <button type="submit" className="hear-opt">Send</button>
           </form>
         )}
       </div>
-      <button type="button" className="heard-skip" aria-label="Don't ask again" onClick={() => send("skip")}>
+      <button type="button" className="hear-skip" aria-label="Don't ask again" onClick={() => send("skip")}>
         <Icon name="x" size={14} />
       </button>
     </div>

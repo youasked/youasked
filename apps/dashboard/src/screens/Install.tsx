@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { api, appApi, type Req, type WorkspaceApp } from "../api";
+import { api, appApi, type Setup, type WorkspaceApp } from "../api";
 import { Link } from "../router";
 import { appUrl } from "../session";
-import { Button, CopyButton, Dialog, Icon, PageHead, useFail, useInterval, useLoad } from "../ui";
+import { Button, CopyButton, Dialog, Icon, PageHead, useFail, useInterval, useLoad, useMedia } from "../ui";
 import { secretStore } from "./FirstRun";
 
 export const setupPrompt = (name: string, publicKey: string) =>
@@ -11,7 +11,7 @@ export const setupPrompt = (name: string, publicKey: string) =>
 Read https://youasked.dev/install and follow it from start to finish:
 1. Before changing anything, work out the platforms (web, React Native or Expo, or both) and how the app is laid out.
 2. Propose where the entry points should go and why, and whether users will be signed in. Wait for my OK, and ask me anything you can't tell from the code.
-3. Set it up with \`npx youasked init --key ${publicKey}\` (my publishable key; it's safe in client code). The secret key is only for the server: ask me for it, keep it out of git, and never ship it in the app.
+3. Set it up with \`npx youasked init --key ${publicKey}\`. That's my publishable key, safe in client code. The command opens my browser once so I can approve saving the secret key on this computer: tell me when it does. Don't ask me to paste that key, keep it out of git, and never ship it in the app.
 4. Sign users on the server if the app has sign-in, and match our theme in light and dark.
 5. Test every entry point on localhost or a dev build (test mode works there).
 6. Finish with what changed, where each entry point lives, and what I need to do to go live.`;
@@ -24,10 +24,12 @@ export function Install({ app }: { app: WorkspaceApp }) {
   const [rotating, setRotating] = useState(false);
   const fail = useFail();
 
-  // Watch for the first request, so the screen flips by itself when the widget reaches us.
-  const seen = useLoad(() => appApi<{ requests: Req[] }>(app.id, "/requests?status=all"), [app.id]);
-  useInterval(() => seen.reload(), seen.data?.requests.length ? null : 3000);
-  const connected = (seen.data?.requests.length ?? 0) > 0;
+  // Flips by itself: once when the widget first loads in their app, again when the first request lands.
+  const setup = useLoad(() => appApi<Setup>(app.id, "/setup"), [app.id]);
+  useInterval(() => setup.reload(), setup.data?.asked ? null : 3000);
+  const { seen = false, asked = false } = setup.data ?? {};
+  const phone = useMedia("(max-width: 700px)");
+  const canShare = typeof navigator.share === "function";
 
   const rotate = async () => {
     setRotating(true);
@@ -49,26 +51,33 @@ export function Install({ app }: { app: WorkspaceApp }) {
 
   return (
     <div className="page narrow">
-      <PageHead title={`Install YouAsked in ${app.name}`} sub="Two ways to do it. Either one takes about a minute." />
+      <PageHead title={`Install YouAsked in ${app.name}`} sub="Let your coding agent do it, or run one command yourself." />
 
-      <div className="status-line" data-ok={connected || undefined} role="status">
+      <div className="status-line" data-ok={seen || undefined} role="status">
         <span className="pulse" />
-        <b>{connected ? "Connected" : "Waiting for the first request"}</b>
-        <span>{connected ? "Your app is talking to YouAsked." : "Open your app and send a test request. This updates by itself."}</span>
+        <b>{asked ? "Connected" : seen ? `It's running in ${app.name}` : `Waiting for ${app.name}`}</b>
+        <span>{asked ? <>Your app is talking to YouAsked. <Link to={appUrl(app.id)}>See your requests</Link></> : seen ? "Now send a test request from your app, and watch it arrive." : "Open your app once YouAsked is in it. This updates by itself."}</span>
       </div>
 
       <section className="block">
-        <h2>1. Paste this into Claude Code, Codex or Cursor</h2>
-        <p className="muted">Your coding agent reads the guide, adds the widget and sets the keys.</p>
+        <h2>Let your coding agent do it</h2>
+        <p className="muted">{phone ? "This goes into Claude Code, Codex or Cursor on your computer." : "Paste this into Claude Code, Codex or Cursor."} It shows you a plan before it changes anything.</p>
         <div className="codebox">
           <pre>{prompt}</pre>
-          <CopyButton text={prompt} label="Copy prompt" className="codebox-copy" />
+          {!phone && <CopyButton text={prompt} label="Copy prompt" className="codebox-copy" />}
         </div>
+        {phone && (
+          <div className="to-computer">
+            {canShare && <Button kind="primary" onClick={() => navigator.share({ text: prompt }).catch(() => {})}>Send it to my computer</Button>}
+            <CopyButton text={prompt} label="Copy prompt" />
+            <p className="hint">Or sign in to app.youasked.dev on your computer. This page will be there.</p>
+          </div>
+        )}
       </section>
 
       <section className="block">
-        <h2>2. Or run one command</h2>
-        <p className="muted">In your project folder. It detects your framework and writes the keys for you.</p>
+        <h2>Or run one command</h2>
+        <p className="muted">In your project folder. It finds your framework, saves the keys and adds the widget, in about a minute.</p>
         <div className="cmdline">
           <code><span>$</span> {cmd}</code>
           <CopyButton text={cmd} />
@@ -123,8 +132,8 @@ export function Install({ app }: { app: WorkspaceApp }) {
         </div>
       )}
 
-      <div className="row">
-        <Link to={appUrl(app.id)} className="btn btn-primary">{connected ? "Open your inbox" : "Skip to your inbox"}</Link>
+      <div className="row install-end">
+        <Link to={appUrl(app.id, asked ? "" : "/today")} className={`btn ${asked ? "btn-primary" : "btn-default"}`}>{asked ? "See your requests" : "Do this later"}</Link>
         {!secret && <span className="muted small">You can come back to this page from Settings.</span>}
       </div>
 

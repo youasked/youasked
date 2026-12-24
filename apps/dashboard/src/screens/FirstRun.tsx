@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { api, ApiError, explain, type NewApp, type WorkspaceApp } from "../api";
+import { api, ApiError, explain, type NewApp, type Setup } from "../api";
 import { Link, navigate, useRoute } from "../router";
 import { appUrl, useSession } from "../session";
-import { Button, Empty, Icon, Skeleton, useFail, useLoad } from "../ui";
+import { Button, Empty, ErrorState, Icon, Skeleton, useFail, useLoad, useToast } from "../ui";
 
 export const secretStore = {
   get: (id: string) => {
@@ -76,65 +76,107 @@ export function CreateApp() {
   );
 }
 
+type Claimable = { app: { name: string }; setup: Setup };
+
+/** The end of `npx youasked init`: the app is set up and works on localhost, and this puts it live. */
 export function Claim() {
   const { query } = useRoute();
   const token = query.get("token") ?? "";
   const { me, wid, setWid, reloadWs } = useSession();
   const [pick, setPick] = useState(wid);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<WorkspaceApp | { id: string; name: string }>();
+  const [done, setDone] = useState(false);
+  /** An app made here that nothing ever happened in, taking up the plan's room. */
+  const [empty, setEmpty] = useState<{ id: string; name: string }>();
+  const [full, setFull] = useState(false);
+  const found = useLoad(() => (token ? api<Claimable>(`/v1/auth/claim?token=${encodeURIComponent(token)}`) : Promise.resolve(null)), [token]);
   const fail = useFail();
-  const [bad, setBad] = useState(false);
+  const toast = useToast();
 
-  if (!token) {
+  // Opened a second time, or by someone else after it was used. After our own claim the link is gone too, so not then.
+  const gone = !token || (!done && found.error instanceof ApiError && found.error.status === 404);
+  if (gone) {
+    const mine = me.workspaces.some((w) => w.appLive);
     return (
-      <Empty icon="key" title="This claim link is missing its code" action={<Link to="/new" className="btn btn-default">Create an app instead</Link>}>
-        Run <code>npx youasked init</code> again and open the link it prints.
+      <Empty
+        icon="key"
+        title={token ? "This link has already been used" : "This link is missing its code"}
+        action={mine ? <Link to="/" className="btn btn-primary">Go to your app</Link> : <Link to="/new" className="btn btn-default">Start with a new app</Link>}
+      >
+        {mine ? "If that was you, your app is already here." : <>In your project, <code>npx youasked doctor</code> prints the link again if the app is still waiting for you.</>}
       </Empty>
     );
   }
-  if (bad) {
-    return (
-      <Empty icon="warn" title="That claim link has expired or was already used" action={<Link to="/new" className="btn btn-default">Create an app instead</Link>}>
-        Run <code>npx youasked init</code> again to get a fresh link.
-      </Empty>
-    );
-  }
+  if (found.error != null) return <div className="focus"><ErrorState error={found.error} retry={found.retry} /></div>;
+  if (!found.data) return <div className="focus"><Skeleton rows={2} /></div>;
+  const name = found.data.app.name;
 
-  const claim = async () => {
+  const claim = async (replace?: string) => {
     setBusy(true);
     try {
-      const { app } = await api<{ app: { id: string; name: string } }>("/v1/dash/claim", { method: "POST", body: { claimToken: token, workspaceId: pick } });
+      const { app } = await api<{ app: { id: string; name: string; live?: boolean } }>("/v1/dash/claim", { method: "POST", body: { claimToken: token, workspaceId: pick, replace } });
+      setDone(true);
       setWid(pick);
-      setDone(app);
       await reloadWs();
-      navigate(appUrl(app.id, "/install"), true);
+      navigate(appUrl(app.id, "/today"), true);
+      toast(app.live === false ? `${app.name} is yours` : `${app.name} is live`);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 404) setBad(true);
+      const code = e instanceof ApiError ? e.code : "";
+      if (code === "empty_app_in_the_way" && e instanceof ApiError) setEmpty(e.data.empty as { id: string; name: string });
+      else if (e instanceof ApiError && e.status === 402) setFull(true);
       else fail(e);
-    } finally {
       setBusy(false);
     }
   };
 
+  if (full) {
+    return (
+      <div className="focus">
+        <h1>Your plan has room for one app</h1>
+        <p className="sub">It's taken by an app people already use, so {name} can't go live next to it yet. It keeps working on your own computer in the meantime.</p>
+        <div className="row">
+          <Link to="/billing" className="btn btn-primary">See plans</Link>
+          <Link to="/" className="btn btn-quiet">Back to your app</Link>
+        </div>
+      </div>
+    );
+  }
+  if (empty) {
+    return (
+      <div className="focus">
+        <h1>Swap in {name}?</h1>
+        <p className="sub">
+          {empty.name === name ? `You already have a ${name} here, and it's still empty: no installs and no messages.` : `Your plan has room for one app, and ${empty.name} is still empty: no installs and no messages.`} We'll remove the empty one and put this one live.
+        </p>
+        <div className="row">
+          <Button kind="primary" onClick={() => claim(empty.id)} busy={busy} disabled={busy || done}>Swap it in</Button>
+          <Link to="/billing" className="btn btn-quiet">Keep both on a plan</Link>
+        </div>
+      </div>
+    );
+  }
+  const several = me.workspaces.length > 1;
   return (
     <div className="focus">
-      <h1>Add your app to a workspace</h1>
-      <p className="sub">The app you set up from the command line is waiting. Choose where it should live.</p>
-      <div className="radio-list" role="radiogroup" aria-label="Workspace">
-        {me.workspaces.map((w) => (
-          <label key={w.id} className="radio-row" data-on={pick === w.id || undefined}>
-            <input type="radio" name="ws" checked={pick === w.id} onChange={() => setPick(w.id)} />
-            <span>
-              <b>{w.name}</b>
-              <small>{w.live ? "Subscribed" : "Free plan"} · you are {w.role === "owner" ? "the owner" : `an ${w.role}`}</small>
-            </span>
-          </label>
-        ))}
-      </div>
+      <h1>Put {name} live</h1>
+      <p className="sub">It works on your own computer now. This makes it yours and opens it to everyone who uses your app. Nothing in your code changes.</p>
+      {several && (
+        <div className="radio-list" role="radiogroup" aria-label="Where it should live">
+          {me.workspaces.map((w) => (
+            <label key={w.id} className="radio-row" data-on={pick === w.id || undefined}>
+              <input type="radio" name="ws" checked={pick === w.id} onChange={() => setPick(w.id)} />
+              <span>
+                <b>{w.name}</b>
+                <small>{w.live ? "Paid plan" : "Free plan"} · you are {w.role === "owner" ? "the owner" : `an ${w.role}`}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
       <div className="row">
-        <Button kind="primary" onClick={claim} busy={busy} disabled={!pick || Boolean(done)}>Add app to workspace</Button>
+        <Button kind="primary" onClick={() => claim()} busy={busy} disabled={!pick || busy || done}>Put it live</Button>
       </div>
+      <p className="hint">Free for one app, with unlimited users. You're signed in as {me.account.email}.</p>
     </div>
   );
 }

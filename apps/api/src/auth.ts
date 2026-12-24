@@ -10,6 +10,7 @@ import { HTTPException } from "hono/http-exception";
 import { inviteEmail, sendEmail, signInEmail } from "./email";
 import { cleanText, newId, safeEqual } from "./lib";
 import { isLocalOrigin } from "./plans";
+import { setupOf } from "./setup";
 import type { Env } from "./types";
 
 export type AccountRow = { id: string; email: string; name: string | null; avatar_url: string | null; created_at: number; ref?: string | null; heard_from?: string | null };
@@ -238,6 +239,17 @@ auth.get("/providers", (c) => {
   const why = c.req.query("for");
   if (why && !isTeam(c.req.header("cookie"))) c.executionCtx.waitUntil(count(c.env, "signin", /^(claim|billing|invite|cli)$/.test(why) ? why : "start"));
   return c.json({ google: hasGoogle(c.env), github: hasGithub(c.env), email: c.env.EMAIL_SIGN_IN !== "off", password: hasReviewLogin(c.env) });
+});
+
+/**
+ * The app behind a claim link, so sign-in and the claim page can call it by its name. The token is long, random and
+ * already lets its holder take the app, so telling them what it's called gives nothing away.
+ */
+auth.get("/claim", async (c) => {
+  const app = await c.env.DB.prepare("SELECT id, name FROM apps WHERE claim_token = ? AND workspace_id IS NULL").bind(c.req.query("token") ?? "").first<{ id: string; name: string }>();
+  if (!app) fail(404, "not_found");
+  c.header("cache-control", "no-store");
+  return c.json({ app: { name: app.name }, setup: await setupOf(c.env.DB, app.id) });
 });
 
 const loginError = (c: Context<any>, error: string) => c.redirect(`${dashboardBase(c.env)}/login?error=${error}`, 302);

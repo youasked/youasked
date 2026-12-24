@@ -12,25 +12,28 @@ type Choice = Interval | "lifetime";
 type PlanLimits = (typeof PLANS)[Plan];
 const unit = (n: number, one: string, many: string) => `${Number.isFinite(n) ? n : "Unlimited"} ${n === 1 ? one : many}`;
 
-/** What each plan includes, with one plain line on what it means. Same wording as the pricing page. */
-function features(L: PlanLimits, lifetime: boolean): { label: string; sub: string; soon?: boolean; off?: boolean }[] {
+/**
+ * What a plan adds to the free one. Users, votes, alerts, GitHub and MCP are free already, so listing them here
+ * would make it look as if you pay for them.
+ */
+function features(plan: Plan, L: PlanLimits, lifetime: boolean): { label: string; sub?: string; off?: boolean }[] {
   return [
-    { label: unit(L.apps, "app", "apps"), sub: L.apps === 1 ? "One app of yours, with its own board and requests." : "Each app of yours gets its own board, requests and widget keys." },
-    { label: unit(L.members, "team member", "team members"), sub: L.members === 1 ? "Just you can sign in to the dashboard." : "People who can sign in here to read, reply and ship requests." },
-    { label: "Unlimited users and votes", sub: "You never pay more because more people use your app or vote." },
-    { label: "Alerts, GitHub and MCP", sub: "Requests land in Telegram, Slack or Discord. “closes YA-12” in a commit ships one, and your coding agent can too." },
-    L.removeBranding
-      ? { label: "Hide the “Feedback by YouAsked” line", sub: "It is the small credit at the bottom of the feedback sheet your users see. Turn it off in Settings." }
-      : { label: "Shows a small “Feedback by YouAsked” line", sub: "It is a small credit at the bottom of the feedback sheet your users see. The paid plans can hide it." },
+    { label: unit(L.apps, "live app", "live apps"), sub: plan === "solo" ? "Each with its own requests, board and keys. Free has one." : undefined },
+    { label: unit(L.members, "team member", "team members"), sub: plan === "solo" ? "Someone else can sign in, reply and ship." : undefined },
+    ...(plan === "solo"
+      ? [
+          { label: "No “Feedback by YouAsked” line", sub: "The small credit under your feedback sheet. Turn it off in Settings." },
+          { label: "Email inbox", sub: "Forward your support email here and answer it next to everything else." },
+          { label: "AI build prompts", sub: "Turns a request and its replies into a brief for your coding agent." },
+        ]
+      : [{ label: `Everything else in ${plan === "pro" ? "Solo" : "Pro"}` }]),
     ...(L.listeningApps
       ? [
           lifetime
             ? { label: "Heard elsewhere", sub: "Not in lifetime: it pays for every Reddit and App Store scan, so it stays on monthly and yearly plans.", off: true }
-            : { label: `Finds requests outside your app, on ${unit(L.listeningApps, "app", "apps")}`, sub: "Heard elsewhere reads Reddit posts and App Store reviews every day and puts the feature asks in an inbox you approve, merge or dismiss." },
+            : { label: `Finds requests outside your app, for ${unit(L.listeningApps, "app", "apps")}`, sub: plan === "pro" ? "Reads Reddit and App Store reviews every day and brings you the feature asks." : undefined },
         ]
       : []),
-    ...(L.linear ? [{ label: "Linear sync", sub: "Turn requests into Linear issues. Not available yet.", soon: true }] : []),
-    ...(L.customDomain ? [{ label: "Your own domain for the board", sub: "Serve your public board from an address like feedback.yourapp.com. Not available yet.", soon: true }] : []),
   ];
 }
 
@@ -111,7 +114,7 @@ export function Billing() {
 
   return (
     <div className="page">
-      <PageHead title="Billing" sub={`Plans for ${cur.name}. Unlimited users and votes on every plan.`} />
+      <PageHead title="Billing" sub={`Plans for ${cur.name}. You never pay for users or votes.`} />
 
       {canceled && !cur.live && <div className="success-bar canceled" role="status">Checkout was canceled, so you weren't charged. Pick a plan whenever you're ready.</div>}
       {justPaid && cur.live && cur.plan && (
@@ -153,8 +156,8 @@ export function Billing() {
           </>
         ) : (
           <div>
-            <h2>Free plan</h2>
-            <p className="muted">One live app, unlimited users, with the “Feedback by YouAsked” line. Pick a plan for more apps, a teammate, no badge, the email inbox and AI build prompts.</p>
+            <h2>You're on the free plan</h2>
+            <p className="muted">One live app, unlimited users, every alert, GitHub and your coding agent. It stays free. Here's what a paid plan adds.</p>
           </div>
         )}
       </section>
@@ -248,11 +251,10 @@ export function Billing() {
               </div>
               {priceBlock}
               <ul className="plan-feats">
-                {features(L, lifetime && offered).map((f) => (
+                {features(p, L, lifetime && offered).map((f) => (
                   <li key={f.label} data-off={f.off || undefined}>
                     <b>{f.label}</b>
-                    {f.soon && <em className="soon-tag">Coming soon</em>}
-                    <small>{f.sub}</small>
+                    {f.sub && <small>{f.sub}</small>}
                   </li>
                 ))}
               </ul>
@@ -262,6 +264,7 @@ export function Billing() {
         })}
       </ul>
 
+      <p className="plans-later">Linear sync and your own domain for the board are planned for Pro and Studio. They aren't ready, so don't pick a plan for them yet.</p>
       <p className="guarantee">
         <Icon name="check" size={15} /> 14-day money-back guarantee, lifetime included. Not for you? Email us within 14 days and we refund you, no questions.
       </p>
