@@ -14,11 +14,12 @@ import { findPages } from "./pages.js";
  *   keyVar: string, secretVar: string, apiVar: string, keyExpr: string, apiExpr: string,
  *   site?: Site,
  * }} Project
- * `served`: this folder is what the web server hands out, so nothing secret may be in it.
+ * `served`: this folder is what the web server hands out, or what goes to an extension store, so nothing secret may be in it.
  * @typedef {{ id: string, served: boolean, separate: boolean, pages: import("./pages.js").Page[] }} Site
  */
 
 export const exists = (/** @type {string} */ p) => fs.existsSync(p);
+const isFolder = (/** @type {string} */ p) => fs.statSync(p, { throwIfNoEntry: false })?.isDirectory() ?? false;
 export const read = (/** @type {string} */ p) => fs.readFileSync(p, "utf8");
 
 export function readPackageJson(/** @type {string} */ cwd) {
@@ -29,12 +30,16 @@ export function readPackageJson(/** @type {string} */ cwd) {
   }
 }
 
-function detectPm(/** @type {string} */ cwd, /** @type {any} */ pkg) {
-  const field = String(pkg?.packageManager ?? "");
-  for (const pm of /** @type {const} */ (["pnpm", "yarn", "bun", "npm"])) if (field.startsWith(`${pm}@`)) return pm;
-  if (exists(path.join(cwd, "pnpm-lock.yaml"))) return "pnpm";
-  if (exists(path.join(cwd, "yarn.lock"))) return "yarn";
-  if (exists(path.join(cwd, "bun.lockb")) || exists(path.join(cwd, "bun.lock"))) return "bun";
+/** The package manager this project uses. In a monorepo its lockfile sits further up. */
+function detectPm(/** @type {string} */ cwd) {
+  /** @type {["pnpm" | "yarn" | "bun" | "npm", string[]][]} */
+  const locks = [["pnpm", ["pnpm-lock.yaml", "pnpm-workspace.yaml"]], ["yarn", ["yarn.lock"]], ["bun", ["bun.lockb", "bun.lock"]], ["npm", ["package-lock.json", "npm-shrinkwrap.json"]]];
+  for (let dir = cwd; dir !== os.homedir(); dir = path.dirname(dir)) {
+    const field = String(readPackageJson(dir)?.packageManager ?? "");
+    const found = locks.find(([pm]) => field.startsWith(`${pm}@`)) ?? locks.find(([, files]) => files.some((f) => exists(path.join(dir, f))));
+    if (found) return found[0];
+    if (exists(path.join(dir, ".git")) || dir === path.dirname(dir)) break;
+  }
   return "npm";
 }
 
@@ -103,7 +108,7 @@ export function detectProject(/** @type {string} */ cwd) {
 
   /** The widget package for this platform. Pages we can't place get the script tag, which needs none. */
   const sdk = kind === "expo" ? "@youasked/react-native" : kind === "web" ? "@youasked/js" : kind === "unknown" ? "" : "@youasked/react";
-  return { cwd, kind, label, pkg, ts, src, sdk, pm: detectPm(cwd, pkg), secretVar: "YOUASKED_SECRET_KEY", ...vars };
+  return { cwd, kind, label, pkg, ts, src, sdk, pm: detectPm(cwd), secretVar: "YOUASKED_SECRET_KEY", ...vars };
 }
 
 /** Is this file in git? Then .gitignore does nothing for it, and a secret written in it is no secret. */
@@ -111,10 +116,10 @@ export const inGit = (/** @type {string} */ cwd, /** @type {string} */ file) => 
 
 /**
  * Some projects have their .env in git and what's secret in .env.local: it's how Symfony does it. Our keys go there too
- * then, unless they're in .env already.
+ * then, unless they're in .env already. In a few Python projects .env is a folder, with a virtual environment in it.
  */
 function withPrivateEnv(/** @type {Project} */ p) {
-  if (p.envFile === ".env" && !readEnv(path.join(p.cwd, ".env"))[p.keyVar] && (p.site?.id === "symfony" || inGit(p.cwd, ".env"))) p.envFile = ".env.local";
+  if (p.envFile === ".env" && !readEnv(path.join(p.cwd, ".env"))[p.keyVar] && (p.site?.id === "symfony" || isFolder(path.join(p.cwd, ".env")) || inGit(p.cwd, ".env"))) p.envFile = ".env.local";
   return p;
 }
 
@@ -166,6 +171,8 @@ export function webEntry(/** @type {Project} */ p) {
 /** Every WordPress theme starts its style.css with its name. */
 export const isTheme = (/** @type {string} */ css) => /^[ \t*]*Theme Name:/im.test(css);
 
+const YAMLS = ["toml", "yaml", "yml", "json"];
+
 /**
  * Frameworks that write their own pages, first fit wins. `certain` ones are websites even before there's a page to see.
  * `skip` are folders with pages that aren't theirs to edit.
@@ -180,8 +187,9 @@ const SITES = [
   { id: "phoenix", label: "Phoenix", certain: true, is: (d) => /:phoenix\b/.test(d.text("mix.exs")) },
   { id: "symfony", label: "Symfony", certain: true, is: (d) => d.has("bin/console") && d.text("composer.json").includes('"symfony/') },
   { id: "aspnet", label: "ASP.NET", certain: true, is: (d) => d.names.some((n) => /\.(cs|fs|vb)proj$/.test(n) && /Microsoft\.NET\.Sdk\.(Web|BlazorWebAssembly)/.test(d.text(n))) },
+  { id: "hexo", label: "Hexo", certain: true, skip: /^public$/, is: (d) => "hexo" in d.deps },
   { id: "jekyll", label: "Jekyll", certain: true, is: (d) => d.has("_config.yml") || d.has("_config.yaml") },
-  { id: "hugo", label: "Hugo", certain: true, skip: /^(themes|public|resources)$/, is: (d) => ["hugo.toml", "hugo.yaml", "hugo.json", "config/_default"].some(d.has) || (d.has("config.toml") && d.has("archetypes")) },
+  { id: "hugo", label: "Hugo", certain: true, skip: /^(themes|public|resources)$/, is: (d) => [...YAMLS.map((e) => `hugo.${e}`), ".hugo_build.lock", "config/_default"].some(d.has) || (YAMLS.some((e) => d.has(`config.${e}`)) && d.has("content") && ["archetypes", "themes", "layouts"].some(d.has)) },
   { id: "eleventy", label: "Eleventy", certain: true, is: (d) => "@11ty/eleventy" in d.deps },
   { id: "flask", label: "Flask", is: (d) => /\bflask\b/i.test(d.python()) },
   { id: "fastapi", label: "FastAPI", is: (d) => /\bfastapi\b/i.test(d.python()) },
@@ -226,6 +234,17 @@ function folder(/** @type {string} */ cwd, /** @type {any} */ pkg) {
   };
 }
 
+/** Pages that git leaves out were built from others, so a change in them is gone with the next build. */
+function withoutBuilt(/** @type {string} */ cwd, /** @type {import("./pages.js").Page[]} */ pages) {
+  const ignored = (/** @type {string[]} */ files) => {
+    const r = spawnSync("git", ["-c", "core.quotepath=off", "check-ignore", "-z", "--stdin"], { cwd, input: files.join("\0"), encoding: "utf8" });
+    return new Set(r.status === 0 ? r.stdout.split("\0") : []);
+  };
+  if (!pages.length || ignored(["."]).size) return pages;
+  const built = ignored(pages.map((p) => p.rel));
+  return built.size ? pages.filter((p) => !built.has(p.rel)) : pages;
+}
+
 /** @returns {{ project: Project, certain: boolean } | null} */
 function detectSite(/** @type {string} */ cwd, /** @type {any} */ pkg = null) {
   // Somebody's whole home folder isn't a site, and looking through it would take a while.
@@ -233,7 +252,7 @@ function detectSite(/** @type {string} */ cwd, /** @type {any} */ pkg = null) {
   const d = folder(cwd, pkg);
   const found = SITES.find((s) => s.is(d));
   // An app of its own in a folder below keeps its pages: it gets set up from there.
-  const pages = findPages(cwd, (dir) => Boolean(found?.skip?.test(path.basename(dir))) || !["unknown", undefined].includes(detectProject(dir)?.kind));
+  const pages = withoutBuilt(cwd, findPages(cwd, (dir) => Boolean(found?.skip?.test(path.basename(dir))) || !["unknown", undefined].includes(detectProject(dir)?.kind)));
   const docs = pages.filter((p) => p.closes > 0);
   const plain = !found && docs.some((p) => /^(public\/|www\/|site\/|src\/|web\/|htdocs\/|html\/|docs\/|app\/)?[^/]+$/.test(p.rel));
   if (!found?.certain && !(found ? docs.length : plain)) return null;
@@ -241,7 +260,7 @@ function detectSite(/** @type {string} */ cwd, /** @type {any} */ pkg = null) {
   const separate = !found || found.id === "php";
   const site = {
     id: found?.id ?? "html",
-    served: found?.id === "wordpress" || (separate && d.names.some((n) => /^index\.(html?|php)$/i.test(n))) || (!found && docs.some((p) => !p.rel.includes("/"))),
+    served: found?.id === "wordpress" || found?.id === "extension" || (separate && d.names.some((n) => /^index\.(html?|php)$/i.test(n))) || (!found && docs.some((p) => !p.rel.includes("/"))),
     separate,
     pages,
   };
@@ -307,8 +326,8 @@ export function appsBelow(/** @type {string} */ cwd) {
 }
 
 /**
- * A native iOS or Android project (no package.json). The SDK comes from Swift Package Manager or
- * Gradle, so the CLI only creates the app, saves the secret and prints the steps.
+ * A native iOS or Android project (no package.json). xcode.js puts the Swift package in and starts it. Android gets
+ * the steps.
  * @returns {Project | null}
  */
 export function detectNative(/** @type {string} */ cwd) {
@@ -347,11 +366,15 @@ export function detectNative(/** @type {string} */ cwd) {
 }
 
 /** Any other folder, for `init --keys-only`: it makes the app and says what to paste. */
-export const unrecognised = (/** @type {string} */ cwd) =>
-  withPrivateEnv({
+export function unrecognised(/** @type {string} */ cwd) {
+  const { names } = folder(cwd, null);
+  const served = names.some((n) => /^(index\.html?|.+\.php|\.htaccess)$/i.test(n));
+  return withPrivateEnv({
     cwd, kind: "unknown", label: "", pkg: { name: path.basename(cwd) }, ts: false, src: false, sdk: "", pm: "npm",
     envFile: ".env", keyVar: "YOUASKED_KEY", secretVar: "YOUASKED_SECRET_KEY", apiVar: "YOUASKED_API_URL", keyExpr: "", apiExpr: "",
+    ...(served && { site: { id: "unknown", served, separate: true, pages: [] } }),
   });
+}
 
 /** First existing file out of the candidates (relative to cwd), or null. */
 export function firstExisting(/** @type {string} */ cwd, /** @type {string[]} */ candidates) {
@@ -373,7 +396,7 @@ export function hasDependency(/** @type {Project} */ p, /** @type {string} */ na
 export function readEnv(/** @type {string} */ file, /** @type {string[]} */ unique = []) {
   /** @type {Record<string, string>} */
   const out = {};
-  if (!exists(file)) return out;
+  if (!exists(file) || isFolder(file)) return out;
   for (const line of read(file).split(/\r?\n/)) {
     const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
     if (m && unique.includes(m[1]) && Object.hasOwn(out, m[1])) {
@@ -388,7 +411,7 @@ export function readEnv(/** @type {string} */ file, /** @type {string[]} */ uniq
 export function savedClaimLink(/** @type {Project} */ p) {
   for (const f of [".env.local", ".env", ...(p.envFile ? [p.envFile] : [])]) {
     const abs = path.resolve(p.cwd, f);
-    const m = exists(abs) && /https?:\/\/\S+\/claim\?token=\S+/.exec(read(abs));
+    const m = exists(abs) && !isFolder(abs) && /https?:\/\/\S+\/claim\?token=\S+/.exec(read(abs));
     if (m) return m[0];
   }
   return "";
@@ -418,27 +441,27 @@ export function upsertEnv(/** @type {string} */ file, /** @type {Record<string, 
   return { added, kept };
 }
 
-/** Does .gitignore already cover this file? Handles the usual globs (.env*, *.local, …). */
+/** Does .gitignore already cover this file? Handles the usual globs (.env*, *.local, …), for where there's no git to ask. */
 export function isIgnored(/** @type {string} */ gitignore, /** @type {string} */ file) {
+  let out = false;
   for (const raw of gitignore.split(/\r?\n/)) {
     const line = raw.trim();
-    if (!line || line.startsWith("#") || line.startsWith("!")) continue;
-    const pattern = line.replace(/^\//, "").replace(/\/$/, "");
+    if (!line || line.startsWith("#") || line.endsWith("/")) continue; // `.env/` is about folders only
+    const not = line.startsWith("!");
+    const pattern = line.slice(not ? 1 : 0).replace(/^\//, "");
     const re = new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*").replace(/\?/g, "[^/]")}$`);
-    if (re.test(file)) return true;
+    if (re.test(file)) out = !not;
   }
-  return false;
+  return out;
 }
 
 /** @returns {"already" | "added" | "created"} */
 export function ensureIgnored(/** @type {string} */ cwd, /** @type {string} */ file) {
   const gi = path.join(cwd, ".gitignore");
-  if (!exists(gi)) {
-    fs.writeFileSync(gi, `${file}\n`);
-    return "created";
-  }
-  const text = read(gi);
-  if (isIgnored(text, file)) return "already";
-  fs.writeFileSync(gi, `${text}${text.endsWith("\n") || !text ? "" : "\n"}\n# YouAsked keys\n${file}\n`);
-  return "added";
+  const text = exists(gi) ? read(gi) : null;
+  // Git knows best: 0 means it leaves the file out, 1 that it doesn't, and anything else that this isn't a repository.
+  const { status } = spawnSync("git", ["check-ignore", "-q", "--", file], { cwd, stdio: "ignore" });
+  if (status === 0 || (status !== 1 && isIgnored(text ?? "", file))) return "already";
+  fs.writeFileSync(gi, text === null ? `${file}\n` : `${text}${text.endsWith("\n") || !text ? "" : "\n"}\n# YouAsked keys\n${file}\n`);
+  return text === null ? "created" : "added";
 }

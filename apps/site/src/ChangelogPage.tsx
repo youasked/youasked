@@ -7,7 +7,7 @@ export const ENTRIES: Entry[] = [
   {
     date: "2026-12-24",
     title: "One command, whatever your site is made with",
-    body: "npx youasked init now sets up Django, Rails, Laravel, Phoenix, Symfony, ASP.NET, Flask, FastAPI, Express, Spring Boot, Go, PHP, WordPress themes, Jekyll, Hugo, Eleventy and plain HTML, with one line in the page your others are built from. Expo, Vue, Svelte, Angular, Nuxt, Astro and TanStack Start are done for you as well. When your server writes the page, it can say who's signed in right in that line, and the docs have the code for each. The publishable key now goes in the code, so a deploy works without setting anything. Sites that swap pages without reloading, like Turbo, Livewire and htmx, never get a second widget or lose the first.",
+    body: "npx youasked init now sets up Django, Rails, Laravel, Phoenix, Symfony, ASP.NET, Flask, FastAPI, Express, Spring Boot, Go, PHP, WordPress themes, Jekyll, Hugo, Eleventy and plain HTML, with one line in the page your others are built from. Expo, Vue, Svelte, Angular, Nuxt, Astro and TanStack Start are done for you as well, and so is a SwiftUI app, Swift package and all. When your server writes the page, it can say who's signed in right in that line, and the docs have the code for each. The publishable key now goes in the code, so a deploy works without setting anything. Sites that swap pages without reloading, like Turbo, Livewire and htmx, never get a second widget or lose the first.",
     tags: ["New", "Web"],
   },
   {

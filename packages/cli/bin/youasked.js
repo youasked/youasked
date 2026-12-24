@@ -31,8 +31,8 @@ ${bold("Options for init")}
   --api <url>        use a different API server
 
 ${bold("Works in")}
-  ${dim("Next.js, React, Vite, Remix, Vue, Nuxt, Svelte, Angular, Astro, Expo, React Native, Django, Rails, Laravel, Phoenix, Flask,")}
-  ${dim("FastAPI, Express, ASP.NET, Spring Boot, Go, PHP, WordPress, Jekyll, Hugo, plain HTML. Swift and Kotlin get the steps to follow.")}
+  ${dim("Next.js, React, Vite, Remix, Vue, Nuxt, Svelte, Angular, Astro, Expo, React Native, SwiftUI, Django, Rails, Laravel, Phoenix,")}
+  ${dim("Flask, FastAPI, Express, ASP.NET, Spring Boot, Go, PHP, WordPress, Jekyll, Hugo, plain HTML. Kotlin gets the steps to follow.")}
 
 ${bold("Options for watch")}
   --agent codex      use Codex (the default is Claude Code)

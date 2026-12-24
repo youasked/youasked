@@ -13,7 +13,13 @@ Site: https://youasked.dev
 
 ## Install
 
-In Xcode: File > Add Package Dependencies, then paste `https://github.com/youasked/youasked` and add the `YouAsked` library to your app.
+In the folder with your Xcode project, one command makes a free test app, adds this package and starts it in your `App` file:
+
+```sh
+npx youasked init
+```
+
+Or in Xcode: File > Add Package Dependencies, then paste `https://github.com/youasked/youasked` and add the `YouAsked` library to your app.
 
 Or in `Package.swift`:
 

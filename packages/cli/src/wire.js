@@ -9,7 +9,7 @@ import { bold, dim, green, ok, say, warn } from "./ui.js";
 
 /** @typedef {import("./project.js").Project} Project */
 /** @typedef {import("./files.js").Changes} Changes */
-/** @typedef {{ key: string, accent: string | null, api: string, changes: Changes, manual: string[] }} How `api` is "" for ours */
+/** @typedef {{ key: string, accent: string | null, api: string, changes: Changes, manual: string[], wiring: import("./wiring.js").Wiring }} How `api` is "" for ours */
 
 const some = (/** @type {string[]} */ names, max = 5) => (names.length > max ? `${names.slice(0, max).join(", ")} and ${names.length - max} more` : names.join(", "));
 
@@ -24,6 +24,7 @@ const LAYOUT = {
   jekyll: "usually _layouts/default.html",
   hugo: "layouts/baseof.html. If only your theme has one, copy it there first, so an update of the theme doesn't undo it",
   eleventy: "usually _includes/base.njk",
+  hexo: "usually layout/layout.ejs in your theme's folder",
 };
 
 /** One line in the page all others are built from, or in every page of a site without one. `accent` is only looked up when there's a tag to write. */
@@ -34,11 +35,14 @@ export function addToSite(/** @type {Project} */ p, /** @type {Omit<How, "accent
   const tag = (/** @type {string} */ file) => scriptTag({ key, accent: (colour ??= accent() ?? ""), api, file });
   if (id === "extension") {
     manual.push(
-      `Extensions can't load scripts from the web, so your pages are untouched. Save https://cdn.jsdelivr.net/npm/@youasked/js inside the extension as youasked.js, and put this before </body> in your popup or options page:\n\n${tag("").replace(/src="[^"]+"/, 'src="youasked.js"')}`,
+      `Extensions can't load scripts from the web, so your pages are untouched. Save https://cdn.jsdelivr.net/npm/@youasked/js inside the extension as youasked.js, and put this before </body> in your popup or options page. To try it, open that page straight from its folder; inside the extension it shows once the app is claimed:\n\n${tag("").replace(/src="[^"]+"/, 'src="youasked.js"')}`,
     );
     return;
   }
-  const { edit, rest } = choosePages(pages, { separate });
+  // WordPress has more themes than the one people see, and only that one counts.
+  const themes = id === "wordpress" ? themesOf(p.cwd) : [];
+  const theme = themeInUse(themes);
+  const { edit, rest } = choosePages(id === "wordpress" ? pages.filter((x) => theme && x.rel.startsWith(theme.dir)) : pages, { separate });
   const tagged = pages.filter((x) => x.tagged);
   const todo = separate ? edit.filter((x) => !x.tagged) : tagged.length ? [] : edit;
   if (tagged.length) {
@@ -53,9 +57,10 @@ export function addToSite(/** @type {Project} */ p, /** @type {Omit<How, "accent
     else ok(`Added one line to ${where}:`);
     say(`      ${green(`+ ${tag(done[0].rel)}`)}`);
     const without = rest.filter((x) => !x.tagged);
+    if (themes.length > 1) say(`  ${dim(`That's in the theme ${theme?.name}. Is another one on? Appearance > Themes in WordPress says. Then the line goes in that one.`)}`);
     if (without.length) say(`  ${dim(`${some(without.map((x) => x.rel))} ${without.length === 1 ? "is a page" : "are pages"} of ${without.length === 1 ? "its" : "their"} own, without it. Add the same line there if people should see it too.`)}`);
   } else if (id === "wordpress" && !tagged.length) {
-    addToTheme(p, tag(""), changes, manual);
+    addToTheme(p, tag(""), theme, themes, changes, manual);
   } else if (!tagged.length) {
     const where = LAYOUT[id] ? `, ${LAYOUT[id]}` : "";
     const docs = rest.length ? ` I found ${some(rest.map((x) => x.rel), 8)}, and couldn't tell which one.` : "";
@@ -68,10 +73,30 @@ const NOTE = "// Feature requests: people ask and vote here, and hear when what 
 /** Block themes have no page of their own to edit. WordPress runs this at the end of every page, whatever the theme. */
 const hook = (/** @type {string} */ tag) => `${NOTE}\nadd_action('wp_footer', function () { ?>\n  ${tag}\n<?php });\n`;
 
-function addToTheme(/** @type {Project} */ p, /** @type {string} */ tag, /** @type {Changes} */ changes, /** @type {string[]} */ manual) {
-  const dirs = ["", ...["wp-content/themes", "themes", "web/app/themes"].flatMap((d) => readDirs(path.join(p.cwd, d)).map((n) => `${d}/${n}/`))];
-  const themes = dirs.filter((d) => exists(path.join(p.cwd, d, "style.css")) && isTheme(read(path.join(p.cwd, d, "style.css"))));
-  const file = themes.length === 1 ? `${themes[0]}functions.php` : "";
+/** @typedef {{ dir: string, name: string, parent: string }} Theme `dir` is "" when the theme's own folder is the project */
+
+/** @returns {Theme[]} */
+function themesOf(/** @type {string} */ cwd) {
+  const dirs = ["", ...["wp-content/themes", "themes", "web/app/themes"].flatMap((d) => readDirs(path.join(cwd, d)).map((n) => `${d}/${n}/`))];
+  return dirs.flatMap((dir) => {
+    const css = path.join(cwd, dir, "style.css");
+    const text = exists(css) ? read(css) : "";
+    return isTheme(text) ? [{ dir, name: path.basename(path.join(cwd, dir)), parent: /^[ \t*]*Template:[ \t]*(\S+)/im.exec(text)?.[1] ?? "" }] : [];
+  });
+}
+
+/**
+ * The theme that's on, as far as files can tell: the only one, or the only one that didn't come with WordPress. A child
+ * theme goes before the one it builds on.
+ */
+export function themeInUse(/** @type {Theme[]} */ themes) {
+  const parents = new Set(themes.map((t) => t.parent));
+  const own = themes.filter((t) => !parents.has(t.name) && !/^twenty[a-z]+$/.test(t.name));
+  return themes.length === 1 ? themes[0] : own.length === 1 ? own[0] : null;
+}
+
+function addToTheme(/** @type {Project} */ p, /** @type {string} */ tag, /** @type {Theme | null} */ theme, /** @type {Theme[]} */ themes, /** @type {Changes} */ changes, /** @type {string[]} */ manual) {
+  const file = theme ? `${theme.dir}functions.php` : "";
   /** The file goes on in PHP to its end, so the lines can follow. Anything printed after a last ?> would break the site. */
   const add = (/** @type {string} */ code) => {
     const php = code.trimEnd().replace(/\?>$/, "").trimEnd();
@@ -79,12 +104,12 @@ function addToTheme(/** @type {Project} */ p, /** @type {string} */ tag, /** @ty
     return `${php}\n\n${hook(tag)}`.replace(/\r?\n/g, code.includes("\r\n") ? "\r\n" : "\n");
   };
   if (file && exists(path.join(p.cwd, file)) && editFile(p.cwd, file, add, changes)) return;
-  const which = themes.length > 1 ? ` I found ${some(themes.map((t) => path.posix.basename(t)))}, and couldn't tell which one is on.` : "";
+  const which = !theme && themes.length ? ` I found ${some(themes.map((t) => t.name))}, and Appearance > Themes in WordPress says which one is on.` : "";
   manual.push(`Put this at the end of your theme's functions.php. It works with any theme.${which}\n\n${hook(tag)}`);
 }
 
 /** The call, in the style of the file it goes into. */
-function lines(/** @type {How} */ { key, accent, api }, like = "") {
+function lines(/** @type {Pick<How, "key" | "accent" | "api">} */ { key, accent, api }, like = "") {
   const single = /^import\b.*'[^']+';?[ \t]*$/m.test(like);
   const bare = /^import\b.*['"][ \t]*$/m.test(like) && !/^import\b.*;[ \t]*$/m.test(like);
   const style = (/** @type {string} */ s) => {
@@ -99,6 +124,11 @@ function lines(/** @type {How} */ { key, accent, api }, like = "") {
 export function wireWeb(/** @type {Project} */ p, /** @type {How} */ how) {
   const entry = webEntry(p);
   const { imports, call } = lines(how);
+  const [there] = how.wiring.own;
+  if (there && there !== entry?.file) {
+    how.changes.push({ rel: there, status: "unchanged" });
+    return ok(`It's already in ${bold(there)}`), true;
+  }
   if (entry?.how === "plugin") return writeNew(p.cwd, entry.file, `${imports}\n\n${NOTE}\nexport default defineNuxtPlugin(() => {\n  ${call}\n});\n`, how.changes);
   if (entry?.how === "module") {
     if (!exists(path.join(p.cwd, entry.file))) return writeNew(p.cwd, entry.file, `${imports}\n\n${NOTE}\n${call}\n`, how.changes);

@@ -122,23 +122,24 @@ export function makePrompter({ yes }) {
   };
 }
 
-/** Line-level summary of an edit: what went away, what came in. Good enough for small, targeted edits. */
+/** What an edit took away and put in, line by line and in order. */
 export function showDiff(/** @type {string} */ before, /** @type {string} */ after) {
-  const count = (/** @type {string[]} */ lines) => {
-    const m = new Map();
-    for (const l of lines) m.set(l, (m.get(l) ?? 0) + 1);
-    return m;
-  };
-  const a = before.split("\n");
-  const b = after.split("\n");
-  const inA = count(a);
-  const inB = count(b);
-  for (const l of a) {
-    if ((inB.get(l) ?? 0) > 0) inB.set(l, /** @type {number} */ (inB.get(l)) - 1);
-    else if (l.trim()) say(`      ${red(`- ${l}`)}`);
-  }
-  for (const l of b) {
-    if ((inA.get(l) ?? 0) > 0) inA.set(l, /** @type {number} */ (inA.get(l)) - 1);
-    else if (l.trim()) say(`      ${green(`+ ${l}`)}`);
+  const a = before.split(/\r?\n/);
+  const b = after.split(/\r?\n/);
+  // Most of a file stays as it is, at both ends.
+  while (a.length && b.length && a[0] === b[0]) a.shift(), b.shift();
+  while (a.length && b.length && a[a.length - 1] === b[b.length - 1]) a.pop(), b.pop();
+  // How many lines the rest of each still has in common, from any place on.
+  const same = a.map(() => new Uint16Array(b.length + 1)).concat(new Uint16Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) same[i][j] = a[i] === b[j] ? same[i + 1][j + 1] + 1 : Math.max(same[i + 1][j], same[i][j + 1]);
+  for (let i = 0, j = 0; i < a.length || j < b.length; ) {
+    if (i < a.length && j < b.length && a[i] === b[j]) i++, j++;
+    else if (i < a.length && (j === b.length || same[i + 1][j] >= same[i][j + 1])) {
+      if (a[i].trim()) say(`      ${red(`- ${a[i]}`)}`);
+      i++;
+    } else {
+      if (b[j].trim()) say(`      ${green(`+ ${b[j]}`)}`);
+      j++;
+    }
   }
 }

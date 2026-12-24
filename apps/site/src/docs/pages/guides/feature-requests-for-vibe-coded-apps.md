@@ -136,7 +136,7 @@ Or run the setup yourself in the project root:
 run youasked init
 ```
 
-`init` works out what your app is made with (Next.js, React, Expo, Vue, Django, Rails, Laravel, plain HTML and [more](/docs/cli#per-project)), creates a free test app, saves the keys and puts the widget in. It sends the app's name, the kind of project and which tool ran it, and nothing about your code. Add `--dry-run` to see all of it first. It can also add a Claude Code skill (`.claude/skills/youasked/SKILL.md`) and a section in `AGENTS.md`, so later sessions know how YouAsked is set up. Details are in the [CLI reference](/docs/cli).
+`init` works out what your app is made with (Next.js, React, Expo, SwiftUI, Vue, Django, Rails, Laravel, plain HTML and [more](/docs/cli#per-project)), creates a free test app, saves the keys and puts the widget in. It sends the app's name, the kind of project and which tool ran it, and nothing about your code. Add `--dry-run` to see all of it first. It can also add a Claude Code skill (`.claude/skills/youasked/SKILL.md`) and a section in `AGENTS.md`, so later sessions know how YouAsked is set up. Details are in the [CLI reference](/docs/cli).
 
 Your first app is live on the free plan as soon as it's in your workspace. Until you claim it, it works on `localhost` and in development builds: that's [test mode](/docs/test-mode).
 

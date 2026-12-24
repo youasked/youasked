@@ -13,7 +13,7 @@ run youasked init
 | `youasked open` | Prints your dashboard address, `https://app.youasked.dev`. |
 | `youasked help` | Lists the commands and flags. |
 
-It runs on Node 18 or later, also when your project isn't JavaScript. In a JavaScript project it uses your package manager, going by `packageManager` in `package.json` or your lock file (pnpm, yarn, bun, npm).
+It runs on Node 18 or later, also when your project isn't JavaScript. In a JavaScript project it uses your package manager, going by `packageManager` in `package.json` or your lock file (pnpm, yarn, bun, npm), also when that's at the root of a monorepo.
 
 ## Let your agent draft replies {#watch}
 
@@ -82,12 +82,12 @@ With `--key`, `init` uses that app and creates nothing. If nobody taps **Connect
 | Jekyll, Hugo, Eleventy | None | `.env` | One script tag in the base layout |
 | Plain HTML | None | `~/.config/youasked` | One script tag in every page, except error pages. Run it again after adding pages. |
 | WordPress theme | None | `~/.config/youasked` | One script tag in `footer.php`. Block themes have no such file, so there it's a few lines in `functions.php` |
-| Xcode project, Swift package | Swift package | `.env` | Creates the app and prints the steps |
+| Xcode project | Swift package | `.env` | Adds the package to your app's target and starts it in your `App` file. With several iPhone apps in one project, an app for the Mac too, or UIKit, XcodeGen or Tuist, it prints the steps |
 | Android (Gradle) project | JitPack | `.env` | Creates the app and prints the steps |
 
 The keys are named `YOUASKED_SECRET_KEY` and `YOUASKED_KEY`, with `NEXT_PUBLIC_`, `VITE_`, `REACT_APP_` or `EXPO_PUBLIC_` in front of the second where a framework asks for it. The publishable one is also written into the code, so a deploy or an EAS build works without setting anything.
 
-`init` never overwrites a value that is already set, and adds the env file to `.gitignore`. A secret key never goes in a file that git has: if your project has its `.env` in git, as Symfony does, the keys go in `.env.local`. In a plain HTML site or a WordPress theme, everything in the folder can be opened on the web, so the keys are kept in your home folder instead.
+`init` never overwrites a value that is already set, and adds the env file to `.gitignore`. After a fresh clone it finds the publishable key in the code and stays with that app, and a widget you've moved somewhere else stays where you put it. A secret key never goes in a file that git has: if your project has its `.env` in git, as Symfony does, the keys go in `.env.local`. In a plain HTML site or a WordPress theme, everything in the folder can be opened on the web, so the keys are kept in your home folder instead.
 
 When it can't be sure where something goes (two base templates, say, or an entry file that isn't in the usual place), it leaves the file alone and prints the exact code to paste. If your site has a [Content-Security-Policy](/docs/troubleshooting#csp), it says what to allow. The widget comes out in the colour of your app's main button, wherever that's set: a Tailwind class, a CSS rule, or a MUI, Ant Design, Chakra or Expo theme. If your page names its main colour, as shadcn/ui does, there's nothing to write because the widget [reads it by itself](/docs/theming#auto).
 
@@ -99,7 +99,7 @@ A new app made by `init` starts in [test mode](/docs/test-mode). Claim it with t
 
 1. The publishable key is set (a failure) and the secret key is set (a warning: you only need it for signed-in users and for your agent; `youasked connect` saves it).
 2. In a JavaScript project: the SDK package is in `package.json` and installed.
-3. The widget is in your code, and which file it's in: `<YouAsked>` or `<FeatureRequests>`, a call to `init`, the script tag, or `YouAsked.configure` in Swift and Kotlin. The key it uses has to be the one you saved.
+3. The widget is in your code, and which file it's in: `<YouAsked>` or `<FeatureRequests>`, a call to `init`, the script tag, or `YouAsked.configure` in Swift and Kotlin. If `init` wrote a component and nothing uses it yet, it says so. The key it uses has to be the one you saved.
 4. The API accepts the publishable key, and whether the app is live or in test mode.
 5. The API accepts the secret key.
 6. With `--send`: a real request goes through. It sends one the way the widget does on `localhost`, reads it back with your secret key and removes it. The request is private, so it never shows on a public board. If you connected Telegram, Slack or Discord, you'll get the usual ping.

@@ -1,6 +1,6 @@
 ## The short version {#short}
 
-In the folder of your website or app, whatever it's made with (Next.js, React, Vue, Svelte, Expo, Django, Rails, Laravel, WordPress, plain HTML and [more](/docs/web#init)):
+In the folder of your website or app, whatever it's made with (Next.js, React, Vue, Svelte, Expo, SwiftUI, Django, Rails, Laravel, WordPress, plain HTML and [more](/docs/web#init)):
 
 ```pm
 run youasked init
@@ -18,7 +18,8 @@ The first command makes a free test app, saves its keys and adds the widget. The
 
 - **React, Next.js, Expo:** one package, one provider around your app, and in Next.js a server route that recognises people signed in with Supabase, Clerk, Better Auth or Auth.js.
 - **Any other website:** one script tag in the page your others are built from, or in every page of a plain HTML site. Vue, Svelte, Angular, Nuxt and Astro get one package and one call instead.
-- **iOS and Android:** nothing. It prints the steps with your key filled in.
+- **iOS:** the Swift package in your Xcode project, and a few lines in your `App` file. If the project has several iPhone apps in it, is for the Mac too or uses UIKit, it prints the steps instead.
+- **Android:** nothing. It prints the steps with your key filled in.
 
 The secret key goes in your env file and is never printed. The publishable key goes in the code, where it belongs, so a deploy needs no extra settings.
 
@@ -110,7 +111,7 @@ One app per environment? `init` reads the publishable key from a variable first:
 
 ## 4. Install the package {#install}
 
-`init` does this for everything but Swift and Kotlin. By hand:
+`init` does this for everything but Android. By hand:
 
 ```sh
 # Web, React and Next.js

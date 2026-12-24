@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { exists, read } from "./project.js";
+import { closing, quietCode } from "./quiet.js";
 import { bold, ok, say, showDiff, warn } from "./ui.js";
 
 /** @typedef {{ rel: string, status: "created" | "modified" | "unchanged" }[]} Changes */
@@ -53,14 +54,17 @@ export function editFile(/** @type {string} */ cwd, /** @type {string} */ rel, /
 export function addImport(/** @type {string} */ code, /** @type {string} */ written) {
   const line = likeThese(code, written);
   if (code.includes(line)) return code;
-  const re = /^import\s[^;]*?['"][^'"]+['"];?[ \t]*$/gm;
+  const eol = code.includes("\r\n") ? "\r\n" : "\n";
   let end = -1;
-  for (const m of code.matchAll(re)) end = m.index + m[0].length;
-  if (end >= 0) return `${code.slice(0, end)}\n${line}${code.slice(end)}`;
-  const directive = /^\s*(['"])use (?:client|server)\1;?[ \t]*\n/.exec(code);
+  for (const m of quietCode(code, { strings: true }).matchAll(IMPORT)) end = m.index + m[0].length;
+  if (end >= 0) return `${code.slice(0, end)}${eol}${line}${code.slice(end)}`;
+  const directive = /^\s*(['"])use (?:client|server)\1;?[ \t]*\r?\n/.exec(code);
   const at = directive ? directive[0].length : 0;
-  return `${code.slice(0, at)}${line}\n${at ? "" : "\n"}${code.slice(at)}`;
+  return `${code.slice(0, at)}${line}${eol}${at ? "" : eol}${code.slice(at)}`;
 }
+
+/** An import that starts its line, over as many lines as its names take, up to the end of the last one. */
+const IMPORT = /^import\b[\w$*{},\s]*?(['"])[^'"\r\n]+\1(?:\s*(?:with|assert)\s*\{[^}]*\})?;?[ \t]*$/gm;
 
 /** An import line in the style of a file's own. */
 function likeThese(/** @type {string} */ code, /** @type {string} */ line) {
@@ -68,15 +72,6 @@ function likeThese(/** @type {string} */ code, /** @type {string} */ line) {
   if (!own.length) return line;
   const quoted = own.every((l) => /'[^'\n]+';?[ \t]*$/.test(l)) ? line.replace(/"/g, "'") : line;
   return own.some((l) => l.includes(";")) ? quoted : quoted.replace(/;$/, "");
-}
-
-/** Where the brace, bracket or parenthesis at `from` is closed, or -1. */
-function closing(/** @type {string} */ code, /** @type {number} */ from) {
-  for (let i = from, depth = 0; i < code.length; i++) {
-    if ("({[".includes(code[i])) depth++;
-    else if (")}]".includes(code[i]) && --depth === 0) return i;
-  }
-  return -1;
 }
 
 /** JSX on lines of its own between two parentheses, moved one level into <FeatureRequests>, or null for anything else. */
@@ -93,15 +88,36 @@ function nest(/** @type {string} */ inner) {
 
 /** Wraps what a React app starts with, the JSX in `createRoot(…).render(…)`, or null unless there's exactly one. */
 export function wrapRendered(/** @type {string} */ code) {
-  if (code.includes("<FeatureRequests")) return code;
-  const calls = [...code.matchAll(/\.render\(\s*(?=<[A-Z>])/g)];
+  const plain = quietCode(code);
+  if (plain.includes("<FeatureRequests")) return code;
+  const calls = [...plain.matchAll(/\.render\(\s*(?=<[A-Z>])/g)];
   if (calls.length !== 1) return null;
-  const from = code.indexOf("(", calls[0].index);
-  const to = closing(code, from);
+  const from = plain.indexOf("(", calls[0].index);
+  const to = closing(plain, from);
   if (to < 0) return null;
   const inner = code.slice(from + 1, to);
   const wrapped = /^<[^\n]*>$/.test(inner) ? `<FeatureRequests>${inner}</FeatureRequests>` : nest(inner);
   return wrapped === null ? null : code.slice(0, from + 1) + wrapped + code.slice(to);
+}
+
+/** What a component itself returns to put on the screen. Functions inside it return for themselves, and null shows nothing. */
+function shows(/** @type {string} */ plain, /** @type {number} */ from, /** @type {number} */ to) {
+  /** @type {{ at: number, jsx: boolean, paren: boolean }[]} */
+  const out = [];
+  const next = /\{|\breturn\b/g;
+  next.lastIndex = from + 1;
+  for (let m = next.exec(plain); m && m.index < to; m = next.exec(plain)) {
+    if (m[0] === "{") {
+      const inside = /(?:=>|\bfunction\b[^(){}]*\([^()]*\)[^(){}=;]*)\s*$/.test(plain.slice(Math.max(from + 1, m.index - 400), m.index));
+      if (inside) next.lastIndex = Math.max(closing(plain, m.index), m.index) + 1;
+      continue;
+    }
+    const what = plain.slice(m.index + 6, to);
+    if (/^[ \t]*(?:[;}\r\n]|(?:null|undefined|false)\b)/.test(what)) continue;
+    const jsx = /^\s*(\(\s*)?<(?=[A-Z>])/.exec(what);
+    out.push({ at: m.index, jsx: Boolean(jsx), paren: Boolean(jsx?.[1]) });
+  }
+  return out;
 }
 
 /**
@@ -109,33 +125,35 @@ export function wrapRendered(/** @type {string} */ code) {
  * `return ( … )` is wrapped where it stands. With several, the component moves into a new one that wraps it whole.
  */
 export function wrapRoot(/** @type {string} */ code) {
-  if (code.includes("<FeatureRequests")) return code;
-  const inline = /^export default function (\w+)\s*\(/m.exec(code);
-  const apart = inline ? null : /^export default (\w+);?[ \t]*$/m.exec(code);
+  const plain = quietCode(code);
+  if (plain.includes("<FeatureRequests")) return code;
+  const inline = /^export default function (\w+)\s*\(/m.exec(plain);
+  const apart = inline ? null : /^export default (\w+);?[ \t]*$/m.exec(plain);
   // `export default Sentry.wrap(RootLayout)` stays as it is, so only what RootLayout returns can be wrapped.
-  const held = inline || apart ? null : /^export default [\w.]+\((\w+)\);?[ \t]*$/m.exec(code);
+  const held = inline || apart ? null : /^export default [\w.]+\((\w+)\);?[ \t]*$/m.exec(plain);
   const name = (inline ?? apart ?? held)?.[1];
-  const start = inline ?? (name && new RegExp(`^(?:function ${name}\\s*|const ${name}\\b[^=\\n]*=\\s*(?:function\\s*)?)\\(`, "m").exec(code));
+  const start = inline ?? (name && new RegExp(`^(?:function ${name}\\s*|const ${name}\\b[^=\\n]*=\\s*(?:function\\s*)?)\\(`, "m").exec(plain));
   if (!name || !start || !/^[A-Z]/.test(name)) return null;
-  const args = closing(code, start.index + start[0].length - 1);
-  const open = code.indexOf("{", args);
-  const end = args < 0 || open < 0 ? -1 : closing(code, open);
+  const args = closing(plain, start.index + start[0].length - 1);
+  const open = plain.indexOf("{", args);
+  const end = args < 0 || open < 0 ? -1 : closing(plain, open);
   if (end < 0) return null;
-  const shown = [...code.slice(open, end).matchAll(/\breturn\s*(\(\s*)?<(?=[A-Z>])/g)];
-  const one = shown.length === 1 && shown[0][1] ? open + shown[0].index : -1;
-  if (one >= 0) {
-    const from = code.indexOf("(", one);
-    const to = closing(code, from);
+  const shown = shows(plain, open, end);
+  const one = shown.length === 1 && shown[0].jsx ? shown[0] : null;
+  if (one?.paren) {
+    const from = plain.indexOf("(", one.at);
+    const to = closing(plain, from);
     const nested = to < 0 ? null : nest(code.slice(from + 1, to));
     if (nested !== null) return code.slice(0, from + 1) + nested + code.slice(to);
   }
-  const line = shown.length === 1 && !shown[0][1] ? /^([ \t]*)return[ \t]+(<.*>);?[ \t]*$/m.exec(code.slice(code.lastIndexOf("\n", open + shown[0].index) + 1)) : null;
+  const at = one ? code.lastIndexOf("\n", one.at) + 1 : 0;
+  const line = one && !one.paren ? /^([ \t]*)return[ \t]+(<.*>);?[ \t]*\r?$/m.exec(code.slice(at)) : null;
   if (line?.index === 0) {
     const [all, pad, jsx] = line;
-    const at = code.lastIndexOf("\n", open + shown[0].index) + 1;
     return `${code.slice(0, at)}${pad}return (\n${pad}  <FeatureRequests>\n${pad}    ${jsx}\n${pad}  </FeatureRequests>\n${pad})${all.trimEnd().endsWith(";") ? ";" : ""}${code.slice(at + all.length)}`;
   }
-  if (held || /\bWithFeatureRequests\b/.test(code)) return null;
-  const bare = inline ? code.replace(inline[0], inline[0].replace("export default ", "")) : code.replace(/** @type {RegExpExecArray} */ (apart)[0], "").trimEnd();
+  if (held || /\bWithFeatureRequests\b/.test(plain)) return null;
+  const was = /** @type {RegExpExecArray} */ (inline ?? apart);
+  const bare = code.slice(0, was.index) + (inline ? code.slice(was.index + "export default ".length) : code.slice(was.index + was[0].length));
   return `${bare.trimEnd()}\n\nexport default function WithFeatureRequests() {\n  return (\n    <FeatureRequests>\n      <${name} />\n    </FeatureRequests>\n  );\n}\n`;
 }

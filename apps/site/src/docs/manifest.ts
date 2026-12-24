@@ -45,7 +45,7 @@ export const DOCS: DocPage[] = [
     title: "Install YouAsked",
     seoTitle: "Install YouAsked: add feature requests to your app in one command",
     description:
-      "npx youasked init adds feature requests and voting to a Next.js, React, Expo, Django, Rails, Laravel or plain HTML app. What it sends, what it changes, and a guide your coding agent can follow.",
+      "npx youasked init adds feature requests and voting to a Next.js, React, Expo, SwiftUI, Django, Rails, Laravel or plain HTML app. What it sends, what it changes, and how to check it.",
     lede: "One command adds feature requests to your app. Below it is the full guide, written so Claude Code, Codex or Cursor can follow it from start to finish.",
   },
   {

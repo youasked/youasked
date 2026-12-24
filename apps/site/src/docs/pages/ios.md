@@ -1,6 +1,20 @@
 It's a round button in your app, a row in your settings or a screen of its own, whichever suits it. People tap it to ask for something, or to vote for what someone else already asked for, and they don't need an account. You hear about it in Telegram, Slack, Discord or your dashboard. When you ship it, everyone who asked is told inside your app. One app is free, with unlimited users and votes.
 
-## Add the package {#install}
+## Set it up with one command {#init}
+
+In the folder with your Xcode project:
+
+```pm
+run youasked init
+```
+
+It makes a free test app, adds the Swift package to your project and starts YouAsked in your `App` file, in your accent colour. No account, email or card. `--dry-run` shows every change first.
+
+> **You should see:** build and run, and there's a round button in the bottom-right corner. Tap it, ask for something, and it's in your dashboard once you've opened the link `init` printed.
+
+It needs Node 18 or later. When a project has more than one iPhone app in it, also runs [on the Mac](#mac), is made by XcodeGen or Tuist, or uses UIKit, `init` leaves the code alone and prints the steps below with your key filled in.
+
+## Or add the package yourself {#install}
 
 In Xcode, choose **File > Add Package Dependencies…** and enter:
 
@@ -16,7 +30,7 @@ Add the `YouAsked` library to your app target. Or, in `Package.swift`:
 .product(name: "YouAsked", package: "youasked"),
 ```
 
-iOS 15 or later, SwiftUI, no third-party dependencies. Tested on iOS 18 and 26. Running `npx youasked init` in a folder with an Xcode project creates the app and prints these steps with your key filled in.
+iOS 15 or later, SwiftUI, no third-party dependencies. Tested on iOS 18 and 26.
 
 ## Configure and attach {#configure}
 
@@ -132,6 +146,37 @@ import YouAsked
 
 present(UIHostingController(rootView: YAFeatureBoard()), animated: true)
 ```
+
+### Does it work in a Mac app? {#mac}
+
+Not yet: the package is for iPhone and iPad. If one target makes both apps, set the filter next to YouAsked to **iOS** under **General > Frameworks, Libraries, and Embedded Content**, and keep our code inside `#if os(iOS)`:
+
+```swift title="MyApp.swift"
+import SwiftUI
+#if os(iOS)
+import YouAsked
+#endif
+
+@main
+struct MyApp: App {
+    init() {
+        #if os(iOS)
+        YouAsked.configure(appKey: "ya_pub_…")
+        #endif
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+                #if os(iOS)
+                .youAsked()
+                #endif
+        }
+    }
+}
+```
+
+For the Mac, put [the widget](/docs/web) on a page of your website and open that page from your Help menu.
 
 ### What do I answer in App Store Connect's privacy questions? {#store-privacy}
 

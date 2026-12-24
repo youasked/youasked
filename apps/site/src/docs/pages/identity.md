@@ -134,7 +134,7 @@ Django, Rails, Laravel, Phoenix, PHP and the like can say who's signed in right 
 
 When they're empty, the person is anonymous. That's what each example below falls back to, also when the key is missing, so a forgotten setting never breaks a page.
 
-`npx youasked init` saves the key as `YOUASKED_SECRET_KEY` in `.env`. Laravel and Symfony read that file by themselves, and so does Flask with `python-dotenv` installed. Anywhere else, load it the way your app loads its other secrets, and set it on your live server too. To see whether it works, sign in and send a request: your dashboard shows that person's id with it.
+`npx youasked init` saves the key as `YOUASKED_SECRET_KEY` in `.env`. Laravel and Symfony read that file by themselves, and so does Flask with `python-dotenv` installed. Anywhere else, load it the way your app loads its other secrets. If it has none yet: two lines [in Django](#django), the `dotenv` gem in Rails, or `node --env-file=.env server.js` for Express. Set the key on your live server too. To see whether it works, sign in and send a request: your dashboard shows that person's id with it.
 
 > **Do you cache whole pages?** Never serve one person's page to another: it carries their signature. Most caches skip people who are signed in, so check that yours does.
 
@@ -161,6 +161,14 @@ Add `"shop.youasked.youasked"` to `context_processors` in your settings (under `
 
 ```html title="templates/base.html"
 data-user-id="{{ youasked.id }}" data-signature="{{ youasked.signature }}"
+```
+
+Django doesn't read `.env` by itself. If nothing in your project does yet, run `pip install python-dotenv` and add this under `BASE_DIR` in your settings. A key that's already set wins, so your live server keeps its own:
+
+```python title="shop/settings.py"
+from dotenv import load_dotenv
+
+load_dotenv(BASE_DIR / ".env")
 ```
 
 ### Rails {#rails}

@@ -10,14 +10,14 @@ Paste this into Claude Code, Codex or Cursor:
 Add YouAsked to this app so people can ask for features, vote, and hear when what they asked for ships.
 
 Read https://youasked.dev/install and follow it from start to finish:
-1. Before changing anything, work out the platforms (web, React Native or Expo, or both) and how the app is laid out.
+1. Before changing anything, work out the platforms (web, iPhone, Android, Expo or React Native) and how the app is laid out.
 2. Propose where the entry points should go and why, and whether users will be signed in. Wait for my OK, and ask me anything you can't tell from the code.
 3. Set it up with `npx youasked init`, sign users on the server if the app has sign-in, and match our theme in light and dark.
 4. Test every entry point on localhost or a dev build.
 5. Finish with what changed, where each entry point lives, and what I need to do to turn it on for my users.
 ```
 
-Or run it yourself, in the folder of your website or app (Next.js, React, Vue, Svelte, Expo, Django, Rails, Laravel, WordPress, plain HTML and more):
+Or run it yourself, in the folder of your website or app (Next.js, React, Vue, Svelte, Expo, SwiftUI, Django, Rails, Laravel, WordPress, plain HTML and more):
 
 ```bash
 npx youasked init            # makes a free test app, saves its keys, adds the widget

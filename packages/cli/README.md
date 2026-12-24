@@ -20,7 +20,7 @@ Then open the claim link it prints and sign in. Your first app is live for free.
 | Vue, Nuxt, Svelte, SvelteKit, Angular, Astro, plain Vite | `@youasked/js` | Installs it and starts the widget where your app starts |
 | Django, Rails, Laravel, Phoenix, Symfony, ASP.NET, Flask, FastAPI, Express, Spring Boot, Go, Rust, PHP, Jekyll, Hugo, Eleventy | A script tag | Adds it to the page your others are built from |
 | Plain HTML, WordPress themes | A script tag | Adds it to every page, or to the theme's footer. The keys stay outside the folder, because that's on the web. |
-| iOS (an `.xcodeproj` or `Package.swift`) | Swift package | Creates the app and prints the Swift Package and SwiftUI steps |
+| iOS (an `.xcodeproj`) | Swift package | Adds the package to your app and starts it in your `App` file. With several iPhone apps in one project, an app for the Mac too, or UIKit, XcodeGen or Tuist, it prints the steps |
 | Android (a Gradle build) | `com.github.youasked:youasked` | Creates the app and prints the Gradle and Compose steps |
 
 ## Commands

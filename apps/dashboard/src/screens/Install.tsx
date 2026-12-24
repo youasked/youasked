@@ -9,7 +9,7 @@ export const setupPrompt = (name: string, publicKey: string) =>
   `Add YouAsked to ${name} so people can ask for features, vote, and hear when what they asked for ships.
 
 Read https://youasked.dev/install and follow it from start to finish:
-1. Before changing anything, work out the platforms (web, React Native or Expo, or both) and how the app is laid out.
+1. Before changing anything, work out the platforms (web, iPhone, Android, Expo or React Native) and how the app is laid out.
 2. Propose where the entry points should go and why, and whether users will be signed in. Wait for my OK, and ask me anything you can't tell from the code.
 3. Set it up with \`npx youasked init --key ${publicKey}\`. That's my publishable key, safe in client code. The command opens my browser once so I can approve saving the secret key on this computer: tell me when it does. Don't ask me to paste that key, keep it out of git, and never ship it in the app.
 4. Sign users on the server if the app has sign-in, and match our theme in light and dark.

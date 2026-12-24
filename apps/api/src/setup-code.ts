@@ -35,13 +35,13 @@ import { YouAsked } from "@youasked/react";
   },
   web: {
     name: "any website",
-    installer: false,
+    installer: true,
     code: (key) => `One tag before </body>, on every page (in the base layout, or the site builder's custom code):
 <script src="https://cdn.jsdelivr.net/npm/@youasked/js"
         data-app-key="${key}" data-label="Ask us" defer></script>
 Or in a project with a bundler (Vue, Svelte, Angular, Astro): npm i @youasked/js, then once, in the browser only:
-import { init } from "@youasked/js";
-init({ appKey: "${key}", label: "Ask us" });`,
+import youasked from "@youasked/js";
+youasked.init({ appKey: "${key}", label: "Ask us" });`,
   },
   expo: {
     name: "Expo",
@@ -65,7 +65,7 @@ import { YouAsked } from "@youasked/react-native";
   },
   ios: {
     name: "SwiftUI",
-    installer: false,
+    installer: true,
     code: (key) => `1. Add the Swift package https://github.com/youasked/youasked, from 0.1.0, product YouAsked.
 2. In the App struct:
 import YouAsked
@@ -95,8 +95,8 @@ export function setupCode(key: string, app: string, builtWith?: BuiltWith): stri
   const command = `npx youasked init --key ${key}`;
   if (!builtWith) {
     return [
-      `In a web, Expo or React Native project with a terminal, run: ${command}`,
-      "It installs the package, saves the key, adds the wrapper in the app's own colour, and prints anything left to do. Add --dry-run to see every change first.",
+      `In the folder of a website, or of an Expo, React Native or Xcode project, run: ${command}`,
+      "It installs the package, saves the key, adds the widget in the app's own colour, and prints anything left to do. Add --dry-run to see every change first.",
       `For the code to add by hand, call this again with built_with (${BUILT_WITH.join(", ")}).`,
     ].join("\n");
   }

@@ -1,6 +1,7 @@
 // Pages written as HTML or a server's templates: which file every page is built from, and the script tag that goes in it.
 import fs from "node:fs";
 import path from "node:path";
+import { quietNotes, quietPage } from "./quiet.js";
 
 /**
  * A page or template. `closes` counts the places where its body ends, `open` says no tag of its own says so, `part` that
@@ -17,7 +18,7 @@ const INDENTED = /\.(haml|slim|pug|jade)$/i;
 
 /** Other people's code, built output, caches and tests. */
 export const SKIP =
-  /^(node_modules|bower_components|vendor|venv|env|virtualenv|site-packages|__pycache__|dist|build|_build|_site|out|target|bin|obj|deps|tmp|temp|logs?|cache|storage|coverage|staticfiles|collected_static|tests?|specs?|__tests__|e2e|cypress|fixtures|wp-admin|wp-includes|locales?|e?mails?|mailers?|\..*)$/i;
+  /^(node_modules|bower_components|vendor|venv|env|virtualenv|site-packages|__pycache__|dist|build|_build|_site|out|target|bin|obj|deps|tmp|temp|logs?|cache|storage|coverage|staticfiles|collected_static|tests?|specs?|__tests__|e2e|cypress|fixtures|wp-admin|wp-includes|locales?|errors?|e?mails?|mailers?|\..*)$/i;
 
 /** Pages people don't browse: errors, emails, and the files search engines ask for. */
 const NOT_A_PAGE = /^(4\d\d|5\d\d|errors?|offline|maintenance|google[0-9a-f]{8,}|yandex_\w+|bingsiteauth)\b|e?mail(er)?\b/i;
@@ -25,15 +26,20 @@ const NOT_A_PAGE = /^(4\d\d|5\d\d|errors?|offline|maintenance|google[0-9a-f]{8,}
 const PRINTED = /newsletter|invoice|receipt|(^|[_-])(pdf|print)\b/i;
 
 /**
- * Where the tag can go: just before </body>. HTML lets you leave that tag out, and the page then ends with </html> or
- * with the file. In Haml, Slim and Pug it's below the last line inside `body`. An empty list means it isn't a whole page.
+ * Where the tag can go: just before </body>, and not one in a comment, a script or a line of PHP. HTML lets you leave that
+ * tag out, and the page then ends with </html> or with the file. In Haml, Slim and Pug it's below the last line inside
+ * `body`. An empty list means it isn't a whole page.
  * @returns {{ at: number, margin?: string }[]}
  */
 function bodyEnds(/** @type {string} */ text, /** @type {string} */ file) {
   if (INDENTED.test(file)) return indentedEnds(text);
-  const ends = [...text.matchAll(/<\/body\s*>/gi)].map((m) => ({ at: m.index }));
-  if (ends.length || !leftOut(text)) return ends;
-  const html = text.search(/<\/html\s*>/i);
+  const open = leftOut(text);
+  if (!open && !/<\/body\s*>/i.test(text)) return [];
+  const page = quietPage(text);
+  const ends = [...page.matchAll(/<\/body\s*>/gi)].map((m) => ({ at: m.index }));
+  if (ends.length || !open) return ends;
+  const html = page.search(/<\/html\s*>/i);
+  if (html < 0 && text.lastIndexOf("<?") > text.lastIndexOf("?>")) return []; // the file ends in the middle of its PHP
   return [{ at: html < 0 ? text.trimEnd().length : html }];
 }
 
@@ -92,14 +98,16 @@ export function findPages(cwd, skip = () => false, kind = PAGE) {
         try {
           if (fs.statSync(abs).size > 1_000_000) continue;
           const text = fs.readFileSync(abs, "latin1");
+          const ours = /@youasked\/js|\bdata-app-key\s*=/i;
+          const tagged = ours.test(text) && ours.test(quietNotes(text));
           out.push({
             rel: path.relative(cwd, abs).split(path.sep).join("/"),
             abs,
             closes: bodyEnds(text, e.name).length,
             open: !INDENTED.test(e.name) && leftOut(text),
             part: isPart(text),
-            tagged: /@youasked\/js|\bdata-app-key\s*=/i.test(text),
-            key: /\bdata-app-key\s*=\s*["']?(ya_pub_[\w-]+)/i.exec(text)?.[1] ?? "",
+            tagged,
+            key: (tagged && /\bdata-app-key\s*=\s*["']?(ya_pub_[\w-]+)/i.exec(quietNotes(text))?.[1]) || "",
           });
         } catch {
           // Gone or unreadable: not worth stopping for.

@@ -1,10 +1,10 @@
 // `youasked doctor` and `youasked open`.
-import fs from "node:fs";
 import path from "node:path";
 import { DEFAULT_API, checkMode, checkSecretKey, roundTrip } from "./api.js";
-import { detect, exists, hasDependency, inGit, read, readEnv, savedClaimLink, shown, unrecognised } from "./project.js";
+import { detect, exists, hasDependency, inGit, readEnv, savedClaimLink, shown, unrecognised } from "./project.js";
 import { bad, bold, cyan, dim, ok, say, warn } from "./ui.js";
 import { findPolicy } from "./wire.js";
+import { findWiring } from "./wiring.js";
 
 /** Env values from the project's env files, then the real environment. A site carries its publishable key in its pages. */
 function loadKeys(/** @type {import("./project.js").Project} */ p, /** @type {string} */ written) {
@@ -24,9 +24,11 @@ export async function doctor({ flags, cwd }) {
   }
   let failures = 0;
   let sendable = false;
+  let unseen = false;
   const fail = (/** @type {string} */ m) => (failures++, bad(m));
 
-  const wired = findWiring(p);
+  const wiring = findWiring(p);
+  const wired = wiring.own.length || wiring.used.length ? { file: wiring.own[0] ?? wiring.used[0], key: wiring.keys[0] ?? "" } : null;
   const { get, leaked } = loadKeys(p, wired?.key ?? "");
   const pub = get(p.keyVar);
   const sec = get(p.secretVar);
@@ -49,11 +51,16 @@ export async function doctor({ flags, cwd }) {
     if (hasDependency(p, p.sdk)) {
       ok(`${p.sdk} is in package.json`);
       if (!installed(cwd, p.sdk)) warn("…but isn't in node_modules yet. Run your package manager's install.");
-    } else if (!wired) fail(`${p.sdk} isn't installed. Run ${cyan(`${p.pm} ${p.pm === "npm" ? "install" : "add"} ${p.sdk}`)}.`);
+    } else if (!installed(cwd, p.sdk)) fail(`${p.sdk} isn't installed. Run ${cyan(`${p.pm} ${p.pm === "npm" ? "install" : "add"} ${p.sdk}`)}.`);
   }
 
-  if (wired) ok(`The widget is in ${wired.file}${wired.more ? ` and ${wired.more} more` : ""}`);
-  else warn(`Couldn't find the widget in your ${p.kind === "site" ? "pages" : "code"}. ${LOOKED_FOR[p.kind] ?? LOOKED_FOR.react}`);
+  const more = p.site ? wiring.own.length - 1 : 0;
+  if (wiring.idle) fail(`${wiring.own[0]} isn't used anywhere yet, so nobody sees the widget. Put <FeatureRequests> from it around your app, where the app starts.`);
+  else if (wired) ok(`The widget is in ${wired.file}${more ? ` and ${more} more` : ""}`);
+  else {
+    unseen = true;
+    warn(`Couldn't find the widget in your ${p.kind === "site" ? "pages" : "code"}. ${LOOKED_FOR[p.kind] ?? LOOKED_FOR.react}`);
+  }
   const policy = p.kind === "expo" || p.kind === "ios" || p.kind === "android" ? "" : findPolicy(p);
   if (policy) warn(`${policy} sets a Content-Security-Policy. If the widget doesn't show, allow it there: ${cyan("https://youasked.dev/docs/troubleshooting#csp")}`);
 
@@ -88,7 +95,7 @@ export async function doctor({ flags, cwd }) {
     }
   } else if (!failures) say(`  ${dim("Add --send to send a real test request and remove it again.")}`);
 
-  say(failures ? `\n  ${failures} problem${failures === 1 ? "" : "s"} found.\n` : `\n  All good.\n`);
+  say(failures ? `\n  ${failures} problem${failures === 1 ? "" : "s"} found.\n` : unseen ? `\n  Your keys work. Whether the widget shows is something I couldn't see from here.\n` : `\n  All good.\n`);
   if (failures) process.exitCode = 1;
 }
 
@@ -109,47 +116,6 @@ const LOOKED_FOR = {
   react: "I looked for <YouAsked> and <FeatureRequests>.",
   unknown: "If your pages are made in another folder, run this there.",
 };
-
-/** What the widget looks like in each kind of project. @type {[RegExp, RegExp][]} */
-const MARKS = [
-  [/\.(tsx|jsx|js|ts|mjs|mts)$/, /<YouAsked[\s>]|<FeatureRequests[\s>]|["']@youasked\/js["']/],
-  [/\.(vue|svelte|astro)$/, /["'/]@youasked\/js\b|\bdata-app-key\s*=/],
-  [/\.swift$/, /\bYouAsked\.configure\(/],
-  [/\.(kt|java)$/, /\bYouAsked\.configure\(/],
-];
-const SKIP = /^(node_modules|dist|build|out|Pods|DerivedData|vendor|\..*)$/;
-
-/**
- * Where the widget is, and the publishable key if it's written there.
- * @returns {{ file: string, key: string, more: number } | null}
- */
-function findWiring(/** @type {import("./project.js").Project} */ p) {
-  const tagged = (p.site?.pages ?? []).filter((x) => x.tagged);
-  if (tagged.length) return { file: tagged[0].rel, key: tagged.find((x) => x.key)?.key ?? "", more: tagged.length - 1 };
-  const queue = [p.cwd];
-  let seen = 0;
-  for (let i = 0; i < queue.length && seen < 4000; i++) {
-    let entries;
-    try {
-      entries = /** @type {import("node:fs").Dirent[]} */ (fs.readdirSync(queue[i], { withFileTypes: true }));
-    } catch {
-      continue;
-    }
-    for (const e of entries) {
-      const full = path.join(queue[i], e.name);
-      if (e.isDirectory()) {
-        if (!SKIP.test(e.name)) queue.push(full);
-        continue;
-      }
-      const mark = MARKS.find(([file]) => file.test(e.name));
-      if (!mark || fs.statSync(full).size > 500_000) continue;
-      seen++;
-      const code = read(full);
-      if (mark[1].test(code)) return { file: path.relative(p.cwd, full), key: /["'](ya_pub_[\w-]+)["']/.exec(code)?.[1] ?? "", more: 0 };
-    }
-  }
-  return null;
-}
 
 export async function openDashboard({ flags }) {
   const api = String(flags.api || process.env.YOUASKED_API_URL || DEFAULT_API).replace(/\/$/, "");

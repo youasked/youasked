@@ -14,7 +14,7 @@ It works out what your project is made with, creates a free test app, saves the 
 
 Not sure it worked? `npx youasked doctor --send` checks the keys and the code, sends a test request and removes it again.
 
-For Swift or Kotlin, follow the [iOS](/docs/ios) or [Android](/docs/android) guide. `youasked init` in an Xcode or Gradle folder creates the app and prints the steps.
+A SwiftUI app? The same command, in the folder with your Xcode project: see [iOS](/docs/ios). For Kotlin, `youasked init` makes the app and prints the steps, which are in the [Android](/docs/android) guide.
 
 ## Let your coding agent do it {#agent}
 
