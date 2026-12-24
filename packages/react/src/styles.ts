@@ -1,7 +1,7 @@
 // Scoped under .ya-scope so host styles and ours don't collide. Colours come from --ya-* custom
 // properties set inline by the component; everything else derives from them with color-mix().
 export const css = `
-.ya-scope{--_bg:var(--ya-bg);--_fg:var(--ya-fg);--_accent:var(--ya-accent);--_accent-fg:var(--ya-accent-fg);
+.ya-scope{--_bg:var(--ya-bg);--_fg:var(--ya-fg);--_accent:var(--ya-accent);--_accent-fg:var(--ya-accent-fg);--_accent-text:var(--ya-accent-text,var(--ya-accent));
 --_muted:var(--ya-muted,color-mix(in srgb,var(--ya-fg) 63%,var(--ya-bg)));
 --_surface:var(--ya-surface,color-mix(in srgb,var(--ya-fg) 5%,var(--ya-bg)));
 --_border:var(--ya-border,color-mix(in srgb,var(--ya-fg) 11%,var(--ya-bg)));
@@ -60,7 +60,7 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 .ya-icon-btn{position:relative}.ya-icon-btn::after{content:"";position:absolute;top:50%;left:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
 .ya-icon-btn:hover{color:var(--_fg)}
 .ya-head-back .ya-icon-btn:first-child{background:none}
-.ya-link{display:inline-flex;align-items:center;gap:2px;font-size:14px;font-weight:600;color:var(--_accent);padding:6px 8px;border-radius:10px;flex:none}
+.ya-link{display:inline-flex;align-items:center;gap:2px;font-size:14px;font-weight:600;color:var(--_accent-text);padding:6px 8px;border-radius:10px;flex:none}
 .ya-link svg{width:15px;height:15px}
 .ya-link:hover{background:var(--_tint)}
 .ya-delete-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
@@ -89,7 +89,7 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 .ya-vote:active,.ya-bigvote:active,.ya-btn:active,.ya-fab:active,.ya-send:active,.ya-askbar:active,.ya-pillbtn:active,.ya-iconbtn:active{transform:scale(.95)}
 
 .ya-pill{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:650;background:var(--_bg);color:var(--_muted);white-space:nowrap}
-.ya-pill[data-s=planned]{background:var(--_tint);color:var(--_accent)}
+.ya-pill[data-s=planned]{background:var(--_tint);color:var(--_accent-text)}
 .ya-pill[data-s=in_progress]{background:color-mix(in srgb,var(--_amber) 16%,transparent);color:var(--_amber)}
 .ya-pill[data-s=shipped]{background:color-mix(in srgb,var(--_green) 15%,transparent);color:var(--_green)}
 
@@ -99,12 +99,12 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 .ya-bubble b{font-weight:650}
 .ya-rich{white-space:pre-wrap}
 .ya-url{color:inherit;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px;overflow-wrap:anywhere}
-.ya-bubble-in .ya-url,.ya-text .ya-url{color:var(--_accent)}
+.ya-bubble-in .ya-url,.ya-text .ya-url{color:var(--_accent-text)}
 .ya-bubble-in{align-self:flex-start;background:var(--_surface);border-bottom-left-radius:6px}
 .ya-bubble-out{align-self:flex-end;background:var(--_accent);color:var(--_accent-fg);border-bottom-right-radius:6px;white-space:pre-wrap}
 .ya-bubble-win{background:color-mix(in srgb,var(--_green) 12%,var(--_bg))}
 .ya-bubble-error{background:color-mix(in srgb,#e5484d 12%,var(--_bg))}
-.ya-bubble-link{font-size:14px;font-weight:650;color:var(--_accent);padding:2px 0}
+.ya-bubble-link{font-size:14px;font-weight:650;color:var(--_accent-text);padding:2px 0}
 .ya-bubble-img{display:block;width:100%;max-width:220px;border-radius:12px;margin-bottom:2px;box-shadow:0 0 0 1px color-mix(in srgb,var(--_accent-fg) 25%,transparent)}
 .ya-bubble-news{position:relative;align-self:stretch;max-width:100%;gap:8px}
 .ya-news{list-style:none;width:100%;display:flex;flex-direction:column}
@@ -121,7 +121,7 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 .ya-typing span{width:7px;height:7px;border-radius:50%;background:var(--_muted);animation:ya-dot 1s infinite ease-in-out}
 .ya-typing span:nth-child(2){animation-delay:.15s}
 .ya-typing span:nth-child(3){animation-delay:.3s}
-.ya-chip{align-self:center;margin-top:6px;font-size:13.5px;font-weight:600;color:var(--_accent);padding:8px 14px;border-radius:var(--ya-button-radius,999px);background:var(--_tint)}
+.ya-chip{align-self:center;margin-top:6px;font-size:13.5px;font-weight:600;color:var(--_accent-text);padding:8px 14px;border-radius:var(--ya-button-radius,999px);background:var(--_tint)}
 .ya-section{margin-top:12px}
 .ya-section-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px}
 .ya-section-head h3{font-size:13px;font-weight:650;color:var(--_muted)}
@@ -154,7 +154,7 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 .ya-shot-x:hover{color:var(--_fg);background:var(--_border)}
 .ya-shot-x svg{width:13px;height:13px}
 .ya-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;min-height:32px}
-.ya-tool{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 9px;border-radius:var(--ya-button-radius,999px);background:var(--_tint);color:var(--_accent);font-size:13.5px;font-weight:650;transition:transform .12s,opacity .15s;flex:none}
+.ya-tool{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 9px;border-radius:var(--ya-button-radius,999px);background:var(--_tint);color:var(--_accent-text);font-size:13.5px;font-weight:650;transition:transform .12s,opacity .15s;flex:none}
 .ya-tool svg{width:16px;height:16px}
 .ya-tool:disabled{opacity:.4}
 .ya-tool:active{transform:scale(.96)}
@@ -294,7 +294,7 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 .ya-askbar{display:flex;align-items:center;gap:12px;width:100%;padding:8px 8px 8px 10px;border-radius:var(--ya-button-radius,999px);background:var(--_bg);border:1px solid var(--_border);color:var(--_muted);font-size:15.5px;text-align:left;box-shadow:0 1px 2px rgba(0,0,0,.04);transition:border-color .15s,transform .12s}
 .ya-askbar:hover{border-color:color-mix(in srgb,var(--_accent) 50%,var(--_border))}
 .ya-askbar .ya-avatar{border-radius:30%}
-.ya-askbar-glyph{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--_tint);color:var(--_accent);flex:none}
+.ya-askbar-glyph{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--_tint);color:var(--_accent-text);flex:none}
 .ya-askbar-glyph svg{width:18px;height:18px}
 .ya-askbar-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ya-askbar-send{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--_accent);color:var(--_accent-fg);flex:none}
@@ -303,7 +303,7 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 
 .ya-card{background:var(--_bg);border-radius:calc(var(--_radius) + 6px);padding:16px;display:flex;flex-direction:column;gap:12px}
 .ya-card-head{display:flex;align-items:center;gap:12px}
-.ya-card-icon{width:36px;height:36px;border-radius:30%;display:grid;place-items:center;background:var(--_tint);color:var(--_accent);flex:none}
+.ya-card-icon{width:36px;height:36px;border-radius:30%;display:grid;place-items:center;background:var(--_tint);color:var(--_accent-text);flex:none}
 .ya-card-icon svg{width:19px;height:19px}
 .ya-card-title{font-size:16px;font-weight:700;letter-spacing:-.01em}
 .ya-card-sub{font-size:13px;color:var(--_muted);margin-top:1px}
@@ -313,7 +313,7 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 .ya-card-actions{display:flex;gap:8px}
 .ya-card-actions .ya-btn{flex:1}
 
-.ya-pillbtn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 13px;border-radius:var(--ya-button-radius,999px);background:var(--_tint);color:var(--_accent);font-weight:650;font-size:14.5px;transition:transform .12s}
+.ya-pillbtn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 13px;border-radius:var(--ya-button-radius,999px);background:var(--_tint);color:var(--_accent-text);font-weight:650;font-size:14.5px;transition:transform .12s}
 .ya-pillbtn svg{width:18px;height:18px}
 .ya-pillbtn .ya-badge{margin-right:-6px}
 .ya-iconbtn{position:relative;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--_surface);color:var(--_fg);transition:transform .12s}
@@ -327,10 +327,10 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 .ya-menurow-sub{font-size:13px;color:var(--_muted)}
 
 .ya-askabout{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;line-height:1.3;color:var(--_muted);padding:2px 0;border-radius:6px;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;transition:color .15s,text-decoration-color .15s}
-.ya-askabout svg{width:14px;height:14px;color:var(--_accent)}
+.ya-askabout svg{width:14px;height:14px;color:var(--_accent-text)}
 .ya-askabout:hover{color:var(--_fg);text-decoration-color:currentColor}
 .ya-askforit{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:14.5px;color:var(--_muted);padding:4px 0;text-align:left}
-.ya-askforit b{white-space:nowrap;display:inline-flex;align-items:center;gap:1px;font-weight:650;color:var(--_accent);padding:3px 6px 3px 12px;border-radius:999px;background:var(--_tint);transition:transform .12s}
+.ya-askforit b{white-space:nowrap;display:inline-flex;align-items:center;gap:1px;font-weight:650;color:var(--_accent-text);padding:3px 6px 3px 12px;border-radius:999px;background:var(--_tint);transition:transform .12s}
 .ya-askforit b svg{width:15px;height:15px}
 .ya-askforit:active b{transform:scale(.96)}
 
@@ -378,7 +378,7 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 .ya-convo-last{flex:1;min-width:0;font-size:13.5px;color:var(--_muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ya-convo-who{color:var(--_fg);opacity:.72;font-weight:550}
 .ya-convo[data-unread] .ya-convo-last{color:var(--_fg)}
-.ya-convo[data-unread] .ya-convo-when{color:var(--_accent);font-weight:650}
+.ya-convo[data-unread] .ya-convo-when{color:var(--_accent-text);font-weight:650}
 .ya-unread{flex:none;width:9px;height:9px;border-radius:50%;background:var(--_accent);margin-right:2px}
 .ya-convo .ya-pill{padding:1px 8px}
 .ya-lock-note{display:flex;align-items:flex-start;gap:7px;font-size:13px;line-height:1.4;color:var(--_muted);margin:10px 2px 0}

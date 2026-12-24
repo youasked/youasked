@@ -24,6 +24,8 @@ export type Theme = {
   mode: "light" | "dark";
   accent: string;
   accentFg: string;
+  /** The accent as text on the sheet: the accent itself, unless it would be hard to read there. */
+  accentText: string;
   bg: string;
   fg: string;
   muted: string;
@@ -102,6 +104,11 @@ function luminance(color: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+function contrast(a: string, b: string): number {
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
 const DEFAULTS = {
   light: { accent: "#2B4BEE", bg: "#ffffff", fg: "#141B2D" },
   dark: { accent: "#7d93ff", bg: "#161d31", fg: "#F4F6FA" },
@@ -113,11 +120,17 @@ export function resolveTheme(appearance: Appearance = {}, scheme: "light" | "dar
   const mode: "light" | "dark" =
     appearance.mode === "dark" || appearance.mode === "light" ? appearance.mode : scheme === "dark" ? "dark" : "light";
   const d = DEFAULTS[mode];
-  const accent = valid(appearance.accent, d.accent);
   const bg = valid(appearance.background, d.bg);
   const fg = valid(appearance.foreground, d.fg);
-  const lum = luminance(accent);
-  const accentFg = valid(appearance.accentForeground, 1.05 / (lum + 0.05) >= (lum + 0.05) / 0.056 ? "#ffffff" : "#0d1220");
+  // The same rules as on the web (packages/react/src/theme.ts). A black button on a dark sheet is turned over.
+  const chosen = valid(appearance.accent, d.accent);
+  const hidden = contrast(chosen, bg) < 1.35;
+  const accent = hidden ? fg : chosen;
+  // White on the accent, unless the accent is as light as a yellow.
+  const accentFg = hidden ? bg : valid(appearance.accentForeground, contrast(accent, "#ffffff") < 3 ? "#0d1220" : "#ffffff");
+  // Links and chips are the accent as text: lean it towards the text colour until it reads (4.5 to 1). Most don't need it.
+  const behind = mix(accent, bg, 0.12);
+  const lean = [0, 0.15, 0.3, 0.45, 0.6, 0.8].find((n) => contrast(mix(fg, accent, n), behind) >= 4.5) ?? 1;
   const dark = mode === "dark";
   const green = dark ? "#3fd07f" : "#16a34a";
   const amber = dark ? "#f2a93b" : "#c26a04";
@@ -127,6 +140,7 @@ export function resolveTheme(appearance: Appearance = {}, scheme: "light" | "dar
     mode,
     accent,
     accentFg,
+    accentText: lean ? mix(fg, accent, lean) : accent,
     bg,
     fg,
     muted: valid(appearance.muted, mix(fg, bg, 0.58)),

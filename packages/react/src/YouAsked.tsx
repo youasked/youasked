@@ -140,7 +140,7 @@ export function YouAsked({
     Layer: ComponentType<{ onDone: (image: Blob) => void; onCancel: () => void }>;
     resolve: (image: Blob | null) => void;
   } | null>(null);
-  const tokens = useTokens(appearance, mounted);
+  const tokens = useTokens(appearance, mounted, `${config !== null}|${route !== null}`);
   const openerRef = useRef<Element | null>(null);
   const [detectedIcon, setDetectedIcon] = useState<string | null>(null);
 
@@ -411,24 +411,36 @@ function findPageIcon(): string | null {
   return large?.l.href ?? null;
 }
 
-function useTokens(appearance: Appearance | undefined, mounted: boolean) {
+/** `moment` changes when the page may have been painted since we last looked: our first answer came, or the sheet opened. */
+function useTokens(appearance: Appearance | undefined, mounted: boolean, moment: string) {
   const key = JSON.stringify(appearance ?? {});
   const [tokens, setTokens] = useState<ReturnType<typeof resolveTokens> | null>(null);
+  const look = useCallback(() => {
+    const next = resolveTokens(JSON.parse(key) as Appearance);
+    setTokens((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next));
+  }, [key]);
+  useEffect(() => {
+    if (mounted) look();
+  }, [look, mounted, moment]);
   useEffect(() => {
     if (!mounted) return;
-    const parsed = JSON.parse(key) as Appearance;
-    const update = () => setTokens(resolveTokens(parsed));
-    update();
-    // Follow the host when it flips light/dark (class, data-theme or OS setting).
-    const observer = new MutationObserver(update);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
-    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
-    media?.addEventListener?.("change", update);
-    return () => {
-      observer.disconnect();
-      media?.removeEventListener?.("change", update);
+    // Follow the page when it flips light or dark (a class, an attribute or the system setting). Looked at twice, since
+    // the page may fade from one to the other.
+    let timers: ReturnType<typeof setTimeout>[] = [];
+    const soon = () => {
+      timers.forEach(clearTimeout);
+      timers = [setTimeout(look, 30), setTimeout(look, 600)];
     };
-  }, [key, mounted]);
+    const observer = new MutationObserver(soon);
+    for (const el of [document.documentElement, document.body]) observer.observe(el, { attributes: true });
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    media?.addEventListener?.("change", soon);
+    return () => {
+      timers.forEach(clearTimeout);
+      observer.disconnect();
+      media?.removeEventListener?.("change", soon);
+    };
+  }, [look, mounted]);
   return tokens;
 }
 

@@ -22,7 +22,7 @@ export function makeStyles(t: Theme) {
     iconBtn: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: t.surface },
     iconBtnPlain: { backgroundColor: "transparent" },
     link: { flexDirection: "row", alignItems: "center", paddingVertical: 6, paddingHorizontal: 8, borderRadius: 10 },
-    linkText: { fontSize: 14, fontWeight: "600", color: t.accent },
+    linkText: { fontSize: 14, fontWeight: "600", color: t.accentText },
     avatar: { backgroundColor: t.surface },
 
     // ---- lists and rows
@@ -69,7 +69,7 @@ export function makeStyles(t: Theme) {
     bubbleText: { fontSize: 15, lineHeight: 21, color: t.fg },
     bubbleTextOut: { color: t.accentFg },
     bold: { fontWeight: "700" },
-    bubbleLink: { fontSize: 14, fontWeight: "700", color: t.accent, paddingVertical: 2 },
+    bubbleLink: { fontSize: 14, fontWeight: "700", color: t.accentText, paddingVertical: 2 },
     kicker: { fontSize: 12.5, fontWeight: "600", color: t.muted },
     bubbleNews: { alignSelf: "stretch", maxWidth: "100%", gap: 8 },
     newsItem: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: mix(t.fg, t.surface, 0.18) },
@@ -78,7 +78,7 @@ export function makeStyles(t: Theme) {
     typing: { flexDirection: "row", gap: 4, paddingVertical: 14, paddingHorizontal: 16, alignItems: "center" },
     typingDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: t.muted },
     chip: { alignSelf: "center", marginTop: 6, paddingVertical: 8, paddingHorizontal: 14, borderRadius: b ?? 999, backgroundColor: t.tint },
-    chipText: { fontSize: 13.5, fontWeight: "600", color: t.accent },
+    chipText: { fontSize: 13.5, fontWeight: "600", color: t.accentText },
     section: { marginTop: 12 },
     sectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
     sectionTitle: { fontSize: 13, fontWeight: "600", color: t.muted },
@@ -89,7 +89,7 @@ export function makeStyles(t: Theme) {
     note: { fontSize: 13.5, color: t.muted, marginTop: 10, lineHeight: 19 },
     deleteRow: { marginTop: 10 },
     deleteActions: { flexDirection: "row", gap: 16, marginTop: 6 },
-    deleteLink: { fontSize: 14, fontWeight: "600", color: t.accent, paddingVertical: 4 },
+    deleteLink: { fontSize: 14, fontWeight: "600", color: t.accentText, paddingVertical: 4 },
     deleteQuiet: { color: t.muted, fontWeight: "500" },
     deleteDanger: { color: "#e5484d" },
 
@@ -112,7 +112,7 @@ export function makeStyles(t: Theme) {
     replyShotX: { position: "absolute", top: -6, right: -6, width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: t.fg },
     tools: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 8, minHeight: 32 },
     tool: { flexDirection: "row", alignItems: "center", gap: 6, height: 32, paddingLeft: 10, paddingRight: 12, borderRadius: b ?? 999, backgroundColor: t.tint },
-    toolText: { fontSize: 13.5, fontWeight: "600", color: t.accent },
+    toolText: { fontSize: 13.5, fontWeight: "600", color: t.accentText },
     switchRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4, paddingLeft: 8 },
     switchLabel: { fontSize: 13, fontWeight: "600", color: t.muted },
     switchLabelOn: { color: t.fg },
@@ -210,7 +210,7 @@ export function makeStyles(t: Theme) {
     cardWin: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: r, backgroundColor: t.greenTint },
     cardActions: { flexDirection: "row", gap: 8 },
     pillBtn: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, height: 40, paddingLeft: 13, paddingRight: 16, borderRadius: b ?? 999, backgroundColor: t.tint },
-    pillBtnText: { fontWeight: "700", fontSize: 14.5, color: t.accent },
+    pillBtnText: { fontWeight: "700", fontSize: 14.5, color: t.accentText },
     iconBtnRound: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: t.surface },
     menuRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: r, backgroundColor: t.bg },
     askAbout: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 2, alignSelf: "flex-start" },
@@ -218,7 +218,7 @@ export function makeStyles(t: Theme) {
     askForIt: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, paddingVertical: 4, alignSelf: "flex-start" },
     askForItText: { fontSize: 14.5, color: t.muted },
     askForItCta: { flexDirection: "row", alignItems: "center", paddingVertical: 3, paddingLeft: 12, paddingRight: 6, borderRadius: b ?? 999, backgroundColor: t.tint },
-    askForItCtaText: { fontWeight: "700", fontSize: 14.5, color: t.accent },
+    askForItCtaText: { fontWeight: "700", fontSize: 14.5, color: t.accentText },
     embed: { backgroundColor: t.bg, borderRadius: r + 6, overflow: "hidden", borderWidth: 1, borderColor: t.border },
   });
 }

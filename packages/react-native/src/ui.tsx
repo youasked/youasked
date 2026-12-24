@@ -249,7 +249,7 @@ export function StatusPill({ status }: { status: Status }) {
   const { styles: s, theme } = useInternal();
   const tone =
     status === "planned"
-      ? { bg: theme.tint, fg: theme.accent }
+      ? { bg: theme.tint, fg: theme.accentText }
       : status === "in_progress"
         ? { bg: theme.amberTint, fg: theme.amber }
         : status === "shipped"
