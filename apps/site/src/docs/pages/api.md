@@ -1,6 +1,6 @@
 ## Base URL and keys
 
-Every route is under `https://api.youasked.dev`. Requests and responses are JSON unless a route says otherwise. Each app has two keys, both made by `npx youasked init` or in the dashboard:
+Every route is under `https://api.youasked.dev`. Requests and responses are JSON unless a route says otherwise. Each app has two keys, made by `npx youasked init`, in the dashboard or with [one request](/install#without-node):
 
 | Key | Looks like | Where it goes | Used by |
 |---|---|---|---|

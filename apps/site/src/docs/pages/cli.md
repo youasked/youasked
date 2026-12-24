@@ -13,7 +13,7 @@ run youasked init
 | `youasked open` | Prints your dashboard address, `https://app.youasked.dev`. |
 | `youasked help` | Lists the commands and flags. |
 
-It runs on Node 18 or later, also when your project isn't JavaScript. In a JavaScript project it uses your package manager, going by `packageManager` in `package.json` or your lock file (pnpm, yarn, bun, npm), also when that's at the root of a monorepo.
+It runs on Node 18 or later, also when your project isn't JavaScript. Without Node, [one request](/install#without-node) makes the app. In a JavaScript project it uses your package manager, going by `packageManager` in `package.json` or your lock file (pnpm, yarn, bun, npm), also when that's at the root of a monorepo.
 
 ## Let your agent draft replies {#watch}
 

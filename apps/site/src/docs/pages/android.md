@@ -26,7 +26,7 @@ Android 7 (API 24) or later, Jetpack Compose, Material 3. It uses `HttpURLConnec
 
 ## Configure {#configure}
 
-Once, in `Application.onCreate`, with your publishable key (safe to ship in the app):
+Once, in `Application.onCreate`, with your publishable key. It comes from `npx youasked init`, from [the dashboard](https://app.youasked.dev/start) or from [one request](/install#without-node), and it's safe to ship in the app:
 
 ```kotlin title="App.kt"
 import android.app.Application

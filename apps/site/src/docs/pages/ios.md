@@ -12,7 +12,7 @@ It makes a free test app, adds the Swift package to your project and starts YouA
 
 > **You should see:** build and run, and there's a round button in the bottom-right corner. Tap it, ask for something, and it's in your dashboard once you've opened the link `init` printed.
 
-It needs Node 18 or later. When a project has more than one iPhone app in it, also runs [on the Mac](#mac), is made by XcodeGen or Tuist, or uses UIKit, `init` leaves the code alone and prints the steps below with your key filled in.
+It needs Node 18 or later. No Node on this Mac? [One request](/install#without-node) makes the test app, and the steps below do the rest. When a project has more than one iPhone app in it, also runs [on the Mac](#mac), is made by XcodeGen or Tuist, or uses UIKit, `init` leaves the code alone and prints the steps below with your key filled in.
 
 ## Or add the package yourself {#install}
 
@@ -34,7 +34,7 @@ iOS 15 or later, SwiftUI, no third-party dependencies. Tested on iOS 18 and 26.
 
 ## Configure and attach {#configure}
 
-Configure once with your publishable key (safe to ship in the app), then put `.youAsked()` on your root view:
+Configure once with your publishable key, then put `.youAsked()` on your root view. The key comes from `npx youasked init`, from [the dashboard](https://app.youasked.dev/start) or from [one request](/install#without-node), and it's safe to ship in the app:
 
 ```swift title="MyApp.swift"
 import SwiftUI
@@ -77,10 +77,13 @@ struct SettingsView: View {
     var body: some View {
         List {
             YARequestButton(.row)
+                .listRowInsets(EdgeInsets()) // the row brings its own padding
         }
     }
 }
 ```
+
+The row has the same background as the sheet. In dark mode, `background: Color(.secondarySystemGroupedBackground)` in your [appearance](#appearance) makes both match the rest of a grouped list.
 
 | View | Use it for |
 |---|---|

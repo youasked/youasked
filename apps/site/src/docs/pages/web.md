@@ -25,11 +25,11 @@ When it can't tell which page the others are built from, it changes none and pri
 
 **Where the keys go:** in `.env`, which it keeps out of git, or in `.env.local` when your `.env` is in git on purpose. On a site of plain pages, or a PHP site without a `public` folder, everything in the folder can be opened on the web, so they go in `~/.config/youasked` instead.
 
-It runs on Node 18 or later, whatever your site is written in. No Node? Paste the tag.
+It runs on Node 18 or later, whatever your site is written in. No Node? Get a key with [one request](/install#without-node) and paste the tag.
 
 ## Or paste one tag {#script}
 
-[Make the app in the dashboard](https://app.youasked.dev/start), copy its publishable key, and put this just before `</body>`:
+Make the app [in the dashboard](https://app.youasked.dev/start) or with [one request](/install#without-node), copy its publishable key, and put this just before `</body>`:
 
 ```html title="index.html"
 <script src="https://cdn.jsdelivr.net/npm/@youasked/js"

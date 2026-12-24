@@ -40,6 +40,13 @@ You set **Allowed origins** in the dashboard settings and this website isn't on 
 
 If `YOUASKED_SECRET_KEY` was ever given a `NEXT_PUBLIC_`, `VITE_`, `REACT_APP_` or `EXPO_PUBLIC_` prefix, it was shipped to the client. Rotate it in the dashboard under **Settings, Secret key**: the old one stops working at once. Then update your server and any MCP setup that uses it.
 
+## npm stops with ERESOLVE {#eresolve}
+
+Packages you already had don't agree with each other, so npm won't add anything, ours included.
+
+- **Expo:** it's mostly `react-dom`. Run `npx expo install react-dom`, then add YouAsked again.
+- **Anywhere else:** `npm install --legacy-peer-deps` gets past it. Put `legacy-peer-deps=true` in `.npmrc`, so `npm ci` in your builds does the same.
+
 ## Expo warns about storage {#asyncstorage}
 
 Without `@react-native-async-storage/async-storage`, an anonymous person's id lasts only until the app closes. Install it with `npx expo install @react-native-async-storage/async-storage`. Signed-in users aren't affected.

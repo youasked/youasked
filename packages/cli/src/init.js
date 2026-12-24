@@ -226,7 +226,14 @@ export async function init({ flags, cwd }) {
         // Code that imports a package that isn't there would only break the app.
         bad(`${cmd} couldn't install ${project.sdk}, and says why above. Your code is untouched.`);
         say(`    Once ${cyan(installLine(project))} works, run ${cyan("npx youasked init")} again. It goes on with this app.`);
-        if (project.pm === "npm") say(`    ${dim(`Does it say ERESOLVE? Then packages you already had don't agree with each other, and adding --legacy-peer-deps gets past that.`)}`);
+        if (project.pm === "npm") {
+          // Expo Router brings react-dom along. When it isn't in package.json, npm takes the newest, which wants a newer React
+          // than Expo's. --legacy-peer-deps would only get past it here: `npm ci`, which EAS Build runs, still stops.
+          const expo = project.kind === "expo" && !hasDependency(project, "react-dom");
+          say(`    ${dim("Does it say ERESOLVE? Then packages you already had don't agree with each other.")}`);
+          say(expo ? `    ${dim("In Expo it's mostly react-dom.")} ${cyan("npx expo install react-dom")} ${dim("gets the one that fits your React.")}`
+            : `    ${dim("Adding --legacy-peer-deps gets past that. For your builds, put legacy-peer-deps=true in .npmrc.")}`);
+        }
         if (claimUrl) sayClaim(claimUrl, envFile);
         say("");
         process.exitCode = 1;

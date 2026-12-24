@@ -643,6 +643,16 @@ test("when the package can't be installed, the code stays as it was, and the nex
   assert.match(fine.out, /claim\?token=claim_xyz/, "the link is there again while nobody has claimed it");
   // Where the keys can't be in the folder, they're found by its name: Electron, Flutter, and PHP that shows no whole page.
   fs.writeFileSync(path.join(bin, "npm"), "#!/bin/sh\nexit 1\n");
+  // What gets past npm's ERESOLVE for good: in Expo a react-dom that fits, elsewhere a setting that builds read too.
+  assert.match(failed.out, /ERESOLVE\?[\s\S]*--legacy-peer-deps[\s\S]*legacy-peer-deps=true in \.npmrc/);
+  const EXPO = { main: "expo-router/entry", dependencies: { expo: "~54.0.0", "expo-router": "~6.0.0", react: "19.1.0", "react-native": "0.81.4" } };
+  const router = { "app/_layout.tsx": 'import { Stack } from "expo-router";\nexport default function Root() {\n  return <Stack />;\n}\n' };
+  const expo = await run(project("no-install-expo", { "package.json": EXPO, ...router }), ["init", "--yes"], { env });
+  assert.equal(expo.code, 1, expo.out);
+  assert.match(expo.out, /ERESOLVE\?[\s\S]*npx expo install react-dom/);
+  assert.doesNotMatch(expo.out, /legacy-peer-deps/);
+  const web = await run(project("no-install-expo-web", { "package.json": { ...EXPO, dependencies: { ...EXPO.dependencies, "react-dom": "19.1.0" } }, ...router }), ["init", "--yes"], { env });
+  assert.match(web.out, /ERESOLVE\?[\s\S]*--legacy-peer-deps/);
   const electron = project("no-install-electron", { "package.json": { dependencies: { react: "19" }, devDependencies: { vite: "7", electron: "38" } }, "src/main.jsx": 'import App from "./App";\ncreateRoot(el).render(<App />);\n' });
   const flutter = project("no-install-flutter", { "pubspec.yaml": "dependencies:\n  flutter:\n    sdk: flutter\n" });
   const php = project("no-install-php", { "index.html": "<p>half a page</p>\n", "about.php": "<p>x</p>\n" });

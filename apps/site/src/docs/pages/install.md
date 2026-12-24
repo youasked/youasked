@@ -27,6 +27,8 @@ The secret key goes in your env file and is never printed. The publishable key g
 
 **No terminal where you are?** In ChatGPT, or Claude on the web or a phone, [connect YouAsked](/mcp) and ask for it there. `create_app` makes the app in your account and gives you the code to paste in, and `check_setup` says whether it works.
 
+**No Node?** One request makes the test app, and you add the few lines of code yourself. See [Without Node](#without-node).
+
 **Then the developer turns it on for their users:** `init` prints a claim link. They open it and sign in, and it's on, free. Pass that link on, because nobody else has it. It's also saved as a comment above the keys.
 
 The rest of this page is for making it fit the app. It's written for coding agents (Claude Code, Codex, Cursor) and the people working with them, and covers websites, React Native and Expo, iOS (Swift) and Android (Kotlin).
@@ -108,6 +110,25 @@ There are two keys:
 One app per environment? `init` reads the publishable key from a variable first: `NEXT_PUBLIC_YOUASKED_KEY` in Next.js, `VITE_YOUASKED_KEY` in Vite and Remix, `REACT_APP_YOUASKED_KEY` in Create React App and `EXPO_PUBLIC_YOUASKED_KEY` in Expo.
 
 **Test mode:** a new app works straight away on `localhost` (and `127.0.0.1`, `*.localhost`, `*.local`), in React Native and Expo dev builds, iOS debug builds and debuggable Android builds, for the first 25 people. Elsewhere the API answers 402 `test_mode` and the widget hides itself with one console warning. Once somebody claims the app it's live on their real domain and in store builds. A workspace's first app is free, and more apps need a [paid plan](/pricing).
+
+### Without Node {#without-node}
+
+`init` needs Node 18 or later. Without it, one request makes the same free test app:
+
+```sh
+curl -s https://api.youasked.dev/v1/signup \
+  -H "content-type: application/json" \
+  -d '{"name": "My App"}' \
+  -o ~/youasked-my-app.json
+grep -oE '"(publicKey|claimUrl|error)":"[^"]+"' ~/youasked-my-app.json
+```
+
+The first command saves the answer in your home folder, not in your project, because it also holds the secret key. The second shows the two things you need now:
+
+- **`publicKey`** goes in your code, in [step 4](#install) and [step 5](#provider).
+- **`claimUrl`** turns the app on for your users. Give it to the developer, because nobody else has it.
+
+`secretKey` is only for a server that [signs people in](#identity). If it says `too_many_apps`, too many came from your network today: make the app [in the dashboard](https://app.youasked.dev/start) instead.
 
 ## 4. Install the package {#install}
 

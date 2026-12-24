@@ -21,6 +21,8 @@ npx expo install @react-native-async-storage/async-storage expo-haptics   # opti
 
 The package is plain React Native views with no native modules of its own, so it runs in Expo Go, and in the web version of your app through `react-native-web`. Both helpers are optional: AsyncStorage remembers an anonymous person's id between launches (without it the id lasts until the app closes, and you'll see a warning), and `expo-haptics` adds taps. `react-native-safe-area-context` is used when it's installed. Needs React Native 0.72 or later.
 
+**npm stops with `ERESOLVE`?** It can do that for any package when your project uses Expo Router and has no `react-dom` of its own: npm picks one that's too new for your React. `npx expo install react-dom` gets the one that fits, and your EAS builds work too.
+
 ## Add your key {#keys}
 
 `npx youasked init --keys-only` makes the app and saves its keys, or make it [in the dashboard](https://app.youasked.dev/start). Write the publishable key (`ya_pub_…`) straight into the code below. It's made to be public, and it's then in every EAS build with nothing to set up.
