@@ -2,7 +2,7 @@
 // browser back to the command on this same computer with a one-time code; it can't go anywhere else.
 import { useState } from "react";
 import { api, type Me } from "../api";
-import { Button, ErrorState, Mark, Spinner, useFail, useLoad } from "../ui";
+import { Brand, Button, ErrorState, Spinner, useFail, useLoad } from "../ui";
 
 type Apps = { apps: { id: string; name: string; publicKey: string }[] };
 
@@ -54,7 +54,7 @@ export function ConnectCli({ me, query }: { me: Me; query: URLSearchParams }) {
     body = (
       <>
         <h1>This app is in another account</h1>
-        <p className="sub">{folder ? <span className="cc-folder">{folder}</span> : "That folder"} uses an app that {me.account.email} can't manage. Sign in with the account it belongs to.</p>
+        <p className="sub">You're signed in as {me.account.email}. The app in your {folder ? <><span className="cc-folder">{folder}</span> folder</> : "project"} belongs to a different YouAsked account.</p>
         <div className="consent-actions">
           <Button kind="primary" className="btn-wide" onClick={otherAccount}>Use another account</Button>
           <Button className="btn-wide" onClick={() => back({ error: "denied" })}>Cancel</Button>
@@ -67,13 +67,13 @@ export function ConnectCli({ me, query }: { me: Me; query: URLSearchParams }) {
       <>
         {fixed && app ? (
           <>
-            <h1>Connect {app.name}</h1>
-            <p className="sub">This saves the app's secret key in {folder ? <span className="cc-folder">{folder}</span> : "your project"} on this computer, so nobody has to copy or paste it.</p>
+            <h1>Connect {app.name} to YouAsked</h1>
+            <p className="sub">This saves {app.name}'s YouAsked secret key in your {folder ? <><span className="cc-folder">{folder}</span> folder</> : "project"}, so you don't have to copy and paste it.</p>
           </>
         ) : (
           <>
-            <h1>Which app is {folder ? <span className="cc-folder">{folder}</span> : "this folder"}?</h1>
-            <p className="sub">{setup ? "This saves the app's secret key there, so nobody has to copy or paste it." : "Your coding agent will read this app's messages and draft replies for you."}</p>
+            <h1>Which app is in your {folder ? <><span className="cc-folder">{folder}</span> folder</> : "project"}?</h1>
+            <p className="sub">{setup ? "This saves the app's YouAsked secret key there, so you don't have to copy and paste it." : "Your coding agent will read this app's messages and draft replies for you."}</p>
             <div className="cc-apps" role="radiogroup" aria-label="Your apps">
               {apps.map((a) => (
                 <button key={a.id} type="button" role="radio" aria-checked={a.id === app?.id} className="cc-app" onClick={() => setPicked(a.id)}>
@@ -89,14 +89,14 @@ export function ConnectCli({ me, query }: { me: Me; query: URLSearchParams }) {
           <Button kind="primary" className="btn-wide" busy={busy} disabled={!app || busy} onClick={connect}>{app ? `Connect ${app.name}` : "Pick an app"}</Button>
           <Button className="btn-wide" disabled={busy} onClick={() => back({ error: "denied" })}>Cancel</Button>
         </div>
-        <p className="legal">{setup ? <>It goes in <code>{file}</code>, which git ignores. Weren't you or your coding agent setting this up?</> : <>This saves the app's secret key in <code>{file}</code> on this computer. Didn't run <code>{command}</code> yourself?</>} Tap Cancel.</p>
+        <p className="legal">{setup ? <>It goes in <code>{file}</code>, which git ignores. Didn't you or your coding agent start this?</> : <>This saves the app's secret key in <code>{file}</code> on this computer. Didn't run <code>{command}</code> yourself?</>} Tap Cancel.</p>
         <p className="legal">Signed in as {me.account.email}</p>
       </>
     );
   return (
     <div className="signin">
       <div className="signin-card consent-card">
-        <Mark className="signin-mark" />
+        <Brand />
         {body}
       </div>
     </div>

@@ -3,7 +3,7 @@ import { api, appApi, type Req } from "./api";
 import { mockEnabled } from "./mock";
 import { Link, navigate, useRoute } from "./router";
 import { appUrl, findApp, useSession } from "./session";
-import { Icon, Mark, Menu, MenuItem, useLoad } from "./ui";
+import { Brand, Icon, Mark, Menu, MenuItem, useLoad } from "./ui";
 import type { TodayData } from "./screens/Today";
 
 type Theme = "system" | "light" | "dark";
@@ -43,7 +43,7 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
     return (
       <div className="bare">
         <header className="bare-head">
-          <span className="brand"><Mark className="brand-mark" /> YouAsked</span>
+          <Brand />
           <Menu label="Account" align="right" trigger={() => <span className="avatar">{initials(me.account.name ?? me.account.email)}</span>}>
             {(close) => (
               <>
@@ -120,7 +120,7 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
           <span className="avatar">{initials(me.account.name ?? me.account.email)}</span>
           <span className="switcher-text">
             <b>{me.account.name ?? me.account.email}</b>
-            <small>{me.account.email}</small>
+            {me.account.name && <small>{me.account.email}</small>}
           </span>
           <Icon name="more" size={16} />
         </span>
@@ -195,7 +195,7 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
         )}
         <main className="main">
           {children}
-          {appId && <HeardFrom />}
+          {path === appUrl(appId ?? "", "/today") && <HeardFrom />}
         </main>
       </div>
 
@@ -262,11 +262,12 @@ export function Shell({ children, theme, setTheme }: { children: ReactNode; them
   );
 }
 
-const initials = (s: string) => s.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
+/** Two letters from a name, one from an email address: the second would come from the company's domain. */
+const initials = (s: string) => (s.includes("@") ? s.slice(0, 1) : s.split(/[\s.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("")).toUpperCase();
 
-const SOURCES = ["Google or another search", "ChatGPT, Claude or another AI", "X / Twitter", "Reddit", "Hacker News", "Saw it in someone's app", "A friend or colleague", "GitHub or npm"];
+const SOURCES = ["My coding agent suggested it", "Google or another search", "ChatGPT, Claude or another AI chat", "X / Twitter", "Reddit", "Hacker News", "Saw it in someone's app", "A friend or colleague", "GitHub or npm"];
 
-/** One question for new accounts, so we know which channels bring people. It waits under the page; answering or skipping hides it for good. */
+/** One question for new accounts, so we know which channels bring people. One line at the foot of Today; answering or skipping hides it for good. */
 function HeardFrom() {
   const { me } = useSession();
   const [done, setDone] = useState(false);
@@ -279,21 +280,23 @@ function HeardFrom() {
     api("/v1/dash/me", { method: "PATCH", body: { heardFrom } }).catch(() => {});
   };
   return (
-    <div className="hear" role="region" aria-label="How did you hear about YouAsked?">
-      <span className="hear-q">How did you hear about YouAsked?</span>
-      <div className="hear-opts">
-        {SOURCES.map((s) => (
-          <button key={s} type="button" className="hear-opt" onClick={() => send(s)}>{s}</button>
-        ))}
-        {other === null ? (
-          <button type="button" className="hear-opt" onClick={() => setOther("")}>Somewhere else</button>
-        ) : (
-          <form className="hear-other" onSubmit={(e) => { e.preventDefault(); if (other.trim()) send(`Other: ${other.trim()}`); }}>
-            <input className="input" autoFocus maxLength={100} placeholder="Where?" value={other} onChange={(e) => setOther(e.target.value)} aria-label="Where did you hear about YouAsked?" />
-            <button type="submit" className="hear-opt">Send</button>
-          </form>
-        )}
-      </div>
+    <div className="hear">
+      <details>
+        <summary>How did you hear about YouAsked? <Icon name="down" size={15} /></summary>
+        <div className="hear-opts">
+          {SOURCES.map((s) => (
+            <button key={s} type="button" className="hear-opt" onClick={() => send(s)}>{s}</button>
+          ))}
+          {other === null ? (
+            <button type="button" className="hear-opt" onClick={() => setOther("")}>Somewhere else</button>
+          ) : (
+            <form className="hear-other" onSubmit={(e) => { e.preventDefault(); if (other.trim()) send(`Other: ${other.trim()}`); }}>
+              <input className="input" autoFocus maxLength={100} placeholder="Where?" value={other} onChange={(e) => setOther(e.target.value)} aria-label="Where did you hear about YouAsked?" />
+              <button type="submit" className="hear-opt">Send</button>
+            </form>
+          )}
+        </div>
+      </details>
       <button type="button" className="hear-skip" aria-label="Don't ask again" onClick={() => send("skip")}>
         <Icon name="x" size={14} />
       </button>

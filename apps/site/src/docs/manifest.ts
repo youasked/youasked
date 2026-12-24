@@ -56,7 +56,7 @@ export const DOCS: DocPage[] = [
     seoTitle: "Test mode: unclaimed and extra apps on localhost and dev builds | YouAsked docs",
     description:
       "How YouAsked test mode works for unclaimed and extra apps: localhost and development builds only, the first 25 people, the test_mode and origin_not_allowed errors, and going live free.",
-    lede: "Try YouAsked free in your own app on localhost and in development builds, then go live by picking a plan. No code changes.",
+    lede: "Try YouAsked on localhost and in development builds, then turn it on for everyone. Your first app is free, and your code stays the same.",
   },
   {
     slug: "nextjs",

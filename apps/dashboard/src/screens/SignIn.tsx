@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { API_URL, api, signInUrl } from "../api";
 import { mockEnabled } from "../mock";
-import { Button, ErrorState, GitHubMark, GoogleG, Icon, Mark, Spinner, useFail, useLoad } from "../ui";
+import { Brand, Button, ErrorState, GitHubMark, GoogleG, Icon, Spinner, useFail, useLoad } from "../ui";
 
 type Providers = { google: boolean; github: boolean; email: boolean; password?: boolean };
 
@@ -54,7 +54,7 @@ export function SignIn({ next, onSignedIn, error }: { next: string; onSignedIn: 
   return (
     <div className="signin">
       <div className="signin-card">
-        <Mark className="signin-mark" />
+        <Brand />
         {sent ? (
           <div className="sent" role="status">
             <h1>Check your email</h1>
@@ -66,8 +66,8 @@ export function SignIn({ next, onSignedIn, error }: { next: string; onSignedIn: 
           </div>
         ) : (
           <>
-            <h1>{claiming ? `Put ${claiming} live` : "Sign in to YouAsked"}</h1>
-            <p className="sub">{claiming ? "Sign in and it's yours. Free for one app, no card." : "Feature requests that tell people when you ship."}</p>
+            <h1>{claiming ? `Turn on YouAsked in ${claiming}` : "Sign in to YouAsked"}</h1>
+            <p className="sub">{claiming ? "It's in your project, ready for your users to ask for features and vote. Sign in, and what they ask for comes to you. Free for one app, no card." : "Feature requests that tell people when you ship."}</p>
             {error && <p className="inline-error" role="alert"><Icon name="warn" size={16} /> {LOGIN_ERRORS[error] ?? "Sign-in didn't work. Try again."}</p>}
             {providers.loading && !p && <Spinner />}
             {providers.error != null && <ErrorState error={providers.error} retry={providers.retry} />}
@@ -115,7 +115,7 @@ export function SignIn({ next, onSignedIn, error }: { next: string; onSignedIn: 
             )}
           </>
         )}
-        <p className="legal">New here? Signing in creates your account. One live app is free; paid plans come with a 14-day money-back guarantee.</p>
+        <p className="legal">{claiming ? "New here? Signing in creates your account." : "New here? Signing in creates your account. One live app is free; paid plans come with a 14-day money-back guarantee."}</p>
       </div>
     </div>
   );

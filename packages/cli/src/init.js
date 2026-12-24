@@ -112,7 +112,7 @@ export async function init({ flags, cwd }) {
     if (secretKey) vars[project.secretVar] = secretKey;
     if (customApi) vars[project.apiVar] = api;
     const envExisted = exists(envPath);
-    const { added, kept } = dry ? { added: [], kept: [] } : upsertEnv(envPath, vars, claimUrl && `YouAsked. To go live, open this link and sign in (free, no card): ${claimUrl}`);
+    const { added, kept } = dry ? { added: [], kept: [] } : upsertEnv(envPath, vars, claimUrl && `YouAsked. To turn it on for your users, open this link and sign in (free, no card): ${claimUrl}`);
     if (dry) say(`  Would write ${Object.keys(vars).join(", ")} to ${bold(project.envFile)} and keep it out of git.`);
     if (added.length) {
       changes.push({ rel: project.envFile, status: envExisted ? "modified" : "created" });
@@ -333,7 +333,7 @@ export async function init({ flags, cwd }) {
 
 /** The one step only the developer can do. */
 function sayClaim(/** @type {string} */ url, /** @type {string} */ envFile, n = "") {
-  say(`  ${n}Going live is the developer's step: open this link and sign in. It's free and needs no card.`);
+  say(`  ${n}Turning it on for your users is the developer's step: open this link and sign in. It's free and needs no card.`);
   say(`     ${cyan(url)}`);
   say(`     ${dim(`Until then the widget answers on localhost only. The link is saved in ${envFile} too.`)}`);
 }

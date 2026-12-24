@@ -43,6 +43,7 @@ const P: Record<string, string> = {
   image: "M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8.500 10a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3ZM4 17l4.500-4.500 3.500 3.500 2.500-2.500L20 17",
   upload: "M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3",
   download: "M12 4v12M7 11l5 5 5-5M4 20h16",
+  share: "M12 15V3M8 7l4-4 4 4M7 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2",
   warn: "M12 4 2.500 20h19L12 4ZM12 10v4M12 17h.01",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3 2",
 };
@@ -59,6 +60,11 @@ export const Mark = ({ className }: { className?: string }) => (
     <path d="M16 6h32a12 12 0 0 1 12 12v22a12 12 0 0 1-12 12H30L16 62V52a12 12 0 0 1-12-12V18A12 12 0 0 1 16 6Z" fill="#2b4bee" />
     <path d="M21 37 32 26l11 11" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
+);
+
+/** The mark with the name beside it. Pages that ask for an email or a key always say whose page it is. */
+export const Brand = () => (
+  <span className="brand"><Mark className="brand-mark" /> YouAsked</span>
 );
 
 export const GoogleG = () => (
@@ -139,7 +145,7 @@ export function CopyButton({ text, label = "Copy", className = "", big }: { text
       }}
     >
       <Icon name={done ? "check" : "copy"} size={15} />
-      {done ? "Copied" : label}
+      <span>{done ? "Copied" : label}</span>
     </button>
   );
 }

@@ -60,7 +60,7 @@ It only runs while your computer is awake. Messages that arrive in between wait 
 
 One request, to `POST https://api.youasked.dev/v1/signup`, with three things: the app's name, the kind of project it found (`next-app`, `vite`, `expo`…) and which tool ran it (`claude-code`, `codex`, `person`…). Nothing about your code, your files or you, and it needs no account, email or card. Like any website, we see the network address the request came from. We use it to limit how many apps one address can make in a day, then delete it.
 
-What comes back is a **test app**: a publishable key, a secret key and a claim link. It costs nothing and answers on `localhost` and in development builds only. Whoever opens the claim link and signs in owns it, and that's when it can go live. An app nobody claims just stays a test app.
+What comes back is a **test app**: a publishable key, a secret key and a claim link. It costs nothing and answers on `localhost` and in development builds only. Whoever opens the claim link and signs in owns it, and that turns it on for the people who use the app. An app nobody claims just stays a test app.
 
 With `--key`, `init` uses that app and creates nothing. If nobody taps **Connect** (a coding agent waits 90 seconds, a person gets 10 minutes), or there's no browser on that computer, the setup still finishes: the widget only needs the publishable key. Run `npx youasked connect` for the secret one later.
 

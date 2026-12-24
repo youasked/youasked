@@ -18,7 +18,7 @@ The first command makes a free test app, saves its keys, installs the package an
 
 **Careful with other people's code?** `--dry-run` shows all of that and does none of it. `--keys-only` makes the app and saves the keys without touching your code. `--yes` takes the defaults, for when nobody is there to answer.
 
-**Then the developer goes live:** `init` prints a claim link. They open it, sign in and the app is live for free. Pass that link on, because nobody else has it. It's also saved as a comment above the keys.
+**Then the developer turns it on for their users:** `init` prints a claim link. They open it and sign in, and it's on, free. Pass that link on, because nobody else has it. It's also saved as a comment above the keys.
 
 The rest of this page is for making it fit the app. It's written for coding agents (Claude Code, Codex, Cursor) and the people working with them, and covers websites, React Native and Expo, iOS (Swift) and Android (Kotlin).
 
@@ -250,8 +250,8 @@ Finish with:
 - the files you changed
 - where each entry point lives (screen and position) and why
 - any defaults you chose for them
-- what they need to do to go live:
-  1. Open the claim link and sign in. The first app in a workspace is then live for free; more apps need a paid plan.
+- what they need to do to turn it on for their users:
+  1. Open the claim link and sign in. The first app is free; more apps need a paid plan.
   2. Add the env vars to the hosting provider and to every EAS build profile.
   3. Connect Telegram, Slack or Discord in the dashboard (Telegram is one tap with @youasked_bot).
   4. Add the GitHub webhook so `closes YA-12` in a commit ships request YA-12 and tells everyone who asked.

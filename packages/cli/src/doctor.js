@@ -55,7 +55,7 @@ export async function doctor({ flags, cwd }) {
       ok(`${target} accepts your publishable key.`);
       // The server knows the link too, for when it got lost from the env file.
       const claim = (team && team.claimUrl) || savedClaimLink(cwd);
-      warn(`The app is in ${bold("test mode")}: it works on localhost and in dev builds only. ${claim ? "To go live, open this link and sign in. Your first live app is free." : `Going live is one step on its page: ${cyan("https://app.youasked.dev")}`}`);
+      warn(`The app is in ${bold("test mode")}: it works on localhost and in dev builds only. ${claim ? "To turn it on for your users, open this link and sign in. Your first app is free." : `Turn it on for your users at ${cyan("https://app.youasked.dev")}`}`);
       if (claim) say(`    ${cyan(claim)}`);
     } else if (mode === "invalid") fail(`${target} rejected your publishable key. Is it from a different server?`);
     else fail(`Couldn't reach ${target}.`);

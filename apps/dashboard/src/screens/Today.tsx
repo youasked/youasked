@@ -5,7 +5,7 @@ import { appApi, explain, type Req, type Setup, type WorkspaceApp } from "../api
 import { Link } from "../router";
 import { appUrl, useSession } from "../session";
 import { Button, CopyButton, Dialog, ErrorState, Icon, Skeleton, timeAgo, useFail, useInterval, useLoad, useMedia, useToast } from "../ui";
-import { BuildDialog } from "./Detail";
+import { BuildDialog, DeleteDialog } from "./Detail";
 
 export type TodayCard = {
   id: string; ref: string; number: number; title: string; status: Req["status"]; private: boolean; from: string | null;
@@ -110,7 +110,8 @@ export function Today({ app }: { app: WorkspaceApp }) {
 
   const here = <T extends TodayCard>(xs: T[]) => xs.filter((x) => !held.has(x.id) || leaving === x.id);
   const drafted = here([...d.replies, ...d.decide]).filter((x) => !finished.has(x.draft.id));
-  const waiting = here(d.waiting);
+  const firstEver = here(d.waiting).find((x) => x.number === 1);
+  const waiting = here(d.waiting).filter((x) => x !== firstEver);
   const open = drafted.find((x) => x.id === picked) ?? drafted[0] ?? null;
   const fresh = d.setup && !d.setup.asked ? d.setup : null;
   const nothing = !fresh && drafted.length + d.live.length + d.waitingCount + d.pendingCount + d.working.length === 0;
@@ -145,7 +146,8 @@ export function Today({ app }: { app: WorkspaceApp }) {
       <div className="td-main">
         <h1>Today</h1>
         {fresh ? <Fresh app={app} setup={fresh} /> : null}
-        {(!fresh || d.agent.name) && <AgentLine d={d} />}
+        {d.agent.name && <AgentLine d={d} />}
+        {firstEver && <FirstRequest app={app} c={firstEver} onGone={() => { bump(); t.reload(); }} />}
         {list(drafted, drafted.length === 1 ? "1 message to check" : `${drafted.length} messages to check`)}
         {d.live.length > 0 && (
           <section className="td-group">
@@ -161,7 +163,7 @@ export function Today({ app }: { app: WorkspaceApp }) {
         )}
         {waiting.length > 0 && (
           <section className="td-group">
-            <h2>{d.waitingCount === 1 ? "1 person waiting for a reply" : `${d.waitingCount} people waiting for a reply`}</h2>
+            <h2>{firstEver ? "Also waiting for a reply" : d.waitingCount === 1 ? "1 person waiting for a reply" : `${d.waitingCount} people waiting for a reply`}</h2>
             <ul className="td-list">
               {waiting.map((c) => (
                 <li key={c.id}>
@@ -187,6 +189,7 @@ export function Today({ app }: { app: WorkspaceApp }) {
             {d.workingThisWeek > 0 && <p>{people(d.workingThisWeek)} said your fix is working.</p>}
           </div>
         )}
+        {!d.agent.name && !fresh && <AgentLine d={d} />}
       </div>
       {wide && open && (
         <div className="td-pane" key={open.id} data-leaving={leaving === open.id || undefined}>
@@ -203,9 +206,10 @@ function Fresh({ app, setup }: { app: WorkspaceApp; setup: Setup }) {
   if (!setup.seen && setup.cli) {
     return (
       <section className="td-start td-fresh">
-        <b>{app.live ? `${app.name} is live` : `${app.name} is set up`}</b>
-        <p>Open your app once to check that YouAsked shows up. This page notices by itself.</p>
-        <Link to={appUrl(app.id, "/install")} className="btn btn-default">It's not there yet</Link>
+        <b>Now open {app.name} once</b>
+        <p>{app.live ? "YouAsked is on. " : ""}This page notices by itself when it loads in your app.</p>
+        <p className="td-wait"><span className="pulse" /> Waiting for {app.name}</p>
+        <small>Can't see YouAsked in your app? <Link to={appUrl(app.id, "/install")}>Check the install steps</Link></small>
       </section>
     );
   }
@@ -221,15 +225,25 @@ function Fresh({ app, setup }: { app: WorkspaceApp; setup: Setup }) {
   }
   return (
     <section className="td-start td-fresh" data-on>
-      <span className="td-tick"><Icon name="check" size={22} /></span>
-      <b>{app.live ? `${app.name} is live` : `YouAsked is running in ${app.name}`}</b>
-      <p>{app.live ? "Anyone using it can ask for something now. Release a version with YouAsked in it, and what they send shows up here." : "It works on your own computer for now. Send a test request and it shows up here."}</p>
-      {!setup.alerts && (
-        <>
-          <p>While you wait, choose where to hear about new messages.</p>
-          <Link to={appUrl(app.id, "/integrations")} className="btn btn-default">Telegram, Slack or Discord</Link>
-        </>
-      )}
+      <span className="td-tick"><Icon name="check" size={28} /></span>
+      <b>YouAsked is working in {app.name}</b>
+      <p>Try it: ask for something from your app and watch it land here. {app.live ? `Once this version is out, so does everything your users ask for.` : "For now it works on your own computer."}</p>
+      {!setup.alerts && <Link to={appUrl(app.id, "/integrations")} className="btn btn-default">Get alerts in Telegram, Slack or Discord</Link>}
+    </section>
+  );
+}
+
+/** The very first thing anyone asked for gets the top of the page. It's often their own test, so that's one tap to remove. */
+function FirstRequest({ app, c, onGone }: { app: WorkspaceApp; c: TodayCard; onGone: () => void }) {
+  const [removing, setRemoving] = useState(false);
+  return (
+    <section className="td-start td-fresh td-first">
+      <h2>Your first request is here</h2>
+      <p className="td-say">{c.message}</p>
+      <small>{first(c)}, {timeAgo(c.at)}</small>
+      <Link to={appUrl(app.id, `/r/${c.id}`)} className="btn btn-primary">Reply</Link>
+      <button type="button" className="linkish" onClick={() => setRemoving(true)}>This was my test, remove it</button>
+      {removing && <DeleteDialog app={app} r={{ id: c.id, number: c.number, title: c.title } as Req} onClose={() => setRemoving(false)} onDone={() => { setRemoving(false); onGone(); }} />}
     </section>
   );
 }
@@ -254,11 +268,11 @@ export function AgentLine({ d, under }: { d: TodayData; under?: boolean }) {
   const where = phone ? "On your computer, run this in your app's folder:" : "Run this in your app's folder:";
   return (
     <div className="td-start">
-      {(agent.name || !under) && <b>{agent.name ? <><i />{agent.name} stopped {agent.seenAt ? timeAgo(agent.seenAt) : ""}</> : "Let your coding agent write the first reply"}</b>}
+      {(agent.name || !under) && <b>{agent.name ? <><i />{agent.name} stopped {agent.seenAt ? timeAgo(agent.seenAt) : ""}</> : d.waitingCount ? "Or let your coding agent draft it" : "Let your coding agent write the first reply"}</b>}
       <p>{agent.name ? "Messages still arrive, but new ones won't get a draft. " : under ? "" : "It reads the message, looks through your code and drafts an answer. You check it and hit send. "}{where}</p>
       <div className="td-cmd"><code>{command}</code><CopyButton text={command} /></div>
       {phone && typeof navigator.share === "function" && (
-        <Button className="td-share" onClick={() => navigator.share({ text: `Run this in your app's folder:\n${command}` }).catch(() => {})}>Send it to my computer</Button>
+        <Button className="td-share" onClick={() => navigator.share({ text: `Run this in your app's folder:\n${command}` }).catch(() => {})}><Icon name="share" size={16} /> Share it to my computer</Button>
       )}
       <small>
         The first time, it opens your browser to connect. {codex ? "Uses the Codex you already have. It can't change anything, but it can read other files on your computer. " : "Uses the Claude Code you already have. It can read your code but can't change it. "}

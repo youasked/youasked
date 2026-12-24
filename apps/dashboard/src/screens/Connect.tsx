@@ -3,7 +3,7 @@
 // signed in (the app shows the normal sign-in first and brings them back).
 import { useState } from "react";
 import { api, type Me } from "../api";
-import { Button, ErrorState, Icon, Mark, Spinner, useFail, useLoad } from "../ui";
+import { Brand, Button, ErrorState, Icon, Spinner, useFail, useLoad } from "../ui";
 
 type Pending = {
   client: { name: string; returnsTo: string; trust?: "known" | "local" | "unverified"; claimedName?: string };
@@ -114,7 +114,7 @@ export function Connect({ me, reqId }: { me: Me; reqId: string }) {
   return (
     <div className="signin">
       <div className="signin-card consent-card">
-        <Mark className="signin-mark" />
+        <Brand />
         {body}
       </div>
     </div>

@@ -1,6 +1,6 @@
 ## What it is {#what}
 
-Your first app in a workspace is live on the free plan, for everyone. Test mode is for the other cases:
+Your first app in a workspace is **live**: YouAsked works in it for everyone, on the free plan. Test mode is for the other cases:
 
 - an app made by `npx youasked init` that you haven't claimed in a workspace yet, and
 - extra apps beyond your plan, for example a second app on the free plan, or apps left over after a paid plan ends.
@@ -32,7 +32,7 @@ The SDKs take that quietly: the launcher and every entry point hide themselves, 
 
 ## Going live {#going-live}
 
-If `npx youasked init` made the app, claim it with the link it printed, or sign in at [app.youasked.dev](https://app.youasked.dev) and add it there. As your workspace's first app it goes live on the free plan. For more apps, pick a plan in the dashboard. Nothing changes in your code: the same keys start answering everywhere, straight away.
+If `npx youasked init` made the app, open the link it printed, sign in and tap **Turn on YouAsked**. Lost the link? `npx youasked doctor` prints it again. Your first app is free. For more apps, pick a plan in the dashboard. Nothing changes in your code: the same keys start answering everywhere, straight away.
 
 To check an app from the terminal:
 

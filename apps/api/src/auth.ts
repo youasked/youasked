@@ -245,12 +245,18 @@ auth.get("/providers", (c) => {
 
 /**
  * The app behind a claim link, so sign-in and the claim page can call it by its name. The token is long, random and
- * already lets its holder take the app, so telling them what it's called gives nothing away.
+ * already lets its holder take the app, so telling them what it's called gives nothing away. Once it's used, only
+ * someone in the app's workspace hears which app it was: the link stays in their .env file, so they do open it again.
  */
 auth.get("/claim", async (c) => {
-  const app = await c.env.DB.prepare("SELECT id, name FROM apps WHERE claim_token = ? AND workspace_id IS NULL").bind(c.req.query("token") ?? "").first<{ id: string; name: string }>();
-  if (!app) fail(404, "not_found");
   c.header("cache-control", "no-store");
+  const app = await c.env.DB.prepare("SELECT id, name, workspace_id FROM apps WHERE claim_token = ?").bind(c.req.query("token") ?? "").first<{ id: string; name: string; workspace_id: string | null }>();
+  if (!app) fail(404, "not_found");
+  if (app.workspace_id) {
+    const account = await accountFromCookie(c);
+    const mine = account && (await c.env.DB.prepare("SELECT 1 AS x FROM members WHERE workspace_id = ? AND account_id = ?").bind(app.workspace_id, account.id).first());
+    fail(409, "already_claimed", mine ? { app: { id: app.id, name: app.name } } : undefined);
+  }
   return c.json({ app: { name: app.name }, setup: await setupOf(c.env.DB, app.id) });
 });
 

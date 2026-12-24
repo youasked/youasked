@@ -15,7 +15,7 @@ YouAsked puts feature requests inside the app (users ask and vote in a chat-styl
 4. If the app has sign-in, add a server route that returns `signUser(process.env.YOUASKED_SECRET_KEY, user.id)` and pass `user`, `signature` and `ready` to the provider. The secret key stays on the server.
 5. Match colours with `appearance` unless the app uses shadcn tokens.
 6. Check it without a browser: `npx youasked doctor --send` sends a test request and removes it again.
-7. Show the user where each entry point went, and give them the claim link `init` printed. It's how they get into the dashboard and go live (`npx youasked doctor` prints it again).
+7. Show the user where each entry point went, and give them the claim link `init` printed. It's how they get into the dashboard and turn it on for their users (`npx youasked doctor` prints it again).
 
 ## Working on requests
 

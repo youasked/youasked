@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError, explain, type NewApp, type Setup } from "../api";
+import { PRICES } from "../../../api/src/plans";
 import { Link, navigate, useRoute } from "../router";
 import { appUrl, useSession } from "../session";
 import { Button, Empty, ErrorState, Icon, Skeleton, useFail, useLoad, useToast } from "../ui";
@@ -78,7 +79,32 @@ export function CreateApp() {
 
 type Claimable = { app: { name: string }; setup: Setup };
 
-/** The end of `npx youasked init`: the app is set up and works on localhost, and this puts it live. */
+/**
+ * What the app's users will see: the real widget on made-up requests. Someone whose coding agent picked YouAsked may
+ * never have seen it before this page. It's a picture, so nothing in it can be tapped.
+ */
+function Look({ name }: { name: string }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const on = (e: MessageEvent) => {
+      if (e.origin !== location.origin || e.data?.type !== "ya-preview-ready") return;
+      const draft = { appName: name, persona: {}, message: null, place: "bottom", popup: false, view: "board", replay: 0 };
+      frame.current?.contentWindow?.postMessage({ type: "ya-preview", draft }, location.origin);
+      setTimeout(() => setReady(true), 500);
+    };
+    addEventListener("message", on);
+    return () => removeEventListener("message", on);
+  }, [name]);
+  return (
+    <figure className="look" data-ready={ready || undefined}>
+      <div className="look-phone"><iframe ref={frame} src="/preview.html" title={`What people see in ${name}`} tabIndex={-1} inert /></div>
+      <figcaption>What people see when they open it in {name}</figcaption>
+    </figure>
+  );
+}
+
+/** The end of `npx youasked init`: the app is set up and works on localhost, and this turns it on for its users. */
 export function Claim() {
   const { query } = useRoute();
   const token = query.get("token") ?? "";
@@ -93,23 +119,38 @@ export function Claim() {
   const fail = useFail();
   const toast = useToast();
 
-  // Opened a second time, or by someone else after it was used. After our own claim the link is gone too, so not then.
-  const gone = !token || (!done && found.error instanceof ApiError && found.error.status === 404);
-  if (gone) {
-    const mine = me.workspaces.some((w) => w.appLive);
+  // The link stays in their .env file, so it does get opened again. After our own claim it's used too, so not then.
+  const used = !done && found.error instanceof ApiError && found.error.status === 409;
+  const mine = used ? ((found.error as ApiError).data.app as { id: string; name: string } | undefined) : undefined;
+  if (mine) {
     return (
-      <Empty
-        icon="key"
-        title={token ? "This link has already been used" : "This link is missing its code"}
-        action={mine ? <Link to="/" className="btn btn-primary">Go to your app</Link> : <Link to="/new" className="btn btn-default">Start with a new app</Link>}
-      >
-        {mine ? "If that was you, your app is already here." : <>In your project, <code>npx youasked doctor</code> prints the link again if the app is still waiting for you.</>}
-      </Empty>
+      <div className="focus">
+        <h1>YouAsked is already on in {mine.name}</h1>
+        <p className="sub">You've used this link before, so there's nothing left to do.</p>
+        <div className="row">
+          <Link to={appUrl(mine.id, "/today")} className="btn btn-primary">Open {mine.name}</Link>
+        </div>
+      </div>
+    );
+  }
+  if (used || !token || (!done && found.error instanceof ApiError && found.error.status === 404)) {
+    const some = me.workspaces.some((w) => w.appLive);
+    return (
+      <div className="focus">
+        <h1>{used ? "Someone has already used this link" : token ? "This link doesn't work any more" : "This link is missing its end"}</h1>
+        <p className="sub">
+          {used ? <>The app is in another YouAsked account. If that's yours too, sign out and use that email instead of {me.account.email}.</> : <>In your project, run <code>npx youasked doctor</code>. If the app still needs turning on, it prints a fresh link.</>}
+        </p>
+        <div className="row">
+          {some ? <Link to="/" className="btn btn-default">Go to your app</Link> : <Link to="/new" className="btn btn-default">Start with a new app</Link>}
+        </div>
+      </div>
     );
   }
   if (found.error != null) return <div className="focus"><ErrorState error={found.error} retry={found.retry} /></div>;
   if (!found.data) return <div className="focus"><Skeleton rows={2} /></div>;
   const name = found.data.app.name;
+  const paid = me.workspaces.find((w) => w.id === pick)?.live;
 
   const claim = async (replace?: string) => {
     setBusy(true);
@@ -119,7 +160,7 @@ export function Claim() {
       setWid(pick);
       await reloadWs();
       navigate(appUrl(app.id, "/today"), true);
-      toast(app.live === false ? `${app.name} is yours` : `${app.name} is live`);
+      toast(app.live === false ? `${app.name} is yours` : "YouAsked is on");
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "";
       if (code === "empty_app_in_the_way" && e instanceof ApiError) setEmpty(e.data.empty as { id: string; name: string });
@@ -132,11 +173,11 @@ export function Claim() {
   if (full) {
     return (
       <div className="focus">
-        <h1>Your plan has room for one app</h1>
-        <p className="sub">It's taken by an app people already use, so {name} can't go live next to it yet. It keeps working on your own computer in the meantime.</p>
+        <h1>{paid ? "Your plan is full" : "Your free plan covers one app"}</h1>
+        <p className="sub">{paid ? `People already use every app on it, so ${name} needs a bigger plan.` : `People already use the one you have, so ${name} needs a paid plan.`} It keeps working on your own computer in the meantime.</p>
         <div className="row">
-          <Link to="/billing" className="btn btn-primary">See plans</Link>
-          <Link to="/" className="btn btn-quiet">Back to your app</Link>
+          <Link to="/billing" className="btn btn-primary">See plans{paid ? "" : `, from $${PRICES.solo.year / 12} a month`}</Link>
+          <Link to="/" className="btn btn-quiet">Not now</Link>
         </div>
       </div>
     );
@@ -144,39 +185,43 @@ export function Claim() {
   if (empty) {
     return (
       <div className="focus">
-        <h1>Swap in {name}?</h1>
+        <h1>{empty.name === name ? `Replace the empty ${name}?` : `Replace ${empty.name} with ${name}?`}</h1>
         <p className="sub">
-          {empty.name === name ? `You already have a ${name} here, and it's still empty: no installs and no messages.` : `Your plan has room for one app, and ${empty.name} is still empty: no installs and no messages.`} We'll remove the empty one and put this one live.
+          {paid ? "Your plan is full." : "Your free plan covers one app."} {empty.name === name ? `You made a ${name} here earlier, and nobody has used it yet` : `Nobody has used ${empty.name} yet`}, so no requests are lost. Its keys stop working, and it can't be brought back.
         </p>
         <div className="row">
-          <Button kind="primary" onClick={() => claim(empty.id)} busy={busy} disabled={busy || done}>Swap it in</Button>
-          <Link to="/billing" className="btn btn-quiet">Keep both on a plan</Link>
+          <Button kind="primary" onClick={() => claim(empty.id)} busy={busy} disabled={busy || done}>Replace {empty.name === name ? "it" : empty.name}</Button>
+          <Link to="/billing" className="btn btn-default">Keep both{paid ? " on a bigger plan" : `, from $${PRICES.solo.year / 12} a month`}</Link>
+          <Link to="/" className="btn btn-quiet">Not now</Link>
         </div>
       </div>
     );
   }
   const several = me.workspaces.length > 1;
   return (
-    <div className="focus">
-      <h1>Put {name} live</h1>
-      <p className="sub">It works on your own computer now. This makes it yours and opens it to everyone who uses your app. Nothing in your code changes.</p>
-      {several && (
-        <div className="radio-list" role="radiogroup" aria-label="Where it should live">
-          {me.workspaces.map((w) => (
-            <label key={w.id} className="radio-row" data-on={pick === w.id || undefined}>
-              <input type="radio" name="ws" checked={pick === w.id} onChange={() => setPick(w.id)} />
-              <span>
-                <b>{w.name}</b>
-                <small>{w.live ? "Paid plan" : "Free plan"} · you are {w.role === "owner" ? "the owner" : `an ${w.role}`}</small>
-              </span>
-            </label>
-          ))}
+    <div className="focus claim">
+      <div>
+        <h1>Turn on YouAsked in {name}</h1>
+        <p className="sub">So far it only works on your own computer. Once it's on, your users can ask for features and vote, as soon as your app is out with YouAsked in it. This doesn't publish your app or change your code.</p>
+        {several && (
+          <div className="radio-list" role="radiogroup" aria-label="Where it should live">
+            {me.workspaces.map((w) => (
+              <label key={w.id} className="radio-row" data-on={pick === w.id || undefined}>
+                <input type="radio" name="ws" checked={pick === w.id} onChange={() => setPick(w.id)} />
+                <span>
+                  <b>{w.name}</b>
+                  <small>{w.live ? "Paid plan" : "Free plan"} · you are {w.role === "owner" ? "the owner" : `an ${w.role}`}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+        )}
+        <div className="row">
+          <Button kind="primary" onClick={() => claim()} busy={busy} disabled={!pick || busy || done}>Turn on YouAsked</Button>
         </div>
-      )}
-      <div className="row">
-        <Button kind="primary" onClick={() => claim()} busy={busy} disabled={!pick || busy || done}>Put it live</Button>
+        <p className="hint">Free for one app with unlimited users, and it shows a small “Feedback by YouAsked” line. You're signed in as {me.account.email}.</p>
       </div>
-      <p className="hint">Free for one app, with unlimited users. You're signed in as {me.account.email}.</p>
+      <Look name={name} />
     </div>
   );
 }

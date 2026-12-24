@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { api, appApi, type WorkspaceApp } from "../api";
 import { Button, CopyButton, Dialog, ErrorState, Icon, PageHead, Skeleton, timeAgo, useFail, useInterval, useLoad, useToast } from "../ui";
 import { AgentLogo } from "../agent-logos";
@@ -7,6 +7,10 @@ import { AgentLine, type TodayData } from "./Today";
 type Connection = { id: string; name: string; connectedAt: number; lastUsedAt: number | null };
 
 const MCP_URL = "https://api.youasked.dev/mcp";
+
+/** The steps are simply there for someone with nothing connected, and folded away once something is. */
+const Fold = ({ open, title, children }: { open: boolean; title: string; children: ReactNode }) =>
+  open ? <div className="ag-more">{children}</div> : <details className="ag-more"><summary>{title}</summary>{children}</details>;
 
 export function Assistants({ app }: { app?: WorkspaceApp }) {
   const today = useLoad(() => (app ? appApi<TodayData>(app.id, "/today") : Promise.resolve(null)), [app?.id]);
@@ -62,8 +66,7 @@ export function Assistants({ app }: { app?: WorkspaceApp }) {
           </ul>
         )}
         {rows && (
-          <details className="ag-more" open={rows.length === 0}>
-            <summary>{rows.length ? "Connect another" : "How to connect"}</summary>
+          <Fold open={rows.length === 0} title="Connect another">
             <b>Claude</b>
             <p>Open Settings, then Connectors. Choose Add custom connector and paste this address.</p>
             <div className="td-cmd"><code>{MCP_URL}</code><CopyButton text={MCP_URL} /></div>
@@ -71,7 +74,7 @@ export function Assistants({ app }: { app?: WorkspaceApp }) {
             <p>Run this once in a terminal.</p>
             <div className="td-cmd"><code>{claudeCode}</code><CopyButton text={claudeCode} /></div>
             <p><a href="https://youasked.dev/mcp">See everything it can do</a></p>
-          </details>
+          </Fold>
         )}
       </section>
 

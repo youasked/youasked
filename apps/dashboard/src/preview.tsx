@@ -12,7 +12,8 @@ export type PreviewDraft = {
   place: "bottom" | "top";
   /** The corner message is switched on. Off, the corner shows just the button. */
   popup: boolean;
-  view: "corner" | "chat";
+  /** "board" is the claim page's picture: the sheet open on what people asked for. */
+  view: "corner" | "chat" | "board";
   /** Bumped to show the message again (it types in once, like a real one). */
   replay: number;
 };
@@ -31,8 +32,8 @@ function Preview() {
 
   // "In the chat" opens the sheet the way the message does.
   useEffect(() => {
-    if (!d || d.view !== "chat") return;
-    const t = setTimeout(() => openYouAsked({ view: "new", via: "message" }), 60);
+    if (!d || d.view === "corner") return;
+    const t = setTimeout(() => openYouAsked(d.view === "board" ? { view: "board" } : { view: "new", via: "message" }), 60);
     return () => clearTimeout(t);
   }, [d?.view, d?.replay]); // eslint-disable-line react-hooks/exhaustive-deps
 

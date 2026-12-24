@@ -57,7 +57,12 @@ test("a claim link says which app it's for, until it's used", async () => {
   const r = await w.call("POST", "/v1/dash/claim", { claimToken: "claim_plantpal", workspaceId: "ws" });
   assert.equal(r.status, 200);
   assert.equal(r.body.app.live, true);
-  assert.equal((await w.call("GET", "/v1/auth/claim?token=claim_plantpal")).status, 404);
+  const again = await w.call("GET", "/v1/auth/claim?token=claim_plantpal");
+  assert.equal(again.status, 409);
+  assert.deepEqual(again.body, { error: "already_claimed", app: { id: "plantpal", name: "PLANTPAL" } });
+  assert.equal((await w.call("POST", "/v1/dash/claim", { claimToken: "claim_plantpal", workspaceId: "ws" })).status, 409, "a used link can't move the app");
+  w.db.prepare("DELETE FROM members").run();
+  assert.deepEqual((await w.call("GET", "/v1/auth/claim?token=claim_plantpal")).body, { error: "already_claimed" }, "nobody else hears whose it is");
 });
 
 test("an empty app made on the website steps aside, but only when they say so", async () => {

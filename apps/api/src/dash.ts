@@ -259,8 +259,9 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
     if (spare && body.replace !== spare.id) fail(409, "empty_app_in_the_way", { empty: spare });
     if (!spare) await checkAppRoom(c.env, ws);
 
-    // The WHERE guard makes a double claim (two tabs) a no-op for the second one.
-    const moved = await c.env.DB.prepare("UPDATE apps SET workspace_id = ?, claim_token = NULL, claimed_at = ? WHERE id = ? AND workspace_id IS NULL").bind(ws.id, Date.now(), app.id).run();
+    // The WHERE guard makes a double claim (two tabs) a no-op for the second one. The token stays, so the same link
+    // can say "this is already yours" later; it opens nothing any more.
+    const moved = await c.env.DB.prepare("UPDATE apps SET workspace_id = ?, claimed_at = ? WHERE id = ? AND workspace_id IS NULL").bind(ws.id, Date.now(), app.id).run();
     if (!moved.meta.changes) fail(409, "already_claimed");
     if (spare) await c.env.DB.prepare("DELETE FROM apps WHERE id = ? AND workspace_id = ? AND NOT EXISTS (SELECT 1 FROM users WHERE app_id = apps.id) AND NOT EXISTS (SELECT 1 FROM requests WHERE app_id = apps.id)").bind(spare.id, ws.id).run();
     return c.json({ app: appView(app, isLive(ws) || (await freeAppId(c.env.DB, ws.id)) === app.id), setup: await setupOf(c.env.DB, app.id) });

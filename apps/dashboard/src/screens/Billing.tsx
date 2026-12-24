@@ -10,37 +10,41 @@ const ORDER: Plan[] = ["solo", "pro", "studio"];
 const RANK: Record<Plan, number> = { solo: 1, pro: 2, studio: 3 };
 type Choice = Interval | "lifetime";
 type PlanLimits = (typeof PLANS)[Plan];
-const unit = (n: number, one: string, many: string) => `${Number.isFinite(n) ? n : "Unlimited"} ${n === 1 ? one : many}`;
+const people = (n: number) => (n === 2 ? "You and 1 teammate" : `${n} people`);
+
+/** What the free plan gives, the YouAsked line included: finding that out in your own app later would be a bad surprise. */
+const FREE_LIST = [
+  "1 app, with unlimited users, requests and votes",
+  "Alerts in Telegram, Slack and Discord",
+  "Say “closes YA-12” in a commit, and everyone who asked is told",
+  "Your coding agent reads messages and drafts replies",
+  "Just you, no teammates",
+  "A small “Feedback by YouAsked” line under your feedback sheet",
+];
 
 /**
- * What a plan adds to the free one. Users, votes, alerts, GitHub and MCP are free already, so listing them here
+ * What a plan adds to the one before it. Users, votes, alerts, GitHub and MCP are free already, so listing them here
  * would make it look as if you pay for them.
  */
 function features(plan: Plan, L: PlanLimits, lifetime: boolean): { label: string; sub?: string; off?: boolean }[] {
-  return [
-    { label: unit(L.apps, "live app", "live apps"), sub: plan === "solo" ? "Each with its own requests, board and keys. Free has one." : undefined },
-    { label: unit(L.members, "team member", "team members"), sub: plan === "solo" ? "Someone else can sign in, reply and ship." : undefined },
-    ...(plan === "solo"
-      ? [
-          { label: "No “Feedback by YouAsked” line", sub: "The small credit under your feedback sheet. Turn it off in Settings." },
-          { label: "Email inbox", sub: "Forward your support email here and answer it next to everything else." },
-          { label: "AI build prompts", sub: "Turns a request and its replies into a brief for your coding agent." },
-        ]
-      : [{ label: `Everything else in ${plan === "pro" ? "Solo" : "Pro"}` }]),
-    ...(L.listeningApps
-      ? [
-          lifetime
-            ? { label: "Heard elsewhere", sub: "Not in lifetime: it pays for every Reddit and App Store scan, so it stays on monthly and yearly plans.", off: true }
-            : { label: `Finds requests outside your app, for ${unit(L.listeningApps, "app", "apps")}`, sub: plan === "pro" ? "Reads Reddit and App Store reviews every day and brings you the feature asks." : undefined },
-        ]
-      : []),
-  ];
+  const heard = lifetime
+    ? { label: "Heard elsewhere", sub: "Not in lifetime: every Reddit and App Store scan costs us, so it stays on monthly and yearly plans.", off: true }
+    : { label: `Heard elsewhere, for ${L.listeningApps === 1 ? "1 app" : `${L.listeningApps} apps`}`, sub: plan === "pro" ? "Finds people asking for features on Reddit and in App Store reviews, every day." : undefined };
+  const size = [{ label: Number.isFinite(L.apps) ? `${L.apps} apps` : "Unlimited apps" }, { label: people(L.members), sub: plan === "solo" ? "They can sign in, reply and ship." : undefined }];
+  if (plan === "solo")
+    return [
+      ...size,
+      { label: "Our name off", sub: "Hides the “Feedback by YouAsked” line." },
+      { label: "Email inbox", sub: "Forward your support email here and answer it next to everything else." },
+      { label: "Build prompts", sub: "A request and its replies, written up for your coding agent to build." },
+    ];
+  return [{ label: `Everything in ${plan === "pro" ? "Solo" : "Pro"}` }, ...(L.listeningApps ? [heard] : []), ...size];
 }
 
 const BLURB: Record<Plan, string> = {
-  solo: "Up to three apps, no badge.",
-  pro: "A few apps and a small team.",
-  studio: "Every app you ship, with your team.",
+  solo: "Up to three apps, with our name off.",
+  pro: "More apps, a small team, and requests from outside your app.",
+  studio: "Every app you ship, with your whole team.",
 };
 
 const money = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
@@ -111,6 +115,9 @@ export function Billing() {
   };
 
   const lifetime = choice === "lifetime";
+  /** The step up from where they are gets the filled button. */
+  const have = Math.max(sub ? RANK[sub] : 0, life ? RANK[life] : 0);
+  const next = ORDER.find((p) => RANK[p] > have);
 
   return (
     <div className="page">
@@ -157,21 +164,23 @@ export function Billing() {
         ) : (
           <div>
             <h2>You're on the free plan</h2>
-            <p className="muted">One live app, unlimited users, every alert, GitHub and your coding agent. It stays free. Here's what a paid plan adds.</p>
+            <ul className="free-list">{FREE_LIST.map((x) => <li key={x}>{x}</li>)}</ul>
+            <p className="muted">Free for good, no card. Pay when you have a second app or a teammate, want our name off, or want your support email in here too.</p>
           </div>
         )}
       </section>
 
       <div className="plans-head">
+        <p className="guarantee"><Icon name="check" size={15} /> 14-day money-back guarantee{lifetime ? ", lifetime included. Email hello@youasked.dev and we refund you, no questions." : " on every plan. Cancel any time, and your first app stays on for free."}</p>
         <div className="seg" role="group" aria-label="How to pay">
           <button data-on={choice === "month" || undefined} onClick={() => setChoice("month")}>Monthly</button>
           <button data-on={choice === "year" || undefined} onClick={() => setChoice("year")}>Yearly <span className="free">{Math.round((PRICES.solo.month * 12 - PRICES.solo.year) / PRICES.solo.month)} months free</span></button>
-          <button data-on={lifetime || undefined} onClick={() => setChoice("lifetime")}>Lifetime <span className="free">pay once</span></button>
+          <button data-on={lifetime || undefined} onClick={() => setChoice("lifetime")}>Lifetime <span className="free" data-plain>pay once</span></button>
         </div>
         {lifetime && (
           <p className="founding" role="note">
             <span className="spark"><Icon name="spark" size={15} /></span>
-            <b>Pay once, keep it.</b> {left > 0 ? `${left} of ${LIFETIME_SLOTS} lifetime licences left.` : "Lifetime licences have sold out."} If YouAsked ever shuts down, you get a year's notice, an export, and the server to run yourself.
+            <span><b>Pay once, keep it.</b> {left <= 0 ? "Lifetime licences have sold out." : left > LIFETIME_SLOTS / 2 ? `Only for the first ${LIFETIME_SLOTS} people.` : `${left} of ${LIFETIME_SLOTS} left.`} If YouAsked ever shuts down, you get a year's notice, an export, and the server to run yourself.</span>
           </p>
         )}
       </div>
@@ -208,7 +217,7 @@ export function Billing() {
             else if (left <= 0) cta = <span className="current-tag muted">Sold out</span>;
             else
               cta = (
-                <Button kind={p === "pro" ? "primary" : "default"} busy={busy === p} onClick={() => checkout(p)}>
+                <Button kind={p === next ? "primary" : "default"} busy={busy === p} onClick={() => checkout(p)}>
                   Buy {L.name} lifetime
                 </Button>
               );
@@ -225,7 +234,7 @@ export function Billing() {
                 {price.month > (interval === "year" ? now / 12 : now) && <s>{money(price.month)}</s>}
                 {interval === "year" ? (
                   <small>
-                    <strong>{money(now)} billed yearly.</strong> You save {money(price.month * 12 - now)} a year.
+                    <strong>{money(now)} billed yearly.</strong> <span>You save {money(price.month * 12 - now)} a year.</span>
                   </small>
                 ) : (
                   <small>Billed monthly. Cancel any time.</small>
@@ -236,7 +245,7 @@ export function Billing() {
             else if (coveredByLicence) cta = <span className="current-tag"><Icon name="check" size={15} /> Covered by your licence</span>;
             else
               cta = (
-                <Button kind={p === "pro" ? "primary" : "default"} busy={busy === p} onClick={() => (sub ? portal() : checkout(p))}>
+                <Button kind={p === next ? "primary" : "default"} busy={busy === p} onClick={() => (sub ? portal() : checkout(p))}>
                   {sameButOtherInterval ? `Switch to ${interval === "year" ? "yearly" : "monthly"}` : sub ? `Switch to ${L.name}` : `Choose ${L.name}`}
                 </Button>
               );
@@ -244,12 +253,13 @@ export function Billing() {
 
           const isMine = lifetime ? life === p : sub === p && cur.interval === choice;
           return (
-            <li key={p} data-current={isMine || undefined} data-feature={p === "pro" || undefined} data-dim={(lifetime && !offered) || undefined}>
+            <li key={p} data-current={isMine || undefined} data-dim={(lifetime && !offered) || undefined}>
               <div className="plan-name">
                 <h3>{L.name}</h3>
                 <p className="muted">{BLURB[p]}</p>
               </div>
               {priceBlock}
+              <div className="plan-cta">{cta}</div>
               <ul className="plan-feats">
                 {features(p, L, lifetime && offered).map((f) => (
                   <li key={f.label} data-off={f.off || undefined}>
@@ -258,16 +268,12 @@ export function Billing() {
                   </li>
                 ))}
               </ul>
-              <div className="plan-cta">{cta}</div>
             </li>
           );
         })}
       </ul>
 
-      <p className="plans-later">Linear sync and your own domain for the board are planned for Pro and Studio. They aren't ready, so don't pick a plan for them yet.</p>
-      <p className="guarantee">
-        <Icon name="check" size={15} /> 14-day money-back guarantee, lifetime included. Not for you? Email us within 14 days and we refund you, no questions.
-      </p>
+      <p className="plans-later">Not included yet: Linear sync, and your own domain for the public board. Both are planned for Pro and Studio.</p>
     </div>
   );
 }
