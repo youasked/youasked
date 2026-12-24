@@ -42,7 +42,7 @@ The rest of this page is for making it fit the app. It's written for coding agen
 Work out and write down:
 
 1. **Platforms:**
-   - **Web, React:** Next.js App Router, Next.js Pages Router, Vite, Remix or CRA. Use `@youasked/react`.
+   - **Web, React:** Next.js App Router, Next.js Pages Router, Vite, TanStack Start, Remix or CRA. Use `@youasked/react`.
    - **Web, not React:** Vue, Nuxt, Svelte, SvelteKit, Angular, Astro. Use `@youasked/js` (same widget, its own renderer).
    - **Pages from a server, or plain HTML:** Django, Rails, Laravel, Phoenix, Flask, Express, PHP, WordPress, Jekyll, Hugo, Webflow. Use the script tag, which is `@youasked/js` with nothing to install.
    - **React Native:** Expo or bare. Use `@youasked/react-native`.

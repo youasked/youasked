@@ -70,7 +70,9 @@ With `--key`, `init` uses that app and creates nothing. If nobody taps **Connect
 |---|---|---|---|
 | Next.js App Router | `@youasked/react` | `.env.local` | Writes `components/feature-requests.tsx`, wraps `{children}` in `app/layout.tsx`; with sign-in, `app/api/youasked/identity/route.ts`, complete for Supabase, Clerk, Better Auth and Auth.js; optionally a `/feedback` page |
 | Next.js Pages Router | `@youasked/react` | `.env.local` | Wraps `<Component />` in `pages/_app.tsx`; identity route `pages/api/youasked/identity.ts` |
-| Vite, Remix, React Router | `@youasked/react` | `.env.local` (`.env` in Remix and React Router) | Wraps `<App />` in `src/main.tsx` (Remix: `<Outlet />` in `app/root.tsx`) |
+| Vite | `@youasked/react` | `.env.local` | Wraps `<App />`, `<RouterProvider />` or whatever else `src/main.tsx` renders |
+| TanStack Start | `@youasked/react` | `.env.local` | Wraps `{children}` in `src/routes/__root.tsx` |
+| Remix, React Router | `@youasked/react` | `.env` | Wraps `<Outlet />` in `app/root.tsx` |
 | Create React App | `@youasked/react` | `.env.local` | Wraps `<App />` in `src/index` |
 | Expo, React Native | `@youasked/react-native` | `.env.local` | Installs AsyncStorage and expo-haptics, writes `components/FeatureRequests.tsx` and wraps what `app/_layout.tsx` (or `App.tsx`) returns in it |
 | Vue, Svelte, Angular, plain Vite | `@youasked/js` | `.env` | Starts the widget at the end of the file that starts your app, like `src/main.ts` |

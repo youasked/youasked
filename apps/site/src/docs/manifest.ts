@@ -77,8 +77,8 @@ export const DOCS: DocPage[] = [
     title: "In-app feedback for React",
     seoTitle: "In-app feedback for React: feature requests and voting | YouAsked",
     description:
-      "Let people ask for features and vote inside your React app, with or without signing in: Vite, Remix, React Router or Create React App. Free for one app.",
-    lede: "Let people ask for features and vote inside your React app, made with Vite, Remix, React Router or Create React App.",
+      "Let people ask for features and vote inside your React app, with or without signing in: Vite, TanStack Start, Remix, React Router or Create React App. Free for one app.",
+    lede: "Let people ask for features and vote inside your React app, made with Vite, TanStack Start, Remix, React Router or Create React App.",
     platform: "react",
     howTo: true,
   },

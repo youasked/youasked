@@ -748,6 +748,26 @@ test("an Expo app's root goes inside the widget: where it's returned, or as a wh
   assert.equal(wrapRoot(done), done);
 });
 
+test("React apps that start with a router, TanStack Start's root, or a component of any name get the widget too", async () => {
+  const main = (/** @type {string} */ shown) => `import { createRoot } from 'react-dom/client'\n\ncreateRoot(document.getElementById('root')).render(${shown})\n`;
+  const app = async (/** @type {string} */ name, /** @type {Record<string, unknown>} */ files, deps = {}) => {
+    const dir = project(name, { "package.json": { dependencies: { react: "19", vite: "8", ...deps } }, ...files });
+    return { said: (await run(dir, ["init", "--yes", "--no-install"])).out, files: snapshot(dir) };
+  };
+  const router = await app("vite-router", { "src/main.jsx": main("<RouterProvider router={router} />") });
+  assert.match(router.files["src/main.jsx"], /import \{ FeatureRequests \} from '\.\/feature-requests'\n[\s\S]*render\(<FeatureRequests><RouterProvider router=\{router\} \/><\/FeatureRequests>\)/);
+  const own = await app("vite-own-name", { "src/main.jsx": main("\n  <StrictMode>\n    <Shell />\n  </StrictMode>,\n") });
+  assert.match(own.files["src/main.jsx"], /render\(\n  <FeatureRequests>\n    <StrictMode>\n      <Shell \/>\n    <\/StrictMode>\n  <\/FeatureRequests>,\n\)/);
+  const start = await app("tanstack-start", { "src/routes/__root.tsx": "export const Route = createRootRoute({ shellComponent: Document })\n\nfunction Document({ children }) {\n  return (\n    <html>\n      <body>\n        {children}\n        <Scripts />\n      </body>\n    </html>\n  )\n}\n" }, { "@tanstack/react-start": "1" });
+  assert.match(start.said, /Found TanStack Start/);
+  assert.match(start.files["src/routes/__root.tsx"], /<FeatureRequests>\{children\}<\/FeatureRequests>\n        <Scripts \/>/);
+  assert.match(start.files["src/components/feature-requests.tsx"], /import\.meta\.env\.VITE_YOUASKED_KEY \|\| "ya_pub_abc"/);
+  const two = main("<Main />") + main("<Admin />");
+  const unsure = await app("vite-two-roots", { "src/main.jsx": two });
+  assert.equal(unsure.files["src/main.jsx"], two);
+  assert.match(unsure.said, /Couldn't safely edit src\/main\.jsx/);
+});
+
 test("reads a tsconfig with comments, trailing commas and glob strings", () => {
   assert.deepEqual(parseJsonc('{ /* a */ "paths": { "@/*": ["./src/*"], }, // b\n "include": ["**/*.ts", "https://x"], }'), { paths: { "@/*": ["./src/*"] }, include: ["**/*.ts", "https://x"] });
 });

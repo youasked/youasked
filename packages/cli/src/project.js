@@ -62,7 +62,7 @@ export function detectProject(/** @type {string} */ cwd) {
     label = has("@remix-run/react") ? "Remix" : "React Router";
   } else if (has("vite") && has("react")) {
     kind = "vite";
-    label = "Vite + React";
+    label = has("@tanstack/react-start") ? "TanStack Start" : "Vite + React";
   } else if (has("react-scripts")) {
     kind = "cra";
     label = "React (Create React App)";

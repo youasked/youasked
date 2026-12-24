@@ -79,6 +79,31 @@ function closing(/** @type {string} */ code, /** @type {number} */ from) {
   return -1;
 }
 
+/** JSX on lines of its own between two parentheses, moved one level into <FeatureRequests>, or null for anything else. */
+function nest(/** @type {string} */ inner) {
+  const pad = /\n([ \t]*)\S/.exec(inner)?.[1];
+  const end = /** @type {RegExpExecArray} */ (/,?\s*$/.exec(inner))[0];
+  const jsx = inner.slice(0, inner.length - end.length);
+  if (pad === undefined || !/^\s*</.test(jsx) || !jsx.endsWith(">")) return null;
+  const eol = inner.includes("\r\n") ? "\r\n" : "\n";
+  const unit = pad.includes("\t") ? "\t" : "  ";
+  const deeper = jsx.replace(/^\s*?\n/, "").split(/\r?\n/).map((l) => (l.trim() ? unit + l : l)).join(eol);
+  return `${eol}${pad}<FeatureRequests>${eol}${deeper}${eol}${pad}</FeatureRequests>${end}`;
+}
+
+/** Wraps what a React app starts with, the JSX in `createRoot(…).render(…)`, or null unless there's exactly one. */
+export function wrapRendered(/** @type {string} */ code) {
+  if (code.includes("<FeatureRequests")) return code;
+  const calls = [...code.matchAll(/\.render\(\s*(?=<[A-Z>])/g)];
+  if (calls.length !== 1) return null;
+  const from = code.indexOf("(", calls[0].index);
+  const to = closing(code, from);
+  if (to < 0) return null;
+  const inner = code.slice(from + 1, to);
+  const wrapped = /^<[^\n]*>$/.test(inner) ? `<FeatureRequests>${inner}</FeatureRequests>` : nest(inner);
+  return wrapped === null ? null : code.slice(0, from + 1) + wrapped + code.slice(to);
+}
+
 /**
  * Wraps what a file's default component shows in <FeatureRequests>, or null when that component can't be found. One
  * `return ( … )` is wrapped where it stands. With several, the component moves into a new one that wraps it whole.
@@ -101,14 +126,8 @@ export function wrapRoot(/** @type {string} */ code) {
   if (one >= 0) {
     const from = code.indexOf("(", one);
     const to = closing(code, from);
-    const inner = code.slice(from + 1, to);
-    const pad = /\n([ \t]*)\S/.exec(inner)?.[1];
-    if (to > 0 && pad !== undefined && /^\s*</.test(inner) && />\s*$/.test(inner)) {
-      const eol = inner.includes("\r\n") ? "\r\n" : "\n";
-      const unit = pad.includes("\t") ? "\t" : "  ";
-      const deeper = inner.replace(/^\s*?\n/, "").trimEnd().split(/\r?\n/).map((l) => (l.trim() ? unit + l : l)).join(eol);
-      return `${code.slice(0, from + 1)}${eol}${pad}<FeatureRequests>${eol}${deeper}${eol}${pad}</FeatureRequests>${/\s*$/.exec(inner)?.[0]}${code.slice(to)}`;
-    }
+    const nested = to < 0 ? null : nest(code.slice(from + 1, to));
+    if (nested !== null) return code.slice(0, from + 1) + nested + code.slice(to);
   }
   const line = shown.length === 1 && !shown[0][1] ? /^([ \t]*)return[ \t]+(<.*>);?[ \t]*$/m.exec(code.slice(code.lastIndexOf("\n", open + shown[0].index) + 1)) : null;
   if (line?.index === 0) {

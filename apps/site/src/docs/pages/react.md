@@ -8,7 +8,7 @@ In the project root:
 run youasked init
 ```
 
-It detects Vite, Remix (and React Router) or Create React App, creates a free test app, writes the keys to `.env.local` (`.env` in Remix and React Router), installs `@youasked/react` and wraps `<App />` in `src/main.tsx` (or `<Outlet />` in Remix's `app/root.tsx`), in the colour of your main button. Skip to [check it works](#check).
+It recognises Vite, TanStack Start, Remix, React Router and Create React App, creates a free test app, writes the keys to `.env.local` (`.env` in Remix and React Router), installs `@youasked/react` and wraps your app where it starts, like `<App />` or `<RouterProvider />` in `src/main.tsx`. The widget comes in the colour of your main button. Skip to [check it works](#check).
 
 **No account, email or card.** It sends us your app's name, the kind of project and which tool ran it, and nothing about your code. The test app it makes answers on `localhost` only, until you open the link it prints and sign in. `--dry-run` shows every step and stops there, and `--keys-only` leaves your code alone.
 
@@ -63,7 +63,7 @@ createRoot(document.getElementById("root")!).render(
 );
 ```
 
-In Remix or React Router, wrap `<Outlet />` in `app/root.tsx` the same way.
+In Remix or React Router, wrap `<Outlet />` in `app/root.tsx` the same way. In TanStack Start, wrap `{children}` in `src/routes/__root.tsx`.
 
 ## Check it works {#check}
 

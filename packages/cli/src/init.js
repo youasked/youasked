@@ -5,7 +5,7 @@ import path from "node:path";
 import { DEFAULT_API, runBy, signup, checkPublicKey } from "./api.js";
 import { detectAuth } from "./auth.js";
 import { secretFor } from "./connect.js";
-import { addImport, editFile, mode, wrapRoot, writeNew } from "./files.js";
+import { addImport, editFile, mode, wrapRendered, wrapRoot, writeNew } from "./files.js";
 import { findLook, sources } from "./look.js";
 import { nameOf } from "./name.js";
 import { scriptTag } from "./pages.js";
@@ -538,32 +538,39 @@ function wireProvider(/** @type {Project} */ p, { key, entries, identity, api, l
   const floating = entries.includes("floating");
   const jsx = (/** @type {string} */ ts, /** @type {string} */ js) => (p.ts ? ts : js);
 
-  /** @type {{ host: string | null, dir: string, target: RegExp, hostHint: string }} */
+  /** @type {{ host: string | null, dir: string, targets: RegExp[], what: string, hostHint: string }} */
   let plan;
+  const children = /(?<=[>}]\s*)\{children\}(?=\s*[<{])/g; // {children} as JSX, with or without something beside it
   if (kind === "next-app") {
     plan = {
       host: firstExisting(cwd, ["app/layout.tsx", "app/layout.jsx", "app/layout.js", "src/app/layout.tsx", "src/app/layout.jsx", "src/app/layout.js"]),
       dir: p.src ? "src/components" : "components",
-      target: /(?<=[>}]\s*)\{children\}(?=\s*[<{])/g, // {children} as JSX, with or without something beside it
+      targets: [children],
+      what: "{children}",
       hostHint: "app/layout.tsx",
     };
   } else if (kind === "next-pages") {
     plan = {
       host: firstExisting(cwd, ["pages/_app.tsx", "pages/_app.jsx", "pages/_app.js", "src/pages/_app.tsx", "src/pages/_app.jsx", "src/pages/_app.js"]),
       dir: p.src ? "src/components" : "components",
-      target: /<Component\s+\{\.\.\.pageProps\}\s*\/>/g,
+      targets: [/<Component\s+\{\.\.\.pageProps\}\s*\/>/g],
+      what: "<Component {...pageProps} />",
       hostHint: "pages/_app.tsx",
     };
   } else if (kind === "remix") {
     plan = {
       host: firstExisting(cwd, ["app/root.tsx", "app/root.jsx", "app/root.js"]),
       dir: "app/components",
-      target: /<Outlet\s*\/>/g,
+      targets: [/<Outlet\s*\/>/g],
+      what: "<Outlet />",
       hostHint: "app/root.tsx",
     };
+  } else if (kind === "vite" && hasDependency(p, "@tanstack/react-start")) {
+    const host = firstExisting(cwd, ["src", "app"].flatMap((d) => ["tsx", "jsx"].map((e) => `${d}/routes/__root.${e}`)));
+    plan = { host, dir: `${host?.split("/")[0] ?? "src"}/components`, targets: [children], what: "{children}", hostHint: "src/routes/__root.tsx" };
   } else {
     const host = firstExisting(cwd, ["src/main.tsx", "src/main.jsx", "src/main.ts", "src/main.js", "src/index.tsx", "src/index.jsx", "src/index.js", "src/index.ts"]);
-    plan = { host, dir: host ? posix(path.dirname(host)) : "src", target: /<App\s*\/>/g, hostHint: kind === "react" ? "the file that starts your app" : "src/main.tsx" };
+    plan = { host, dir: host ? posix(path.dirname(host)) : "src", targets: [/<App\b[^<>]*\/>/g, /<RouterProvider\b[^<>]*\/>/g], what: "<App />", hostHint: kind === "react" ? "the file that starts your app" : "src/main.tsx" };
   }
 
   const ext = plan.host ? (/\.tsx?$/.test(plan.host) ? "tsx" : "jsx") : jsx("tsx", "jsx");
@@ -587,7 +594,7 @@ function wireProvider(/** @type {Project} */ p, { key, entries, identity, api, l
   const wrapLine = (/** @type {string} */ what) => `wrap ${what} in <FeatureRequests>`;
   const manualWrap = (/** @type {string} */ file) =>
     manual.push(
-      `In ${file}, import FeatureRequests from ${compRel.replace(/\.\w+$/, "")} and ${wrapLine(kind === "next-app" ? "{children}" : kind === "next-pages" ? "<Component />" : kind === "remix" ? "<Outlet />" : "<App />")}:\n\nimport { FeatureRequests } from "${specifierFor(plan.host ?? (kind === "react" ? "src/index.js" : plan.hostHint))}";\n\n<FeatureRequests>\n  ${kind === "next-app" ? "{children}" : kind === "next-pages" ? "<Component {...pageProps} />" : kind === "remix" ? "<Outlet />" : "<App />"}\n</FeatureRequests>`,
+      `In ${file}, import FeatureRequests from ${compRel.replace(/\.\w+$/, "")} and ${wrapLine(plan.what)}:\n\nimport { FeatureRequests } from "${specifierFor(plan.host ?? (kind === "react" ? "src/index.js" : plan.hostHint))}";\n\n<FeatureRequests>\n  ${plan.what}\n</FeatureRequests>`,
     );
   const specifierFor = (/** @type {string} */ host) => specifier(cwd, path.join(cwd, host), compRel.replace(/\.\w+$/, ""));
 
@@ -602,7 +609,8 @@ function wireProvider(/** @type {Project} */ p, { key, entries, identity, api, l
     plan.host,
     (code) => {
       if (code.includes("FeatureRequests")) return code;
-      const wrapped = wrapOnce(code, plan.target);
+      // One clear place, or else everything the app starts with.
+      const wrapped = plan.targets.map((t) => wrapOnce(code, t)).find((w) => w !== null) ?? (plan.what === "<App />" ? wrapRendered(code) : null);
       return wrapped === null ? null : addImport(wrapped, `import { FeatureRequests } from "${spec}";`);
     },
     changes,
