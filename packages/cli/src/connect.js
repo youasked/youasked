@@ -1,11 +1,11 @@
 // Connects this folder to an app: the browser asks, someone taps Connect, and the key lands in the project's env file.
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { DEFAULT_API } from "./api.js";
-import { detect, ensureIgnored, homeEnvFor, readEnv, shown, taggedKeys, upsertEnv } from "./project.js";
+import { detect, ensureIgnored, homeEnvFor, inGit, readEnv, shown, taggedKeys, upsertEnv } from "./project.js";
 import { bad, bold, cyan, dim, ok, say, warn } from "./ui.js";
 
 const SECRET = "YOUASKED_SECRET_KEY";
@@ -46,7 +46,7 @@ const page = (/** @type {string} */ title, /** @type {string} */ text) =>
  * @returns {Promise<string>} the secret key
  */
 export async function connect({ api, dashboard, cwd, file = ".env.local", publicKey, only = false, signal, from = "watch" }) {
-  if (spawnSync("git", ["ls-files", "--error-unmatch", file], { cwd, stdio: "ignore" }).status === 0) {
+  if (inGit(cwd, file)) {
     throw new Error(`${file} is committed to git here, so I won't save a key in it. Put ${SECRET} in an env file that git ignores.`);
   }
   const again = from === "init" ? `Run ${cyan("npx youasked connect")} when you're at this computer.` : "Run this again when you're ready.";

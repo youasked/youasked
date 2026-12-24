@@ -94,7 +94,18 @@ export function findLook(/** @type {import("./project.js").Project} */ p) {
   if ("daisyui" in deps) return { accent: "oklch(var(--p))", from: "DaisyUI's primary colour" };
   const linked = site && LINKED.find(([, re]) => files.some((f) => re.test(f.text)));
   if (linked) return { follows: `${linked[0]}'s main colour` };
-  return fromThemeObject(files, deps) ?? fromTailwind(p.cwd, files, css, deps, false) ?? fromCss(css, buttonClasses(files));
+  return (p.site?.id === "wordpress" && fromBlockTheme(p.cwd)) || (fromThemeObject(files, deps) ?? fromTailwind(p.cwd, files, css, deps, false) ?? fromCss(css, buttonClasses(files)));
+}
+
+/** WordPress block themes say in theme.json what buttons look like. The variable follows what's changed in the editor later. */
+function fromBlockTheme(/** @type {string} */ cwd) {
+  try {
+    const fill = JSON.parse(read(path.join(cwd, "theme.json"))).styles.elements.button.color.background;
+    const slug = /^var(?::preset\|color\||\(--wp--preset--color--)([a-z0-9-]+)\)?$/i.exec(fill)?.[1];
+    return slug ? { accent: `var(--wp--preset--color--${slug})`, from: "your theme's buttons" } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The same kits when a page links to them instead. @type {[string, RegExp][]} */

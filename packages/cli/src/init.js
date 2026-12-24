@@ -7,8 +7,9 @@ import { detectAuth } from "./auth.js";
 import { secretFor } from "./connect.js";
 import { addImport, editFile, mode, writeNew } from "./files.js";
 import { findLook } from "./look.js";
+import { nameOf } from "./name.js";
 import { scriptTag } from "./pages.js";
-import { appsBelow, detect, ensureIgnored, exists, firstExisting, hasDependency, homeEnvFor, installCommand, read, readEnv, serverWithoutPages, shown, taggedKeys, unrecognised, upsertEnv } from "./project.js";
+import { appsBelow, detect, ensureIgnored, exists, firstExisting, hasDependency, homeEnvFor, inGit, installCommand, read, readEnv, serverWithoutPages, shown, taggedKeys, unrecognised, upsertEnv } from "./project.js";
 import {
   AGENTS_MARKER,
   agentsSection,
@@ -27,16 +28,6 @@ import { addToSite, sayPolicy, wireWeb } from "./wire.js";
 /** @typedef {"floating" | "askbar" | "card" | "settings" | "page"} Entry */
 
 const posix = (/** @type {string} */ p) => p.split(path.sep).join("/");
-
-/** Turns "my-cool_app" / "@scope/my-app" into "My Cool App". */
-function niceName(/** @type {string | undefined} */ raw) {
-  const base = String(raw ?? "").replace(/^@[^/]+\//, "");
-  return base
-    .split(/[-_\s]+/)
-    .filter(Boolean)
-    .map((w) => w[0].toUpperCase() + w.slice(1))
-    .join(" ");
-}
 
 /**
  * @param {{ flags: Record<string, string | boolean>, cwd: string }} o
@@ -98,7 +89,7 @@ export async function init({ flags, cwd }) {
       ok("Using your existing app");
     } else {
       if (flags.name === true) throw new Error('Pass --name with a value, like --name "Plantpal".');
-      const name = typeof flags.name === "string" ? flags.name : await ask.text("App name?", niceName(project.pkg.name) || "My App");
+      const name = typeof flags.name === "string" ? flags.name : await ask.text("App name?", nameOf(project));
       if (dry) {
         say(`  Would create a free test app called ${bold(name)}. YouAsked gets that name, "${project.site?.id ?? project.kind}" and "${runBy()}", and nothing about your code.`);
         say(`  ${dim("No account, email or card. It answers on localhost only until somebody claims it.")}`);
@@ -111,6 +102,7 @@ export async function init({ flags, cwd }) {
         dashboardUrl = made.dashboardUrl || dashboardUrl;
         claimUrl = made.claimUrl || "";
         ok(`Created ${bold(name)}`);
+        if (yes && flags.name === undefined) say(`  ${dim("Your users see that name. You can change it in the dashboard.")}`);
       }
     }
 
@@ -146,6 +138,7 @@ export async function init({ flags, cwd }) {
           ok(`Wrote ${added.join(", ")} to ${bold(envFile)}${outside ? ", because anything in this folder ends up on your website" : ""}`);
         }
         if (kept.length) ok(`${kept.join(", ")} already in ${envFile}, left as is`);
+        if (added.length && envFile === ".env.local" && project.keyVar === "YOUASKED_KEY" && inGit(cwd, ".env")) say(`  ${dim("Not in .env, because that one is in your git.")}`);
         if (example && !copied) say(`  ${dim(`${envFile} is new and holds only these. What else this project needs is listed in ${example}.`)}`);
       } catch (err) {
         // A coding agent's sandbox may keep us out of the home folder. The widget works without this file.
@@ -154,7 +147,7 @@ export async function init({ flags, cwd }) {
         secretKey = "";
         warn(`Couldn't write to ${envFile}, so its secret key isn't saved. Nothing on your pages needs it. Make a new one in the dashboard if you ever do.`);
       }
-      if (!outside) {
+      if (!outside && !inGit(cwd, project.envFile)) {
         const ig = ensureIgnored(cwd, project.envFile);
         if (ig !== "already") {
           changes.push({ rel: ".gitignore", status: ig === "created" ? "created" : "modified" });
@@ -451,6 +444,10 @@ function setupKeys(/** @type {Project} */ p, /** @type {Record<string, string | 
       }
     }
   }
+  const comes = sec === undefined && (flags.secret !== undefined || (pub ?? flags.key) === undefined);
+  if (comes && envFile && inGit(p.cwd, envFile)) {
+    throw new Error(`${envFile} is in git here, so a secret key can't go in it. Take it out first with git rm --cached ${envFile}, then run this again.`);
+  }
   return { publicKey: pub ?? String(flags.key ?? ""), secretKey: sec ?? String(flags.secret ?? "") };
 }
 
@@ -719,5 +716,6 @@ function saySite(/** @type {Project} */ p, /** @type {string[]} */ manual) {
     const own = id === "wordpress" ? "php" : ["django", "rails", "laravel", "flask", "phoenix", "express", "php"].includes(id) ? id : "server-pages";
     manual.push(`If people sign in, say who they are in the same tag, signed by your server. Then their votes follow them and nobody can vote as someone else. The lines for ${p.label}: https://youasked.dev/docs/identity#${own}`);
   }
+  if (id === "wordpress") manual.push("Is the theme somebody else's? Its next update undoes this. Keep these lines in a child theme instead, or in a plugin that adds code to every page.");
   manual.push(`Want it inside a page or a menu too? These work anywhere on your pages:\n\n${ELEMENTS}`);
 }

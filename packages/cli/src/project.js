@@ -1,4 +1,5 @@
 // Looking at the project: what framework, which package manager, where files go.
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -105,12 +106,32 @@ export function detectProject(/** @type {string} */ cwd) {
   return { cwd, kind, label, pkg, ts, src, sdk, pm: detectPm(cwd, pkg), secretVar: "YOUASKED_SECRET_KEY", ...vars };
 }
 
+/** Is this file in git? Then .gitignore does nothing for it, and a secret written in it is no secret. */
+export const inGit = (/** @type {string} */ cwd, /** @type {string} */ file) => spawnSync("git", ["ls-files", "--error-unmatch", "--", file], { cwd, stdio: "ignore" }).status === 0;
+
 /**
- * What this folder is, whatever it's written in. Rails, Laravel and Django often keep a package.json for their styles or
- * a bit of Vue; what people see still comes from a template of theirs, so that's where the widget goes.
+ * Some projects have their .env in git and what's secret in .env.local: it's how Symfony does it. Our keys go there too
+ * then, unless they're in .env already.
+ */
+function withPrivateEnv(/** @type {Project} */ p) {
+  if (p.envFile === ".env" && !readEnv(path.join(p.cwd, ".env"))[p.keyVar] && (p.site?.id === "symfony" || inGit(p.cwd, ".env"))) p.envFile = ".env.local";
+  return p;
+}
+
+/**
+ * What this folder is, whatever it's written in, and where its keys go.
  * @returns {Project | null}
  */
 export function detect(/** @type {string} */ cwd) {
+  const p = recognise(cwd);
+  return p && withPrivateEnv(p);
+}
+
+/**
+ * Rails, Laravel and Django often keep a package.json for their styles or a bit of Vue; what people see still comes from
+ * a template of theirs, so that's where the widget goes.
+ */
+function recognise(/** @type {string} */ cwd) {
   const js = detectProject(cwd);
   if (js && !["unknown", "web", "vite", "cra", "react"].includes(js.kind)) return js;
   const site = detectSite(cwd, js?.pkg);
@@ -142,6 +163,9 @@ export function webEntry(/** @type {Project} */ p) {
   return src && /\.[cm]?[jt]sx?$/.test(src) && exists(path.join(p.cwd, src)) ? { file: src, how: "module" } : null;
 }
 
+/** Every WordPress theme starts its style.css with its name. */
+export const isTheme = (/** @type {string} */ css) => /^[ \t*]*Theme Name:/im.test(css);
+
 /**
  * Frameworks that write their own pages, first fit wins. `certain` ones are websites even before there's a page to see.
  * `skip` are folders with pages that aren't theirs to edit.
@@ -149,7 +173,7 @@ export function webEntry(/** @type {Project} */ p) {
  */
 const SITES = [
   { id: "extension", label: "a browser extension", certain: true, is: (d) => d.text("manifest.json").includes('"manifest_version"') },
-  { id: "wordpress", label: "WordPress", certain: true, skip: /^plugins$/, is: (d) => d.has("wp-config.php") || d.has("wp-content") || /^[ \t*]*Theme Name:/im.test(d.text("style.css")) },
+  { id: "wordpress", label: "WordPress", certain: true, skip: /plugins$/, is: (d) => ["wp-config.php", "wp-content", "web/wp-config.php"].some(d.has) || isTheme(d.text("style.css")) || d.list("themes").some((n) => isTheme(d.text(`themes/${n}/style.css`))) },
   { id: "laravel", label: "Laravel", certain: true, is: (d) => d.has("artisan") },
   { id: "django", label: "Django", certain: true, is: (d) => d.has("manage.py") },
   { id: "rails", label: "Rails", certain: true, is: (d) => d.has("config/routes.rb") || d.has("bin/rails") },
@@ -172,17 +196,19 @@ const SITES = [
   { id: "node", label: "Node", is: (d) => ["fastify", "koa", "hono", "@hapi/hapi", "ejs", "pug", "nunjucks", "handlebars"].some((n) => n in d.deps) },
 ];
 
-/** @typedef {{ names: string[], deps: Record<string, string>, has: (rel: string) => boolean, text: (rel: string) => string, python: () => string }} Folder */
+/** @typedef {{ names: string[], deps: Record<string, string>, has: (rel: string) => boolean, list: (rel: string) => string[], text: (rel: string) => string, python: () => string }} Folder */
 
 /** @returns {Folder} */
 function folder(/** @type {string} */ cwd, /** @type {any} */ pkg) {
-  /** @type {string[]} */
-  let names = [];
-  try {
-    names = fs.readdirSync(cwd);
-  } catch {
-    // Nothing we can read here, so nothing we can recognise.
-  }
+  // Nothing we can read is nothing we can recognise.
+  const list = (/** @type {string} */ rel) => {
+    try {
+      return fs.readdirSync(path.join(cwd, rel));
+    } catch {
+      return [];
+    }
+  };
+  const names = list("");
   const text = (/** @type {string} */ rel) => {
     try {
       return read(path.join(cwd, rel));
@@ -194,6 +220,7 @@ function folder(/** @type {string} */ cwd, /** @type {any} */ pkg) {
     names,
     deps: { ...pkg?.dependencies, ...pkg?.devDependencies },
     has: (rel) => exists(path.join(cwd, rel)),
+    list,
     text,
     python: () => names.filter((n) => /^(requirements.*\.txt|pyproject\.toml|Pipfile|setup\.py|(app|main|server|wsgi)\.py)$/.test(n)).map(text).join("\n"),
   };
@@ -319,11 +346,12 @@ export function detectNative(/** @type {string} */ cwd) {
   });
 }
 
-/** Any other folder, for `init --keys-only`: it makes the app and says what to paste. @returns {Project} */
-export const unrecognised = (/** @type {string} */ cwd) => ({
-  cwd, kind: "unknown", label: "", pkg: { name: path.basename(cwd) }, ts: false, src: false, sdk: "", pm: "npm",
-  envFile: ".env", keyVar: "YOUASKED_KEY", secretVar: "YOUASKED_SECRET_KEY", apiVar: "YOUASKED_API_URL", keyExpr: "", apiExpr: "",
-});
+/** Any other folder, for `init --keys-only`: it makes the app and says what to paste. */
+export const unrecognised = (/** @type {string} */ cwd) =>
+  withPrivateEnv({
+    cwd, kind: "unknown", label: "", pkg: { name: path.basename(cwd) }, ts: false, src: false, sdk: "", pm: "npm",
+    envFile: ".env", keyVar: "YOUASKED_KEY", secretVar: "YOUASKED_SECRET_KEY", apiVar: "YOUASKED_API_URL", keyExpr: "", apiExpr: "",
+  });
 
 /** First existing file out of the candidates (relative to cwd), or null. */
 export function firstExisting(/** @type {string} */ cwd, /** @type {string[]} */ candidates) {

@@ -2,20 +2,20 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DEFAULT_API, checkMode, checkSecretKey, roundTrip } from "./api.js";
-import { detect, exists, hasDependency, read, readEnv, savedClaimLink, shown, unrecognised } from "./project.js";
+import { detect, exists, hasDependency, inGit, read, readEnv, savedClaimLink, shown, unrecognised } from "./project.js";
 import { bad, bold, cyan, dim, ok, say, warn } from "./ui.js";
 import { findPolicy } from "./wire.js";
 
 /** Env values from the project's env files, then the real environment. A site carries its publishable key in its pages. */
 function loadKeys(/** @type {import("./project.js").Project} */ p, /** @type {string} */ written) {
-  const files = [".env.local", ".env", ".env.development.local", ".env.development", ...(p.envFile ? [p.envFile] : [])].map((f) => readEnv(path.resolve(p.cwd, f)));
-  const get = (/** @type {string} */ name) => process.env[name] || files.map((f) => f[name]).find(Boolean) || (name === p.keyVar ? written : "");
-  return { get };
+  const files = [".env.local", ".env", ".env.development.local", ".env.development", ...(p.envFile ? [p.envFile] : [])].map((f) => ({ f, env: readEnv(path.resolve(p.cwd, f)) }));
+  const get = (/** @type {string} */ name) => process.env[name] || files.map((x) => x.env[name]).find(Boolean) || (name === p.keyVar ? written : "");
+  return { get, leaked: files.find((x) => x.env[p.secretVar] && inGit(p.cwd, x.f))?.f ?? "" };
 }
 
 export async function doctor({ flags, cwd }) {
   const api = String(flags.api || process.env.YOUASKED_API_URL || DEFAULT_API).replace(/\/$/, "");
-  const p = detect(cwd) ?? (exists(path.join(cwd, ".env")) ? unrecognised(cwd) : null);
+  const p = detect(cwd) ?? ([".env", ".env.local"].some((f) => exists(path.join(cwd, f))) ? unrecognised(cwd) : null);
   say(`\n${bold("YouAsked doctor")}`);
   if (!p) {
     bad("Nothing here that I recognise. Run this in the root of your project.");
@@ -27,7 +27,7 @@ export async function doctor({ flags, cwd }) {
   const fail = (/** @type {string} */ m) => (failures++, bad(m));
 
   const wired = findWiring(p);
-  const { get } = loadKeys(p, wired?.key ?? "");
+  const { get, leaked } = loadKeys(p, wired?.key ?? "");
   const pub = get(p.keyVar);
   const sec = get(p.secretVar);
   const customApi = get(p.apiVar);
@@ -39,6 +39,7 @@ export async function doctor({ flags, cwd }) {
   else fail(`${p.keyVar} is missing. Run ${cyan("npx youasked init")}${p.envFile ? ` or add it to ${keysAt}` : ""}.`);
   if (inCode && wired?.key && pub && wired.key !== pub) fail(`${wired.file} has a different publishable key than ${keysAt}. Keep the one for this app.`);
 
+  if (leaked) fail(`${leaked} is in git, so everyone who can see your code has your secret key. Take it out with git rm --cached ${leaked}, then rotate the key in your dashboard's settings.`);
   if (sec.startsWith("ya_sec_")) ok(`${p.secretVar} is set`);
   else if (p.site?.served) say(`  ${dim("No secret key here, and these pages don't need one.")}`);
   else warn(`${p.secretVar} is not set. Signed-in users and your agent need it: ${cyan("npx youasked connect")} saves it.`);

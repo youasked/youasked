@@ -33,6 +33,7 @@ export function writeNew(/** @type {string} */ cwd, /** @type {string} */ rel, /
 export function editFile(/** @type {string} */ cwd, /** @type {string} */ rel, /** @type {(code: string) => string | null} */ edit, /** @type {Changes} */ changes) {
   const abs = path.join(cwd, rel);
   const before = read(abs);
+  if (before.includes("\ufffd")) return false; // Not UTF-8, so writing it back would spoil it.
   const after = edit(before);
   if (after === null) return false;
   if (after === before) {

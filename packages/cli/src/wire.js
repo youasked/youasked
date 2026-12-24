@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { addImport, editFile, mode, writeNew } from "./files.js";
 import { choosePages, findPages, scriptTag, tagPage, withTag } from "./pages.js";
-import { exists, read, webEntry } from "./project.js";
+import { exists, isTheme, read, webEntry } from "./project.js";
 import { bold, dim, green, ok, say, warn } from "./ui.js";
 
 /** @typedef {import("./project.js").Project} Project */
@@ -21,7 +21,6 @@ const LAYOUT = {
   phoenix: "usually root.html.heex, in your components/layouts folder",
   symfony: "usually templates/base.html.twig",
   aspnet: "usually Pages/Shared/_Layout.cshtml, or Components/App.razor. In those files, write the @ in the address twice",
-  wordpress: "your theme's footer.php. With a block theme, use a plugin that adds code to every page",
   jekyll: "usually _layouts/default.html",
   hugo: "layouts/baseof.html. If only your theme has one, copy it there first, so an update of the theme doesn't undo it",
   eleventy: "usually _includes/base.njk",
@@ -55,6 +54,8 @@ export function addToSite(/** @type {Project} */ p, /** @type {Omit<How, "accent
     say(`      ${green(`+ ${tag(done[0].rel)}`)}`);
     const without = rest.filter((x) => !x.tagged);
     if (without.length) say(`  ${dim(`${some(without.map((x) => x.rel))} ${without.length === 1 ? "is a page" : "are pages"} of ${without.length === 1 ? "its" : "their"} own, without it. Add the same line there if people should see it too.`)}`);
+  } else if (id === "wordpress" && !tagged.length) {
+    addToTheme(p, tag(""), changes, manual);
   } else if (!tagged.length) {
     const where = LAYOUT[id] ? `, ${LAYOUT[id]}` : "";
     const docs = rest.length ? ` I found ${some(rest.map((x) => x.rel), 8)}, and couldn't tell which one.` : "";
@@ -63,6 +64,24 @@ export function addToSite(/** @type {Project} */ p, /** @type {Omit<How, "accent
 }
 
 const NOTE = "// Feature requests: people ask and vote here, and hear when what they asked for ships. This key is made to be public.";
+
+/** Block themes have no page of their own to edit. WordPress runs this at the end of every page, whatever the theme. */
+const hook = (/** @type {string} */ tag) => `${NOTE}\nadd_action('wp_footer', function () { ?>\n  ${tag}\n<?php });\n`;
+
+function addToTheme(/** @type {Project} */ p, /** @type {string} */ tag, /** @type {Changes} */ changes, /** @type {string[]} */ manual) {
+  const dirs = ["", ...["wp-content/themes", "themes", "web/app/themes"].flatMap((d) => readDirs(path.join(p.cwd, d)).map((n) => `${d}/${n}/`))];
+  const themes = dirs.filter((d) => exists(path.join(p.cwd, d, "style.css")) && isTheme(read(path.join(p.cwd, d, "style.css"))));
+  const file = themes.length === 1 ? `${themes[0]}functions.php` : "";
+  /** The file goes on in PHP to its end, so the lines can follow. Anything printed after a last ?> would break the site. */
+  const add = (/** @type {string} */ code) => {
+    const php = code.trimEnd().replace(/\?>$/, "").trimEnd();
+    if (php.lastIndexOf("<?php") <= php.lastIndexOf("?>") || /^\s*namespace\b[^;]*\{/m.test(php)) return null;
+    return `${php}\n\n${hook(tag)}`.replace(/\r?\n/g, code.includes("\r\n") ? "\r\n" : "\n");
+  };
+  if (file && exists(path.join(p.cwd, file)) && editFile(p.cwd, file, add, changes)) return;
+  const which = themes.length > 1 ? ` I found ${some(themes.map((t) => path.posix.basename(t)))}, and couldn't tell which one is on.` : "";
+  manual.push(`Put this at the end of your theme's functions.php. It works with any theme.${which}\n\n${hook(tag)}`);
+}
 
 /** The call, in the style of the file it goes into. */
 function lines(/** @type {How} */ { key, accent, api }, like = "") {

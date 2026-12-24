@@ -12,6 +12,7 @@ import { detectAuth } from "../src/auth.js";
 import { canConnect } from "../src/connect.js";
 import { parseJsonc, wrapOnce } from "../src/init.js";
 import { findLook } from "../src/look.js";
+import { nameOf } from "../src/name.js";
 import { detect, detectProject } from "../src/project.js";
 
 const BIN = fileURLToPath(new URL("../bin/youasked.js", import.meta.url));
@@ -263,9 +264,11 @@ test("any website: one line in the page the others are built from, and nothing e
     const after = snapshot(dir);
     assert.equal(after[layout], tagged(before[layout]), name);
     const changed = Object.keys(after).filter((f) => after[f] !== before[f]);
-    assert.deepEqual(changed.sort(), [".claude/skills/youasked/SKILL.md", ".env", ".gitignore", layout].sort(), name);
-    assert.match(after[".env"], /claim_xyz\nYOUASKED_KEY=ya_pub_abc\nYOUASKED_SECRET_KEY=ya_sec_def\n/);
-    assert.match(after[".gitignore"], /^\.env$/m);
+    // Symfony's own .env goes in git, so what's secret goes in .env.local.
+    const env = name === "symfony" ? ".env.local" : ".env";
+    assert.deepEqual(changed.sort(), [".claude/skills/youasked/SKILL.md", env, ".gitignore", layout].sort(), name);
+    assert.match(after[env], /claim_xyz\nYOUASKED_KEY=ya_pub_abc\nYOUASKED_SECRET_KEY=ya_sec_def\n/);
+    assert.ok(after[".gitignore"].split("\n").includes(env));
     assert.doesNotMatch(after[".claude/skills/youasked/SKILL.md"], /React|FeatureRequests/);
     assert.doesNotMatch(out, /ya_sec_/);
     // Again: the same app, and not a second tag.
@@ -289,6 +292,87 @@ test("ASP.NET writes the @ twice, and WordPress keeps its keys out of the websit
   assert.match(out, /Found WordPress/);
   assert.ok(fs.readFileSync(path.join(wp, "footer.php"), "utf8").includes(TAG));
   assert.deepEqual(Object.keys(snapshot(wp)).sort(), ["footer.php", "functions.php", "style.css"]);
+});
+
+test("the app is called what the site calls itself, and a title that says little gives way to the folder", () => {
+  const titled = (/** @type {string} */ title, extra = "") => `<!doctype html><html><head>${extra}<title>${title}</title></head><body></body></html>`;
+  const php = { "index.php": "<?php include 'footer.php';", "footer.php": "</body></html>" };
+  /** @type {[string, Record<string, any>, string][]} */
+  const cases = [
+    ["name-shared", { "index.html": titled("Kopi &amp; Co: coffee, roasted on Tuesdays"), "order.html": titled("Order beans | Kopi &amp; Co"), "about/index.html": titled("Kopi &amp; Co – About us") }, "Kopi & Co"],
+    ["name-one", { "index.html": titled("Chordbox - Guitar chords you can hear") }, "Chordbox"],
+    ["public_html", { "index.html": titled("Home"), "a.html": titled("The best coffee in this town") }, "Public Html"],
+    ["name-meta", { "index.html": titled("Welcome", '<meta property="og:site_name" content="Tidal Pool">') }, "Tidal Pool"],
+    ["name-sentence", { "index.html": titled("The best coffee in this town") }, "Name Sentence"],
+    ["name-login", { "manage.py": "", "templates/base.html": titled("{% block title %}{% endblock %}"), "templates/accounts/login.html": titled("Sign in") }, "Name Login"],
+    ["name-django", { "manage.py": "", "templates/base.html": titled("{% block title %}{% endblock %} · Potluck") }, "Potluck"],
+    ["name-rails", { "config/routes.rb": "", "app/views/layouts/application.html.erb": titled('<%= content_for(:title) || "Trailmix" %>') }, "Trailmix"],
+    ["name-laravel", { artisan: "", "resources/views/app.blade.php": titled("{{ config('app.name', 'Laravel') }}") }, "Name Laravel"],
+    ["name-php", php, "Name Php"],
+    ["theme-folder", { "style.css": "/*\nTheme Name: Corner Shop\n*/", "functions.php": "" }, "Corner Shop"],
+    ["name-vite", { "package.json": { name: "frontend", dependencies: { vite: "8", react: "19" } }, "index.html": titled("Tally book") }, "Tally book"],
+    ["name-starter", { "package.json": { name: "my-tally", dependencies: { vite: "8", react: "19" } }, "index.html": titled("Vite + React") }, "My Tally"],
+  ];
+  for (const [dir, files, name] of cases) assert.equal(nameOf(/** @type {any} */ (detect(project(dir, files)))), name, dir);
+});
+
+test("a WordPress block theme gets it from its functions.php, however that file ends", async () => {
+  const css = "/*\nTheme Name: Corner Shop\n*/";
+  const fills = { version: 3, styles: { elements: { button: { color: { background: "var:preset|color|contrast" } } } } };
+  const hook = `add_action('wp_footer', function () { ?>\n  ${TAG} data-accent="var(--wp--preset--color--contrast)" data-api-url="${api}" defer></script>\n<?php });\n`;
+  const note = "// Feature requests: people ask and vote here, and hear when what they asked for ships. This key is made to be public.\n";
+  for (const [end, kept] of [["", ""], ["\n?>\n\n", ""], ["\n?><!-- html -->\n<?php shop();\n", "\n?><!-- html -->\n<?php shop();"]]) {
+    const dir = project(`site-blocks-${end.length}`, { "style.css": css, "theme.json": fills, "functions.php": `<?php\nadd_theme_support('x');${end}`, "templates/index.html": "<!-- wp:post-title /-->" });
+    const { code, out } = await run(dir, ["init", "--yes"]);
+    assert.equal(code, 0, out);
+    assert.equal(snapshot(dir)["functions.php"], `<?php\nadd_theme_support('x');${kept}\n\n${note}${hook}`);
+    assert.match(out, /its next update undoes this/i);
+    const was = snapshot(dir);
+    await run(dir, ["init", "--yes"]);
+    assert.ok(!calls.some((c) => c.url === "/v1/signup"));
+    assert.deepEqual(snapshot(dir), was);
+    assert.match((await run(dir, ["doctor"])).out, /The widget is in functions\.php/);
+  }
+  // Only the site knows which of two themes is on, and a file that ends in HTML can't just be added to.
+  const both = project("site-content", { "themes/one/style.css": css, "themes/one/functions.php": "<?php", "themes/two/style.css": css, "plugins/x/page.php": doc() });
+  const odd = project("site-odd", { "style.css": css, "functions.php": "<?php shop(); ?>\n<p>Hello</p>" });
+  for (const dir of [both, odd]) {
+    const before = snapshot(dir);
+    const { code, out } = await run(dir, ["init", "--yes"]);
+    assert.equal(code, 0, out);
+    assert.match(out, /Found WordPress/);
+    assert.match(out, /at the end of your theme's functions\.php/);
+    assert.equal(out.includes("I found one, two"), dir === both);
+    assert.deepEqual(snapshot(dir), before);
+  }
+});
+
+test("a secret key never goes in a file that git has", async () => {
+  const git = (dir, ...files) => { for (const args of [["init", "-q"], ["add", ...files]]) spawnSync("git", args, { cwd: dir }); };
+  const files = { "manage.py": "", "templates/base.html": doc(), ".env": "DEBUG=1\n" };
+  const dir = project("env-in-git", files);
+  git(dir, ".env");
+  const { code, out } = await run(dir, ["init", "--yes"]);
+  assert.equal(code, 0, out);
+  assert.match(out, /Not in \.env, because that one is in your git/);
+  assert.equal(snapshot(dir)[".env"], files[".env"]);
+  assert.match(snapshot(dir)[".env.local"], /^YOUASKED_SECRET_KEY=ya_sec_def$/m);
+  assert.match(snapshot(dir)[".gitignore"], /^\.env\.local$/m);
+  assert.equal((await run(dir, ["doctor", "--send"])).code, 0);
+  // Nowhere safe to put it: say so before making an app.
+  const none = project("env-none", next({ ".env.local": "A=1\n" }));
+  git(none, ".env.local");
+  const no = await run(none, ["init", "--yes"]);
+  assert.equal(no.code, 1);
+  assert.match(no.out, /git rm --cached \.env\.local/);
+  assert.deepEqual(calls, []);
+  // One that got in some other way.
+  const leaked = project("env-leaked", { ...files, ".env": "YOUASKED_KEY=ya_pub_abc\nYOUASKED_SECRET_KEY=ya_sec_def\n" });
+  git(leaked, ".env");
+  const checked = await run(leaked, ["doctor"]);
+  assert.equal(checked.code, 1);
+  assert.match(checked.out, /\.env is in git, so everyone who can see your code has your secret key/);
+  assert.doesNotMatch(checked.out, /ya_sec_/);
 });
 
 test("plain pages: every one of them, byte for byte, with the keys outside the folder", async () => {
