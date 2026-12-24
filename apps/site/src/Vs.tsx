@@ -1,12 +1,13 @@
-// "<tool> alternative" pages for Nolt, Upvoty, Frill, WishKit and Fider. Every competitor fact here was
-// read on the vendor's own site (or its GitHub repo) on VS_CHECKED, and each page lists its sources.
+// "<tool> alternative" pages for UserJot, Nolt, Upvoty, Frill, WishKit and Fider. Every competitor fact here
+// was read on the vendor's own site (or its GitHub repo) on VS_CHECKED, or on the page's own `checked` date,
+// and each page lists its sources.
 // Facts we couldn't confirm on the vendor's pages are left out rather than guessed.
 import type { ReactNode } from "react";
-import { Compare, Lists, OUR_PRICE, type Row } from "./Alternatives";
+import { CHECKED, CHECKED_ISO, Compare, Lists, OUR_PRICE, type Row } from "./Alternatives";
 import { Callout, PageHead, Prose } from "./Page";
 import { FaqList } from "./Sections";
 import type { Faq } from "./faq";
-import { PLANS } from "./plans-view";
+import { PLANS, money, price } from "./plans-view";
 
 import { VS_CHECKED, VS_CHECKED_ISO } from "./Compare";
 
@@ -26,7 +27,13 @@ export type Rival = {
   usBetter: ReactNode[];
   faq: Faq[];
   sources: [label: string, url: string][];
+  /** When this page's facts were checked, if later than VS_CHECKED. */
+  checked?: { text: string; iso: string };
+  /** A better answer than the shared one to "can I move my requests?". */
+  moving?: string;
 };
+
+export const checkedFor = (r: Rival) => r.checked ?? { text: VS_CHECKED, iso: VS_CHECKED_ISO };
 
 const US = {
   free: "Yes: 1 live app, unlimited users and votes, with a \u201cFeedback by YouAsked\u201d line",
@@ -46,10 +53,10 @@ const caveat = (
   </Callout>
 );
 
-const commonFaq = (name: string): Faq[] => [
+const commonFaq = ({ name, moving }: Rival): Faq[] => [
   {
     q: `Can I move my ${name} requests to YouAsked?`,
-    a: "YouAsked imports CSV files (and Canny and Featurebase exports) from the dashboard settings, with votes. Check whether your current tool can export a CSV first.",
+    a: moving ?? "YouAsked imports CSV files (and Canny and Featurebase exports) from the dashboard settings, with votes. Check whether your current tool can export a CSV first.",
   },
   {
     q: "Does YouAsked have a free plan?",
@@ -58,6 +65,72 @@ const commonFaq = (name: string): Faq[] => [
 ];
 
 export const RIVALS: Rival[] = [
+  {
+    slug: "userjot",
+    name: "UserJot",
+    title: "UserJot alternative: YouAsked vs UserJot free plans and pricing",
+    description:
+      "UserJot and YouAsked both have a free plan with unlimited users and posts. What each one includes, what the paid plans cost, and which suits a web or mobile app. Checked December 2026.",
+    lede: "UserJot is a feedback board, help center and live chat in one, with a generous free plan. YouAsked does one job, feature requests inside your app, on web, iOS and Android. Here is where each wins.",
+    short: [
+      "you want a public board, a help center and live chat in one place, or two of you need to sign in on the free plan.",
+      "your users are inside a web or mobile app, you want them to ask there, and you want your chat alerts, GitHub and webhooks without paying first.",
+    ],
+    rows: [
+      ["Free plan", "Yes: 2 boards, 2 admins, unlimited users and posts, 10 help articles, 100 answered chats a month", US.free],
+      ["Price", "Starter $39 a month, or $384 a year. Pro $119 a month, or $1,188 a year", OUR_PRICE],
+      ["What you are billed on", "Flat per workspace, no seat fees. Support chats answered past the plan's allowance cost $0.10 or $0.08 each", US.billing],
+      ["Where people ask", "A public board and an in-app web widget. A Swift SDK for iOS and macOS, in beta. Android, React Native and Flutter apps open the hosted board or use the API", US.platforms],
+      ["Knowing who asked", "The web widget takes a name and email on every plan. Insisting on a signature from your server, and signing people in through the Swift SDK, start on Starter", "Your server signs who the person is, on every plan and in every SDK, so nobody can vote as someone else"],
+      ["Telling people", "Emails authors, voters, commenters and followers at each status change, and a notifications bell in the widget", US.loop],
+      ["Chat and issue tools", "Slack, Discord, Linear and email to feedback: none on Free, one on Starter, all on Pro", US.hear],
+      ["API and agents", "REST API and an MCP server with 109 tools on every plan, 10 calls a minute on Free. Webhooks on Pro", US.dev],
+      ["Help center and live chat", "Both, with an AI agent that answers from your articles", "Neither"],
+      ["Hiding its badge", "On Pro", `On every paid plan, from ${money(price("solo", "month", false))} a month`],
+      ["Source code", "Hosted service", US.licence],
+    ],
+    pricing: (
+      <p>
+        Both let you start free and neither charges more as more people vote. The gap opens when you want something the free plan leaves out. On UserJot, connecting Slack or Linear starts at $39 a month, and
+        webhooks or hiding its badge need Pro at $119 a month. On YouAsked, alerts, GitHub and webhooks are free, and hiding the badge starts at {money(price("solo", "month", false))} a month. UserJot&rsquo;s paid plans
+        include unlimited admins; YouAsked&rsquo;s go from {PLANS.solo.members} to {PLANS.studio.members}.
+      </p>
+    ),
+    rivalBetter: [
+      "Two admins and two boards on the free plan, and unlimited admins on every paid one. YouAsked's free plan is one person and one app.",
+      "A help center and live chat with an AI agent, included from the free plan.",
+      "Voters get an email when a request is planned or in progress, not only when it ships.",
+      "An MCP server that also covers the help center, changelog and support chats.",
+      "Linear sync.",
+    ],
+    usBetter: [
+      "Native SDKs for iOS, Android and React Native, all on the same board as your website.",
+      "Telegram, Slack and Discord alerts, GitHub and signed webhooks on the free plan.",
+      "Your coding agent sets it up with one command, and “closes YA-12” in a commit tells everyone who asked.",
+      "Hiding the badge costs far less.",
+      "A server you can read and self-host for your own apps.",
+    ],
+    faq: [
+      {
+        q: "Which has the better free plan, UserJot or YouAsked?",
+        a: "Neither limits users, requests or votes, and both show a small credit line until you pay. UserJot's adds a second admin, a second board, a small help center and 100 answered chats a month. YouAsked's adds native iOS, Android and React Native SDKs, alerts in Telegram, Slack and Discord, GitHub and webhooks.",
+      },
+      {
+        q: "Is YouAsked a good UserJot alternative?",
+        a: "If feature requests are the job and your users are inside a web or mobile app, yes. If you also want a help center and live chat, or several people signing in for free, UserJot fits better.",
+      },
+    ],
+    moving: "Yes. UserJot exports your posts to a CSV file on every plan, and YouAsked imports CSV files from the dashboard settings, vote counts included.",
+    sources: [
+      ["UserJot pricing", "https://userjot.com/pricing"],
+      ["UserJot plans and limits", "https://feedback.userjot.com/help/articles/plans-and-pricing-guide"],
+      ["Identifying users", "https://feedback.userjot.com/help/articles/identify-users"],
+      ["Swift SDK", "https://feedback.userjot.com/help/articles/swift-sdk-overview"],
+      ["Emails to voters", "https://feedback.userjot.com/help/articles/notify-subscribers"],
+      ["MCP server", "https://feedback.userjot.com/help/articles/mcp-overview"],
+    ],
+    checked: { text: CHECKED, iso: CHECKED_ISO },
+  },
   {
     slug: "nolt",
     name: "Nolt",
@@ -126,14 +199,15 @@ export const RIVALS: Rival[] = [
       ["What you are billed on", "Flat. Unlimited boards and tracked users. 1 project on Power and Super, unlimited on Hyper", US.billing],
       ["Where people ask", "A public portal, and a floating, button or link widget on your website. No native mobile SDKs documented", US.platforms],
       ["Telling people", "Voters are notified by email and in-app when a post moves to Planned, In Progress or Shipped", US.loop],
+      ["Hiding its badge", "From Super, at $25 a month", `On every paid plan, from ${money(price("solo", "month", false))} a month`],
       ["Roadmap and changelog", "Public roadmap on every plan. Changelog from Super", "Public board, roadmap and changelog on every plan"],
       ["Integrations", "Slack, Teams, Intercom, HubSpot, Jira, Linear, Zapier and more, from Super", US.hear],
-      ["API and agents", "API on every plan. MCP server and webhooks on Hyper", US.dev],
+      ["API and agents", "API, webhooks and MCP server on Hyper only", US.dev],
     ],
     pricing: (
       <p>
-        Upvoty&rsquo;s entry plan costs more than YouAsked&rsquo;s Solo but covers unlimited boards. The features developers tend to want, the changelog and integrations, start on Super at $25,
-        and MCP and webhooks on Hyper at $49. On YouAsked those are on every plan.
+        Upvoty&rsquo;s entry plan costs more than YouAsked&rsquo;s Solo but covers unlimited boards. The features developers tend to want start higher up: the changelog and integrations on Super at $25,
+        and the API, webhooks and MCP on Hyper at $49. On YouAsked those are on every plan.
       </p>
     ),
     rivalBetter: [
@@ -159,6 +233,7 @@ export const RIVALS: Rival[] = [
       ["Upvoty voter notifications", "https://upvoty.com/features/auto-notify-voters"],
       ["Upvoty integrations", "https://upvoty.com/features/integrations"],
     ],
+    checked: { text: CHECKED, iso: CHECKED_ISO },
   },
   {
     slug: "frill",
@@ -224,7 +299,7 @@ export const RIVALS: Rival[] = [
       "your app is also on Android or the web, you support iOS 15, or you want GitHub, Telegram and an agent that can ship.",
     ],
     rows: [
-      ["Free plan", "Yes: 1 project, 5 feature requests, 5 chat conversations", US.free],
+      ["Free plan", "Yes: 1 project. Shows you the first 5 requests and 5 chat conversations", US.free],
       ["Price", "Premium $15 a month ($12.50 billed yearly), Enterprise $39 a month ($32.50 billed yearly)", OUR_PRICE],
       ["What you are billed on", "Flat. Premium has 2 projects and unlimited requests, Enterprise unlimited projects", US.billing],
       ["Apple platforms", "Native SwiftUI SDK: iOS 16+, macOS 13+, visionOS, watchOS 10+ and tvOS 17+. SwiftUI only from version 5", "Native SwiftUI SDK for iOS 15+. iOS only"],
@@ -320,7 +395,7 @@ export const RIVALS: Rival[] = [
 ];
 
 export const rivalPath = (r: Rival) => `/alternatives/${r.slug}`;
-export const rivalFaq = (r: Rival) => [...r.faq, ...commonFaq(r.name)];
+export const rivalFaq = (r: Rival) => [...r.faq, ...commonFaq(r)];
 
 export function RivalPage({ rival: r }: { rival: Rival }) {
   return (
@@ -329,7 +404,7 @@ export function RivalPage({ rival: r }: { rival: Rival }) {
       <div className="wrap narrow-doc">
         <Prose>
           <p className="fine">
-            Last checked: <time dateTime={VS_CHECKED_ISO}>{VS_CHECKED}</time>, on {r.name}&rsquo;s own pages (listed under Sources). Prices change, so check them before you decide.
+            Last checked: <time dateTime={checkedFor(r).iso}>{checkedFor(r).text}</time>, on {r.name}&rsquo;s own pages (listed under Sources). Prices change, so check them before you decide.
           </p>
           <h2>The short version</h2>
           <ul>

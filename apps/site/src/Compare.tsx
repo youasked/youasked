@@ -8,10 +8,11 @@ export const VS_CHECKED_ISO = "2026-12-12";
 export type Comparison = { name: string; href: string; line: string };
 
 export const COMPARISONS: Comparison[] = [
+  { name: "UserJot", href: "/alternatives/userjot", line: "Both are free to start. YouAsked adds Android and React Native, and free alerts, GitHub and webhooks." },
   { name: "Canny", href: "/alternatives/canny", line: "Canny prices by tracked users. YouAsked is one flat price." },
   { name: "Featurebase", href: "/vs/featurebase", line: "Featurebase prices per seat and per AI resolution. YouAsked is flat." },
   { name: "Nolt", href: "/alternatives/nolt", line: "Nolt is a web board from $29 a month billed yearly. YouAsked lives in your app." },
-  { name: "Upvoty", href: "/alternatives/upvoty", line: "Upvoty keeps webhooks and MCP for its top plan. YouAsked has them on every plan." },
+  { name: "Upvoty", href: "/alternatives/upvoty", line: "Upvoty keeps its API, webhooks and MCP for the top plan. YouAsked has them on every plan." },
   { name: "Frill", href: "/alternatives/frill", line: "Frill adds surveys and announcements on the web. YouAsked is in-app, web and mobile." },
   { name: "WishKit", href: "/alternatives/wishkit", line: "WishKit is SwiftUI for Apple platforms. YouAsked covers iOS, Android and web." },
   { name: "Fider", href: "/alternatives/fider", line: "Fider is AGPL open source to self-host. YouAsked is source-available, with in-app SDKs." },

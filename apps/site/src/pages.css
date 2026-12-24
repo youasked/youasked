@@ -144,6 +144,23 @@
 .tbl-vs thead th:last-child, .tbl-vs tbody td:last-child { background: rgba(43, 75, 238, 0.04); }
 .tbl .us-row > * { background: rgba(43, 75, 238, 0.05); }
 @media (max-width: 600px) { .tbl th, .tbl td { padding: 11px 14px; } }
+/* Free plans side by side: a table on a wide screen, one block per tool on a phone. */
+.tbl-free { font-size: 14.5px; min-width: 0; }
+.tbl-free tbody th { width: 14%; font: 600 16px var(--display); }
+.tbl-free tbody th a { color: inherit; }
+.tbl-free thead th { white-space: nowrap; }
+@media (max-width: 760px) {
+  .tbl-free, .tbl-free tbody, .tbl-free tr, .tbl-free th, .tbl-free td { display: block; width: auto; }
+  .tbl-free thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tbl-free tbody tr { padding: 18px 18px 16px; border-bottom: 1px solid var(--line); }
+  .tbl-free tbody tr:last-child { border-bottom: 0; }
+  .tbl-free tbody th { width: auto; padding: 0 0 8px; border: 0; font-size: 20px; letter-spacing: -0.02em; }
+  .tbl-free tbody td { padding: 0; border: 0; font-size: 15.5px; }
+  .tbl-free tbody td + td { margin-top: 10px; }
+  .tbl-free tbody td::before { content: attr(data-l); display: block; font-size: 13px; font-weight: 600; color: var(--ink); }
+  .tbl-free .us-row > * { background: none; }
+  .tbl-free tr.us-row { background: rgba(43, 75, 238, 0.05); }
+}
 
 .vs-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 1.6em 0; }
 .vs-card { padding: 22px 24px; border-radius: 24px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }

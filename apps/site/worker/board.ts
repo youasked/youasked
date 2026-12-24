@@ -206,6 +206,8 @@ ${content}
     title: `${heading} | YouAsked`,
     description: description.slice(0, 300),
     canonical,
+    // Nothing on it yet, so nothing for a searcher. It is let in with the first request.
+    noindex: c.requests === 0,
     image: `${site}/og.png`,
     jsonLd: [
       { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: crumbs },

@@ -1,7 +1,9 @@
 // Bundle with esbuild, run with node --test. Real headers, copied from what browsers and assistants send.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { DOCS, docPath } from "../src/docs/manifest";
 import { isTeam, markdownPath, pageName, reader, source } from "../worker/count";
+import { moved } from "../worker/moved";
 
 const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
 const browser = (extra: Record<string, string> = {}) => ({ "user-agent": CHROME, "sec-fetch-mode": "navigate", "sec-fetch-dest": "document", "sec-fetch-site": "none", ...extra });
@@ -66,4 +68,20 @@ test("assistants that ask for Markdown, and docs opened with curl, get the Markd
   assert.equal(markdownPath(curl, "/"), null, "a link checker still sees the home page");
   assert.equal(markdownPath(new Headers({ ...browser(), accept: "text/html,application/xhtml+xml,*/*;q=0.8" }), "/install"), null);
   assert.equal(markdownPath(new Headers({ "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1)", accept: "text/html,*/*" }), "/install"), null, "search engines see what people see");
+});
+
+test("guessed addresses land on a page that exists", () => {
+  assert.equal(moved("/docs/install"), "/install");
+  assert.equal(moved("/docs/install/"), "/install");
+  assert.equal(moved("/docs/install.md"), "/install.md");
+  assert.equal(moved("/docs/quickstart.md"), "/docs.md");
+  assert.equal(moved("/docs/guides/close-the-loop-with-commits"), "/guides/close-the-loop-with-commits");
+  assert.equal(moved("/Contact"), "/support");
+  assert.equal(moved("/docs/nextjs"), null, "a real page is never sent elsewhere");
+  assert.equal(moved("/some-app"), null, "a public board isn't either");
+  const real = new Set([...DOCS.map((d) => docPath(d.slug)), "/mcp", "/pricing", "/support", "/terms", "/alternatives"]);
+  for (const guess of ["/docs/setup", "/docs/mcp", "/docs/swift", "/docs/kotlin", "/docs/vue", "/docs/slack", "/api", "/about", "/legal", "/compare"]) {
+    assert.ok(real.has(moved(guess)!), `${guess} goes to ${moved(guess)}`);
+    assert.ok(!real.has(guess), `${guess} isn't a page itself`);
+  }
 });

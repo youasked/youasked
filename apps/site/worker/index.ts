@@ -4,6 +4,7 @@
 //  - draw share cards (/og/<slug>/<n>.png).
 import { boardPage, shell, shippedPage, type BoardApp, type Req, type Tab } from "./board";
 import { isTeam, markdownPath, pageName, reader, source } from "./count";
+import { moved } from "./moved";
 import { renderCard } from "./og";
 
 type Env = {
@@ -183,6 +184,9 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
       // A real file or prerendered page wins.
       const asset = varied(await env.ASSETS.fetch(request));
       if (asset.status !== 404) return asset;
+
+      const to = moved(url.pathname);
+      if (to) return Response.redirect(`${url.origin}${to}${url.search}`, 301);
 
       const m = BOARD.exec(url.pathname);
       if (m) {

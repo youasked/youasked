@@ -115,11 +115,13 @@ async function boardApp(c: { env: Env; req: { param(k: string): string } }, requ
   return row as AppRow;
 }
 
-// Every public board, for the sitemap.
+// Every public board that has something on it, for the sitemap. An empty board is no use to a searcher.
 pub.get("/apps", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT a.slug, a.name, COALESCE((SELECT MAX(updated_at) FROM requests r WHERE r.app_id = a.id), a.created_at) AS updated_at
-     FROM apps a WHERE a.public_board = 1 AND a.private_mode = 0 AND a.slug IS NOT NULL ORDER BY a.created_at LIMIT 2000`,
+     FROM apps a WHERE a.public_board = 1 AND a.private_mode = 0 AND a.slug IS NOT NULL
+       AND EXISTS (SELECT 1 FROM requests r WHERE r.app_id = a.id AND r.private = 0 AND r.status IN ('open','planned','in_progress','shipped'))
+     ORDER BY a.created_at LIMIT 2000`,
   ).all<{ slug: string; name: string; updated_at: number }>();
   return c.json({ apps: results.map((a) => ({ slug: a.slug, name: a.name, updatedAt: a.updated_at })) });
 });

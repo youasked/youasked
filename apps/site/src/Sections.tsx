@@ -188,7 +188,8 @@ const FOOT_GROUPS: { title: string; links: [string, string][] }[] = [
   {
     title: "Compare",
     links: [
-      ["All alternatives", "/alternatives"],
+      ["Free plans compared", "/alternatives"],
+      ["UserJot alternative", "/alternatives/userjot"],
       ["Canny alternative", "/alternatives/canny"],
       ["YouAsked vs Featurebase", "/vs/featurebase"],
     ],

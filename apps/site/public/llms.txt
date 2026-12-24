@@ -43,7 +43,8 @@ Every docs page also has a Markdown twin: add `.md` to its URL (https://youasked
 
 ## Pricing and comparisons
 - [Pricing](https://youasked.dev/pricing)
-- [Alternatives](https://youasked.dev/alternatives), [vs Canny](https://youasked.dev/alternatives/canny), [vs Featurebase](https://youasked.dev/vs/featurebase)
+- [Feature request tools compared](https://youasked.dev/alternatives): the free plans and first paid prices of Canny, UserJot, Featurebase, Quackback, Sleekplan, WishKit and Fider next to ours, and when to pick one of them instead.
+- One at a time: [UserJot](https://youasked.dev/alternatives/userjot), [Canny](https://youasked.dev/alternatives/canny), [Featurebase](https://youasked.dev/vs/featurebase)
 - [Changelog](https://youasked.dev/changelog)
 
 ## What it does
