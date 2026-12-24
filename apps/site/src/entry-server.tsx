@@ -34,7 +34,7 @@ export function pagesFor(dates: Record<string, string>) {
 export const markdownPages = DOCS_ORDERED.map((page) => ({
   file: docMdPath(page.slug).slice(1),
   path: docPath(page.slug),
-  text: Docs.markdownTwin(Docs.sourceFor(page), { title: page.title, lede: page.lede, url: `${SITE}${docPath(page.slug)}` }),
+  text: Docs.markdownTwin(Docs.sourceFor(page), page, `${SITE}${docPath(page.slug)}`),
 }));
 
 export function render(path: string) {

@@ -7,3 +7,4 @@ declare type R2Bucket = unknown;
 declare type Ai = unknown;
 declare type VectorizeIndex = unknown;
 declare type SendEmail = unknown;
+declare type ImagesBinding = unknown;

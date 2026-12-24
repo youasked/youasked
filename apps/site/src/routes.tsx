@@ -318,7 +318,7 @@ export function jsonLdFor(route: Route): object[] {
           description: doc.lede,
           totalTime: "PT5M",
           step: docs.tocFor(source)
-            .filter((t) => t.depth === 2)
+            .filter((t) => t.depth === 2 && t.id !== "questions" && t.id !== "next")
             .map((t, i) => ({ "@type": "HowToStep", position: i + 1, name: t.text, url: `${abs(route.path)}#${t.id}` })),
         });
       }

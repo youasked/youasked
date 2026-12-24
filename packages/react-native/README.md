@@ -1,6 +1,6 @@
 # @youasked/react-native
 
-A feature request and feedback widget for React Native and Expo, as a real native bottom sheet. People ask for features and vote without leaving the app, you hear about it on your phone, and everyone who asked is told when it ships.
+In-app feedback for React Native and Expo, in a native bottom sheet, not a WebView. People ask for features and vote inside your app, without making an account. You hear about it on your phone, and everyone who asked is told when it ships. Free for one app, with unlimited users.
 
 Site: https://youasked.dev
 
@@ -12,7 +12,7 @@ Site: https://youasked.dev
 
 ## Quick start: Expo
 
-`npx youasked init` does all of this for you: it makes a free test app (no account, email or card), saves the key, installs the package and writes the wrapper. By hand:
+`npx youasked init` does all of this for you: it makes a free test app (no account, email or card), saves the key, installs the package and wraps your root layout. By hand:
 
 ```sh
 npx expo install @youasked/react-native @react-native-async-storage/async-storage expo-haptics

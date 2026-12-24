@@ -1,3 +1,5 @@
+It's a round button in your app, a row in your settings or a page of its own, whichever you like. People tap it to ask for something, or to vote for what someone else already asked for, and they don't need an account. You hear about it in Telegram, Slack, Discord or your dashboard. When you ship it, everyone who asked is told inside your app. One app is free, with unlimited users and votes.
+
 ## Set it up with one command {#init}
 
 In the project root:
@@ -227,6 +229,44 @@ export function FeatureRequests({ children }: { children: ReactNode }) {
 ```
 
 Set `YOUASKED_SECRET_KEY` where you deploy too, or everyone stays anonymous there. Signed-out visitors get a 401, `identity` becomes `null` and they carry on anonymously. Emails, other auth libraries and native apps are on the [identity](/docs/identity) page.
+
+## Questions people ask {#questions}
+
+### Can people vote without signing in? {#without-sign-in}
+
+Yes. Each browser gets its own random id, so people can ask and vote straight away, one vote per request. If they sign in to your app, [sign their id](#identity) and their requests and votes follow them to their other devices.
+
+### Can it be a page instead of a button? {#own-page}
+
+Yes. `<FeatureBoard />` is the whole thing, inline. With `trigger="none"` on `<YouAsked>`, the round button goes away:
+
+```tsx title="app/feedback/page.tsx"
+import { FeatureBoard } from "@youasked/react";
+
+export default function Feedback() {
+  return <FeatureBoard start="board" />;
+}
+```
+
+### Does it slow my app down? {#size}
+
+Hardly. It adds about 33 KB of JavaScript (gzipped) and makes one small request when your app opens. The list loads when someone opens it. Your pages stay server components, because the provider only passes them through as `children`.
+
+### Can I read requests before everyone sees them? {#approve}
+
+Yes. In your app's settings, turn on **Approve requests before they're public**. Spam is turned away and text that looks off waits for you, even with that switched off. In [private mode](/docs/private-mode) people only ever see their own requests.
+
+### Can people report bugs with it too? {#bugs}
+
+Yes. They can write what went wrong, mark the spot on a screenshot, and read your answer right there. It doesn't collect crashes or error logs, so keep something like Sentry for those.
+
+### What does it cost? {#cost}
+
+One live app is free for good, with unlimited users, requests and votes. It shows a small "Feedback by YouAsked" line, and you're the only one in the dashboard. [Paid plans](/pricing) take the line away and add more apps and teammates.
+
+### Couldn't I build this myself? {#build-it}
+
+The basics, yes: two tables and a page, and [we give you the code](/guides/feature-requests-for-vibe-coded-apps#build-it-yourself). What takes longer is telling each person when theirs ships, spotting two requests that mean the same thing, replies, alerts, and doing it all again for your phone app.
 
 ## Next steps {#next}
 

@@ -213,7 +213,7 @@ export function DocPageView({ page, children }: { page: DocPage; children?: Reac
   const path = docPath(page.slug);
   const toc = tocFor(source);
   const active = useActiveHeading(toc.map((t) => t.id));
-  const markdown = markdownTwin(source, { title: page.title, lede: page.lede, url: `${SITE}${path}` });
+  const markdown = markdownTwin(source, page, `${SITE}${path}`);
 
   // Links to the old single-page docs (/docs#react-native) land on the page that has that section now.
   useEffect(() => {

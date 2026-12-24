@@ -37,13 +37,14 @@ To look before creating anything, add `<YouAsked>` without a key: on localhost i
 
 Every docs page also has a Markdown twin: add `.md` to its URL (https://youasked.dev/docs/nextjs.md).
 
-## Quickstarts
+## In-app feedback and feature voting, by platform
+Each page covers setup, where the button goes, signing people in, and the questions people ask (voting without an account, privacy answers for the app stores, approving posts first, cost).
 - [Docs home](https://youasked.dev/docs): pick a platform, one-command setup (`npx youasked init`), example apps.
-- [Next.js](https://youasked.dev/docs/nextjs): App Router and Pages Router, `app/layout.tsx` wrap, identity route.
+- [Next.js](https://youasked.dev/docs/nextjs): App Router and Pages Router, the root layout, the sign-in route.
 - [React](https://youasked.dev/docs/react): Vite, Remix, React Router, Create React App.
-- [Expo](https://youasked.dev/docs/expo): Expo Router, works in Expo Go.
-- [React Native](https://youasked.dev/docs/react-native): bare React Native CLI.
-- [iOS (SwiftUI)](https://youasked.dev/docs/ios): Swift package, iOS 15+.
+- [Expo](https://youasked.dev/docs/expo): Expo Router, native views rather than a WebView, works in Expo Go.
+- [React Native](https://youasked.dev/docs/react-native): bare React Native CLI, native views, nothing to link.
+- [iOS (SwiftUI)](https://youasked.dev/docs/ios): Swift package, iOS 15+, SwiftUI and UIKit apps.
 - [Android (Jetpack Compose)](https://youasked.dev/docs/android): JitPack, Android 7 (API 24)+.
 - [Any website](https://youasked.dev/docs/web): one command or one script tag for Django, Rails, Laravel, PHP, WordPress and plain HTML; `@youasked/js` for Vue, Nuxt, Svelte, Angular, Astro.
 

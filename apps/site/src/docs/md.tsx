@@ -11,6 +11,7 @@ import { Fragment, type ReactNode } from "react";
 import { marked, type Token, type Tokens } from "marked";
 import { Code, PmCode, type Lang } from "../Code";
 import { Callout } from "../Page";
+import { DOCS, docPath, type DocPage } from "./manifest";
 
 export type TocItem = { id: string; text: string; depth: 2 | 3 };
 
@@ -229,7 +230,10 @@ export const stepsFor = (source: string) => tocFor(source).filter((t) => t.depth
  * The page as a standalone Markdown document: title, summary and canonical URL on top, `pm` blocks
  * turned into plain npm commands, heading ids dropped.
  */
-export function markdownTwin(source: string, page: { title: string; lede: string; url: string }) {
+export function markdownTwin(source: string, page: DocPage, url: string) {
+  const home = new URL(url).origin;
+  // The docs home has tiles for these, which aren't part of its Markdown.
+  const platforms = page.slug ? "" : `## Pick your platform\n\n${DOCS.filter((d) => d.group === "SDKs").map((d) => `- [${d.nav}](${home}${docPath(d.slug)}.md): ${d.lede}`).join("\n")}\n\n`;
   const body = source
     .replace(/```pm\n([\s\S]*?)```/g, (_, text: string) => {
       const p = parsePm(text.replace(/\n$/, ""));
@@ -239,7 +243,7 @@ export function markdownTwin(source: string, page: { title: string; lede: string
     .replace(/```(\w+)\s+title="([^"]*)"/g, "```$1 title=\"$2\"")
     .replace(/^(#{2,4} .*?)[ \t]*\{#[a-z0-9-]+\}[ \t]*$/gm, "$1")
     // Read on its own, a page needs whole links, and links within it have lost their targets.
-    .replace(/\]\(\/(?!\/)/g, `](${new URL(page.url).origin}/`)
+    .replace(/\]\(\/(?!\/)/g, `](${home}/`)
     .replace(/\[([^\]]+)\]\(#[^)]*\)/g, "$1");
-  return `# ${page.title}\n\n> ${page.lede}\n\nSource: ${page.url}\n\n${body.trim()}\n`;
+  return `# ${page.title}\n\n> ${page.lede}\n\nSource: ${url}\n\n${platforms}${body.trim()}\n`;
 }

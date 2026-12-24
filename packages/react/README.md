@@ -1,6 +1,6 @@
 # @youasked/react
 
-A feature request widget for React and Next.js. People ask for features and vote without leaving your app, you hear about it on your phone, and everyone who asked is told when it ships.
+In-app feedback for React and Next.js. People ask for features and vote inside your app, without making an account. You hear about it on your phone, and everyone who asked is told when it ships. Free for one app, with unlimited users.
 
 Site and live demo: https://youasked.dev. Docs: https://youasked.dev/docs
 

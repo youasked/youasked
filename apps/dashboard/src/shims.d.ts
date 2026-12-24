@@ -4,3 +4,4 @@ declare type R2Bucket = any;
 declare type Ai = any;
 declare type VectorizeIndex = any;
 declare type SendEmail = any;
+declare type ImagesBinding = any;

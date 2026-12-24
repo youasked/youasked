@@ -1,6 +1,6 @@
 # YouAsked for iOS
 
-Feature requests your users can vote on, built into your iOS app as a real native sheet. People ask and vote without leaving the app, you hear about it on your phone, and everyone who asked is told when it ships.
+In-app feedback for iOS, in a native SwiftUI sheet. People ask for features and vote inside your app, without making an account. You hear about it on your phone, and everyone who asked is told when it ships. Free for one app, with unlimited users.
 
 Site: https://youasked.dev
 

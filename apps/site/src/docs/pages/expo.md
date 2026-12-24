@@ -1,3 +1,5 @@
+It's a round button in your app, a row in your settings or a screen of its own, whichever suits it. People tap it to ask for something, or to vote for what someone else already asked for, and they don't need an account. You hear about it in Telegram, Slack, Discord or your dashboard. When you ship it, everyone who asked is told inside your app. One app is free, with unlimited users and votes.
+
 ## Set it up with one command {#init}
 
 In the project root:
@@ -86,6 +88,41 @@ Sign each user's id on your server, never in the app, and pass the result in:
 ```
 
 The server side and the fetch are on the [identity](/docs/identity#react-native) page.
+
+## Questions people ask {#questions}
+
+### Is it a WebView? {#webview}
+
+No. It's drawn with React Native's own views: a sheet people can swipe away, that follows the phone's light or dark setting.
+
+### Do I need a new build? {#new-build}
+
+Not for the package itself. It has no native code, so it runs in Expo Go and in the development build you already have. The two optional helpers do have native code: Expo Go includes them, and a development build needs them built in once.
+
+### Can people vote without signing in? {#without-sign-in}
+
+Yes. Each install gets its own random id, so people can ask and vote straight away, one vote per request. If they sign in to your app, [sign their id](#identity) and their requests and votes follow them to their other devices.
+
+### What do I answer in the App Store's and Google Play's privacy questions? {#store-privacy}
+
+It sends what people write, an id (a random one per install, or yours if you [sign people in](#identity)), and your app's version, the system version and the phone model, so you know what a problem happened on. None of it is for tracking or ads.
+
+| | App Store Connect | Google Play |
+|---|---|---|
+| What people write | Other User Content | Other user-generated content |
+| The id | User ID | Device or other IDs, and User IDs if you sign people in |
+| Version and phone model | Other Diagnostic Data | Diagnostics |
+| Only if you pass them | Name, Email Address, Photos or Videos | Name, Email address, Photos |
+
+In both, the purpose is App functionality.
+
+### Can I read requests before everyone sees them? {#approve}
+
+Yes. In your app's settings, turn on **Approve requests before they're public**. Spam is turned away and text that looks off waits for you, even with that switched off. In [private mode](/docs/private-mode) people only ever see their own requests.
+
+### What does it cost? {#cost}
+
+One live app is free for good, with unlimited users, requests and votes. It shows a small "Feedback by YouAsked" line, and you're the only one in the dashboard. [Paid plans](/pricing) take the line away and add more apps and teammates.
 
 ## Next steps {#next}
 

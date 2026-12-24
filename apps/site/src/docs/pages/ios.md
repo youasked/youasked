@@ -1,3 +1,5 @@
+It's a round button in your app, a row in your settings or a screen of its own, whichever suits it. People tap it to ask for something, or to vote for what someone else already asked for, and they don't need an account. You hear about it in Telegram, Slack, Discord or your dashboard. When you ship it, everyone who asked is told inside your app. One app is free, with unlimited users and votes.
+
 ## Add the package {#install}
 
 In Xcode, choose **File > Add Package Dependencies…** and enter:
@@ -109,3 +111,40 @@ Light and dark follow the phone. `YouAsked.appName`, `appIcon`, `greeting` and `
 ## Try it without a backend {#demo}
 
 `YouAsked.configureDemo(appName: "Acme")` runs on sample requests with a pretend team that replies, with no key and no network. Good for SwiftUI previews and screenshots. The [example app](https://github.com/youasked/youasked/tree/master/packages/swift/Example) uses it.
+
+## Questions people ask {#questions}
+
+### Can people vote without signing in? {#without-sign-in}
+
+Yes. Each install gets its own random id, so people can ask and vote straight away, one vote per request. If they sign in to your app, [sign their id](#identity) and their requests and votes follow them to their other devices.
+
+### Does my app need a server? {#server}
+
+No. The package talks to YouAsked itself. You only need a server to [sign people in](#identity), because the secret key can't be inside an app.
+
+### My app is UIKit. Does it work? {#uikit}
+
+Yes. Call `YouAsked.configure(appKey:)` in your app delegate, then show the whole thing from any view controller:
+
+```swift
+import SwiftUI
+import YouAsked
+
+present(UIHostingController(rootView: YAFeatureBoard()), animated: true)
+```
+
+### What do I answer in App Store Connect's privacy questions? {#store-privacy}
+
+It sends what people write, an id (a random one per install, or yours if you [sign people in](#identity)), and your app's version, the iOS version and the phone model, so you know what a problem happened on. In Apple's list:
+
+- **Other User Content**, **User ID** and **Other Diagnostic Data**, all for **App Functionality**. Answer that they're linked to the person, since every request keeps its id.
+- **Name**, **Email Address** and **Photos or Videos** only if you pass them.
+- Nothing is used for tracking.
+
+### Can I read requests before everyone sees them? {#approve}
+
+Yes. In your app's settings, turn on **Approve requests before they're public**. Spam is turned away and text that looks off waits for you, even with that switched off. In [private mode](/docs/private-mode) people only ever see their own requests.
+
+### What does it cost? {#cost}
+
+One live app is free for good, with unlimited users, requests and votes. It shows a small "Feedback by YouAsked" line, and you're the only one in the dashboard. [Paid plans](/pricing) take the line away and add more apps and teammates.
