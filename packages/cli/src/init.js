@@ -74,7 +74,7 @@ export async function init({ flags, cwd }) {
       ok("Using your existing app");
     } else {
       const name = await ask.text("App name?", niceName(project.pkg.name) || "My App");
-      const made = await signup(api, name);
+      const made = await signup(api, name, { kind: project.kind });
       publicKey = made.publicKey;
       secretKey = made.secretKey;
       dashboardUrl = made.dashboardUrl || dashboardUrl;

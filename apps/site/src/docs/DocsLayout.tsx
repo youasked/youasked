@@ -7,6 +7,7 @@ import { PlatformIcon } from "../v5/Platforms";
 import { DOC_GROUPS, DOCS_ORDERED, EXTRA_NAV, LEGACY_ANCHORS, docMdPath, docPath, type DocPage } from "./manifest";
 import { Markdown, markdownTwin, tocFor, type TocItem } from "./md";
 import { sourceFor } from "./pages";
+import { noteCopied } from "../hit";
 
 /* ------------------------------------------------------------------ nav */
 
@@ -93,6 +94,7 @@ function PageActions({ page, markdown }: { page: DocPage; markdown: string }) {
   const copy = () =>
     navigator.clipboard?.writeText(markdown).then(
       () => {
+        noteCopied(markdown);
         setCopied(true);
         setTimeout(() => setCopied(false), 1600);
       },

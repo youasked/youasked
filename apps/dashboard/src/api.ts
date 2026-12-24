@@ -307,3 +307,9 @@ export async function download(appId: string, format: "csv" | "json") {
 }
 
 export const signInUrl = (provider: "google" | "github", next: string) => `${API_URL}/v1/auth/${provider}/start?next=${encodeURIComponent(next)}`;
+
+/** Adds one to a daily total when the install prompt or a command is copied. One word is sent, nothing about who or which app. */
+export function noteCopied(text: string) {
+  const what = /youasked\.dev\/install\.md/.test(text) ? "prompt" : /^npx (-y )?youasked\b/.test(text) ? "init" : /\bmcp\b/.test(text) ? "connect" : null;
+  if (what && !mockEnabled()) api("/v1/dash/copied", { method: "POST", body: { what } }).catch(() => {});
+}

@@ -84,6 +84,8 @@ export type WorkspaceRow = {
   current_period_end: number | null;
   created_at: number;
   lifetime_plan?: string | null;
+  /** One of our own (the team's, the demo, the store reviewer's): left out of our numbers. */
+  ours?: number;
   lifetime_payment?: string | null;
   lifetime_at?: number | null;
 };

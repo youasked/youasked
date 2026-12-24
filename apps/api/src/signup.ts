@@ -19,7 +19,8 @@ function fail(status: 400 | 429, error: string): never {
 }
 
 signup.post("/signup", async (c) => {
-  const body = await c.req.json<{ name?: string; email?: string }>().catch(() => ({}) as { name?: string; email?: string });
+  const body = await c.req.json<{ name?: string; email?: string; kind?: string; agent?: string }>().catch(() => ({}) as { name?: string; email?: string; kind?: string; agent?: string });
+  const tag = (v: unknown) => (typeof v === "string" && /^[a-z][a-z0-9-]{1,23}$/.test(v) ? v : null);
   const name = cleanText(body.name, 80).replace(/\n/g, " ");
   if (name.length < 2 || !/[\p{L}\p{N}]/u.test(name)) fail(400, "name_too_short");
   if (/https?:\/\//i.test(name)) fail(400, "bad_name");
@@ -51,7 +52,7 @@ signup.post("/signup", async (c) => {
       claimToken,
       t,
     ),
-    c.env.DB.prepare("INSERT INTO signups (id, app_id, ip, email, created_at) VALUES (?, ?, ?, ?, ?)").bind(newId("sgn"), app.id, ip, email, t),
+    c.env.DB.prepare("INSERT INTO signups (id, app_id, ip, email, created_at, kind, agent) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(newId("sgn"), app.id, ip, email, t, tag(body.kind), tag(body.agent)),
   ]);
   const dashboard = dashboardBase(c.env);
   return c.json(

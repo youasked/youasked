@@ -1,6 +1,7 @@
 // Developer sign-in: Google, GitHub and email links. Sessions are a random token in an HttpOnly
 // cookie; only its SHA-256 is stored. Routes live under /v1/auth.
 import { alert } from "./alert";
+import { count, isTeam } from "./counts";
 import { overLimit } from "./spam";
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
@@ -232,9 +233,12 @@ const hasGithub = (env: Env) => Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIEN
 
 // Email links are offered only once the domain can actually send (EMAIL_SIGN_IN is "off" until then).
 const hasReviewLogin = (env: Env) => Boolean(env.REVIEW_LOGIN_EMAIL && env.REVIEW_LOGIN_HASH);
-auth.get("/providers", (c) =>
-  c.json({ google: hasGoogle(c.env), github: hasGithub(c.env), email: c.env.EMAIL_SIGN_IN !== "off", password: hasReviewLogin(c.env) }),
-);
+auth.get("/providers", (c) => {
+  // Only the sign-in screen asks for this, so it doubles as "someone opened sign-in" (and what for).
+  const why = c.req.query("for");
+  if (why && !isTeam(c.req.header("cookie"))) c.executionCtx.waitUntil(count(c.env, "signin", /^(claim|billing|invite|cli)$/.test(why) ? why : "start"));
+  return c.json({ google: hasGoogle(c.env), github: hasGithub(c.env), email: c.env.EMAIL_SIGN_IN !== "off", password: hasReviewLogin(c.env) });
+});
 
 const loginError = (c: Context<any>, error: string) => c.redirect(`${dashboardBase(c.env)}/login?error=${error}`, 302);
 

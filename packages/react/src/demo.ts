@@ -30,7 +30,9 @@ export type DemoClient = Client & {
 
 /** `quiet`: no sample "what's new" on load, for previews of the corner message. */
 export function createDemoClient(appName = "this app", { quiet = false }: { quiet?: boolean } = {}): DemoClient {
-  const t0 = Date.now();
+  // Set by the first call that reads the samples, never while rendering: Next.js Cache Components refuses a page whose
+  // render reads the clock.
+  let t0 = 0;
   let seq = 100;
   const listeners = new Set<(n: Notice) => void>();
   const answered = new Set<string>();
@@ -65,7 +67,7 @@ export function createDemoClient(appName = "this app", { quiet = false }: { quie
 
   const team = (id: string, body: string, ago: number): RequestComment => ({ id, body, team: true, author: null, mine: false, createdAt: t0 - ago });
 
-  const store: Stored[] = [
+  const samples = (): Stored[] => [
     seed(12, "Dark mode", "Easier on the eyes at night, and it'd match the rest of my phone.", 14, "planned", {
       comments_: [
         { id: "c1", body: "Yes please. I use it every night.", team: false, author: "Raj", mine: false, createdAt: t0 - 3 * DAY },
@@ -93,9 +95,17 @@ export function createDemoClient(appName = "this app", { quiet = false }: { quie
       comments_: [team("c3", "Good one. Would a push notification work, or would you rather get an email?", 3 * 60 * MIN)],
     }),
   ];
+  let made: Stored[] | null = null;
+  const store = () => {
+    if (!made) {
+      t0 = Date.now();
+      made = samples();
+    }
+    return made;
+  };
 
 
-  const find = (id: string) => store.find((r) => r.id === id);
+  const find = (id: string) => store().find((r) => r.id === id);
   const view = (r: Stored): FeatureRequest => {
     const { comments_, attachments_, early, ...rest } = r;
     void comments_, attachments_, early;
@@ -119,19 +129,23 @@ export function createDemoClient(appName = "this app", { quiet = false }: { quie
     }, delay);
   };
 
-  const shippedMine = store.filter((r) => r.status === "shipped");
-  const config: Config = {
-    app: { name: appName },
-    watermark: false,
-    identified: true,
-    canCredit: true,
-    unseen: [],
-    whatsNew: quiet ? null : {
-      total: shippedMine.length,
-      items: [...shippedMine]
-        .sort((a, b) => Number(b.mine) - Number(a.mine) || (b.shippedAt ?? 0) - (a.shippedAt ?? 0))
-        .map((r) => ({ id: r.id, title: r.title, shipNote: r.shipNote, shippedAt: r.shippedAt ?? t0, mine: r.mine })),
-    },
+  const config = (): Config => {
+    const shipped = store().filter((r) => r.status === "shipped");
+    return {
+      app: { name: appName },
+      watermark: false,
+      identified: true,
+      canCredit: true,
+      unseen: [],
+      whatsNew: quiet
+        ? null
+        : {
+            total: shipped.length,
+            items: shipped
+              .sort((a, b) => Number(b.mine) - Number(a.mine) || (b.shippedAt ?? 0) - (a.shippedAt ?? 0))
+              .map((r) => ({ id: r.id, title: r.title, shipNote: r.shipNote, shippedAt: r.shippedAt ?? t0, mine: r.mine })),
+          },
+    };
   };
 
   return {
@@ -141,12 +155,12 @@ export function createDemoClient(appName = "this app", { quiet = false }: { quie
     },
     async config() {
       await wait(200);
-      return config;
+      return config();
     },
     async list(sort, status) {
       await wait();
       const active: Status[] = ["open", "planned", "in_progress"];
-      const rows = store.filter((r) => (status === "all" ? true : status === "shipped" ? r.status === "shipped" : active.includes(r.status)));
+      const rows = store().filter((r) => (status === "all" ? true : status === "shipped" ? r.status === "shipped" : active.includes(r.status)));
       rows.sort((a, b) =>
         status === "shipped" ? (b.shippedAt ?? 0) - (a.shippedAt ?? 0) : sort === "new" ? b.createdAt - a.createdAt : b.votes - a.votes || b.createdAt - a.createdAt,
       );
@@ -156,7 +170,7 @@ export function createDemoClient(appName = "this app", { quiet = false }: { quie
       await wait(250);
       const words = WORDS(q);
       if (!words.size) return [];
-      return store
+      return store()
         .filter((r) => r.status !== "declined")
         .map((r) => ({ r, hits: [...WORDS(r.title)].filter((w) => words.has(w)).length }))
         .filter((x) => x.hits >= 2 || (x.hits === 1 && WORDS(x.r.title).size <= 2))
@@ -183,15 +197,15 @@ export function createDemoClient(appName = "this app", { quiet = false }: { quie
     },
     async remove(id) {
       await wait();
-      const i = store.findIndex((r) => r.id === id);
-      if (i >= 0) store.splice(i, 1);
+      const i = store().findIndex((r) => r.id === id);
+      if (i >= 0) store().splice(i, 1);
       return { ok: true as const };
     },
     async create(input) {
       await wait(650);
       const r: Stored = {
         id: `demo_${++seq}`,
-        number: 20 + store.length,
+        number: 20 + store().length,
         title: input.title,
         body: input.body === input.title ? "" : input.body,
         status: "open",
@@ -208,7 +222,7 @@ export function createDemoClient(appName = "this app", { quiet = false }: { quie
         attachments_: (input.attachments ?? []).map((id) => uploads.get(id)!).filter(Boolean),
         early: false,
       };
-      store.unshift(r);
+      store().unshift(r);
       scheduleReply(r, 5200);
       return { ...view(r), attachments: r.attachments_ };
     },
@@ -242,7 +256,7 @@ export function createDemoClient(appName = "this app", { quiet = false }: { quie
     },
     async mine() {
       await wait();
-      return store.filter((r) => r.mine || r.voted).map(view);
+      return store().filter((r) => r.mine || r.voted).map(view);
     },
     async seen() {
       return { ok: true as const };

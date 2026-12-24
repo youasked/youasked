@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { explain, type Status } from "./api";
+import { explain, noteCopied, type Status } from "./api";
 
 // ---------- icons (24px grid, 1.8 stroke)
 const P: Record<string, string> = {
@@ -131,6 +131,7 @@ export function CopyButton({ text, label = "Copy", className = "", big }: { text
       className={`btn ${big ? "btn-primary" : "btn-quiet btn-sm"} ${className}`}
       onClick={async () => {
         if (await copyText(text)) {
+          noteCopied(text);
           setDone(true);
           clearTimeout(t.current);
           t.current = window.setTimeout(() => setDone(false), 1600);

@@ -3,6 +3,7 @@
 //  - render public boards (/<slug>, /<slug>/roadmap, /<slug>/changelog, /<slug>/shipped/<n>) from the API,
 //  - draw share cards (/og/<slug>/<n>.png).
 import { boardPage, shell, shippedPage, type BoardApp, type Req, type Tab } from "./board";
+import { isTeam, pageName, reader, source } from "./count";
 import { renderCard } from "./og";
 
 type Env = {
@@ -11,6 +12,8 @@ type Env = {
   SITE_URL?: string;
   /** "1" draws a card per shipped request. Drawing needs more CPU than the Workers free plan allows (error 1102), so it's off until the account is on Workers Paid; until then cards use the site's own preview image. */
   SHARE_CARDS?: string;
+  /** Adds to our daily totals, kept by the API worker (its Counter entrypoint). Optional: without it nothing is counted. */
+  COUNT?: { add(step: string, what: string, who?: string): Promise<void> };
 };
 
 const SITE_DEFAULT = "https://youasked.dev";
@@ -95,9 +98,39 @@ function secure(res: Response): Response {
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    return remember(request, secure(await handle(request, env, ctx)));
+    const url = new URL(request.url);
+    if (url.pathname === "/hit") return hit(request, env, ctx);
+    const page = await handle(request, env, ctx);
+    const res = secure(page);
+    tally(request, env, ctx, res, boards.has(page));
+    return remember(request, res);
   },
 };
+
+/** One page read, for our daily totals. Runs after the page is on its way, and a failure is nobody's problem. */
+function tally(request: Request, env: Env, ctx: ExecutionContext, res: Response, board: boolean) {
+  if (!env.COUNT || request.method !== "GET" || isTeam(request.headers)) return;
+  const who = reader(request.headers);
+  if (!who) return;
+  const path = new URL(request.url).pathname;
+  const add = (step: string, what: string, name = who) => ctx.waitUntil(Promise.resolve(env.COUNT!.add(step, what, name)).catch(() => {}));
+  // Pages an assistant expected and didn't find are worth making.
+  if (res.status === 404 && who !== "person") return add("missing", pageName(path, false).slice(0, 80));
+  if (res.status !== 200 || !/^text\/(html|markdown|plain)/.test(res.headers.get("content-type") ?? "")) return;
+  add("page", pageName(path, board));
+  const from = who === "person" ? source(request) : null;
+  if (from) add("visit", from);
+}
+
+/** "Someone copied the install prompt." The page sends one word, and that word is all we keep. */
+async function hit(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers: { allow: "POST" } });
+  const what = (await request.text()).slice(0, 40);
+  if (env.COUNT && /^(prompt|init|connect|code|page)$/.test(what) && request.headers.get("sec-fetch-site") === "same-origin" && !isTeam(request.headers)) {
+    ctx.waitUntil(Promise.resolve(env.COUNT.add("copied", what)).catch(() => {}));
+  }
+  return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+}
 
 /**
  * First touch: a visit with ?ref= (the "Feedback by YouAsked" badge, a public board's footer, a link we
@@ -119,8 +152,8 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
     const url = new URL(request.url);
     const site = new URL(env.SITE_URL ?? SITE_DEFAULT);
 
-    // Everything lives on the apex. (Markdown and text files skip the worker, so they stay reachable on every host.)
-    if (url.hostname === `www.${site.hostname}` || url.hostname.endsWith(".workers.dev")) {
+    // Everything lives on the apex, except the Markdown and text files, which stay reachable on every host.
+    if (!/\.(md|txt)$/.test(url.pathname) && (url.hostname === `www.${site.hostname}` || url.hostname.endsWith(".workers.dev"))) {
       return Response.redirect(`${site.origin}${url.pathname}${url.search}`, 301);
     }
     if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });

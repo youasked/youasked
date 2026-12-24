@@ -18,7 +18,7 @@ const LOGIN_ERRORS: Record<string, string> = {
 };
 
 export function SignIn({ next, onSignedIn, error }: { next: string; onSignedIn: () => void; error?: string | null }) {
-  const providers = useLoad(() => api<Providers>("/v1/auth/providers"), []);
+  const providers = useLoad(() => api<Providers>(`/v1/auth/providers?for=${/^\/(claim|billing|invite|cli)\b/.exec(next)?.[1] ?? "start"}`), []);
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);

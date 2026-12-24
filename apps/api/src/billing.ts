@@ -1,6 +1,7 @@
 // Stripe billing through plain fetch (the SDK isn't needed on Workers). Prices are found by their
 // lookup_key (see plans.ts and scripts/stripe-setup.mjs), never by hard-coded IDs.
 import { alert } from "./alert";
+import { count } from "./counts";
 import { Hono } from "hono";
 import { dashboardBase, fail, type AuthVars } from "./auth";
 import { FOUNDING_SLOTS, LIFETIME_SLOTS, PLANS, isLifetimePlan, lifetimeLookupKey, lookupKey, subscriptionLive, type Interval, type LifetimePlan, type Plan, type WorkspaceRow } from "./plans";
@@ -93,8 +94,14 @@ billing.post("/workspaces/:wid/checkout", async (c) => {
     cancel_url: `${back}&checkout=canceled`,
     subscription_data: { metadata: { workspace_id: ws.id, founding: price.founding ? "1" : "0" } },
   });
+  started(c, ws, plan, interval);
   return c.json({ url });
 });
+
+/** A daily total of checkouts opened. A page reopened on the same checkout doesn't count twice. */
+function started(c: import("hono").Context<Ctx>, ws: WorkspaceRow, plan: Plan, interval: string) {
+  if (!ws.ours) c.executionCtx.waitUntil(count(c.env, "checkout", `${plan}-${interval}`));
+}
 
 async function customerFor(c: import("hono").Context<Ctx>, ws: WorkspaceRow): Promise<string> {
   if (ws.stripe_customer_id) return ws.stripe_customer_id;
@@ -136,6 +143,7 @@ async function lifetimeCheckout(c: import("hono").Context<Ctx>, ws: WorkspaceRow
     metadata,
     payment_intent_data: { metadata },
   });
+  started(c, ws, plan, "lifetime");
   return c.json({ url });
 }
 

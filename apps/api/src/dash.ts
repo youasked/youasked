@@ -16,6 +16,7 @@ import { adminOnly, forwardPath, proxiedPath } from "./dash-guard";
 import { cliDash } from "./cli-connect";
 import { connections } from "./mcp-oauth";
 import { alert } from "./alert";
+import { TEAM_COOKIE, count, isTeam } from "./counts";
 import { FREE, appLive, freeAppId, isLive, limitsOf, planOf, subscriptionLive, type WorkspaceRow } from "./plans";
 import type { AppRow, Env } from "./types";
 
@@ -82,11 +83,13 @@ async function usage(db: D1Database, wid: string) {
 const upgrade = (message: string): never => fail(402, message, { upgrade: true });
 
 /** Room for one more app? Paid plans use their limit, unpaid workspaces the free plan's one app. */
-async function checkAppRoom(db: D1Database, ws: WorkspaceRow) {
+async function checkAppRoom(env: Env, ws: WorkspaceRow) {
   const limit = limitsFor(ws).apps;
   if (limit === null) return;
-  const { apps } = await usage(db, ws.id);
-  if (apps >= limit) upgrade(isLive(ws) ? "app_limit_reached" : "app_limit_reached_free_plan");
+  const { apps } = await usage(env.DB, ws.id);
+  if (apps < limit) return;
+  if (!ws.ours) await count(env, "limit", `apps-${planOf(ws) ?? "free"}`);
+  upgrade(isLive(ws) ? "app_limit_reached" : "app_limit_reached_free_plan");
 }
 
 // ---------------------------------------------------------------- the router
@@ -116,14 +119,22 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
   dash.get("/me", async (c) => {
     const a = c.get("account");
     const { results } = await c.env.DB.prepare(
-      "SELECT w.id, w.name, w.plan, w.subscription_status, w.lifetime_plan, m.role, (SELECT COUNT(*) FROM apps x WHERE x.workspace_id = w.id) AS live_apps FROM workspaces w JOIN members m ON m.workspace_id = w.id WHERE m.account_id = ? ORDER BY m.created_at",
+      "SELECT w.id, w.name, w.plan, w.subscription_status, w.lifetime_plan, w.ours, m.role, (SELECT COUNT(*) FROM apps x WHERE x.workspace_id = w.id) AS live_apps FROM workspaces w JOIN members m ON m.workspace_id = w.id WHERE m.account_id = ? ORDER BY m.created_at",
     )
       .bind(a.id)
-      .all<{ id: string; name: string; plan: WorkspaceRow["plan"]; subscription_status: string | null; lifetime_plan: string | null; role: Role; live_apps: number }>();
+      .all<{ id: string; name: string; plan: WorkspaceRow["plan"]; subscription_status: string | null; lifetime_plan: string | null; ours: number; role: Role; live_apps: number }>();
+    if (results.some((w) => w.ours) && !isTeam(c.req.header("cookie"))) c.header("set-cookie", TEAM_COOKIE, { append: true });
     return c.json({
       account: { id: a.id, email: a.email, name: a.name, avatarUrl: a.avatar_url, createdAt: a.created_at, heardFrom: a.heard_from ?? null },
       workspaces: results.map((w) => ({ id: w.id, name: w.name, role: w.role, plan: planOf(w), live: isLive(w), appLive: w.live_apps > 0 })),
     });
+  });
+
+  /** The install prompt or command was copied. A daily total, nothing about who. */
+  dash.post("/copied", async (c) => {
+    const { what } = await c.req.json<{ what?: string }>().catch(() => ({}) as { what?: string });
+    if (/^(prompt|init|connect)$/.test(what ?? "") && !isTeam(c.req.header("cookie"))) c.executionCtx.waitUntil(count(c.env, "copied", `dashboard-${what}`));
+    return c.json({ ok: true });
   });
 
   dash.post("/workspaces", async (c) => {
@@ -201,10 +212,11 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
     const name = cleanText(body.name, 80).replace(/\n/g, " ");
     if (name.length < 2 || !/[\p{L}\p{N}]/u.test(name)) fail(400, "name_too_short");
     if (/https?:\/\//i.test(name)) fail(400, "bad_name");
-    await checkAppRoom(c.env.DB, ws);
+    await checkAppRoom(c.env, ws);
     const app = { id: newId("app"), publicKey: newId("ya_pub", 24), secretKey: newId("ya_sec", 32) };
-    await c.env.DB.prepare("INSERT INTO apps (id, name, public_key, secret_key, workspace_id, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-      .bind(app.id, name, app.publicKey, app.secretKey, ws.id, Date.now())
+    const t = Date.now();
+    await c.env.DB.prepare("INSERT INTO apps (id, name, public_key, secret_key, workspace_id, created_at, claimed_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .bind(app.id, name, app.publicKey, app.secretKey, ws.id, t, t)
       .run();
     // The only time the full secret key is returned.
     const live = isLive(ws) || (await freeAppId(c.env.DB, ws.id)) === app.id;
@@ -237,9 +249,9 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
       : await c.env.DB.prepare("SELECT * FROM apps WHERE secret_key = ?").bind(String(body.secretKey)).first<AppRow>();
     if (!app) fail(404, "not_found");
     if (app.workspace_id) fail(409, "already_claimed");
-    await checkAppRoom(c.env.DB, ws);
+    await checkAppRoom(c.env, ws);
     // The WHERE guard makes a double claim (two tabs) a no-op for the second one.
-    const moved = await c.env.DB.prepare("UPDATE apps SET workspace_id = ?, claim_token = NULL WHERE id = ? AND workspace_id IS NULL").bind(ws.id, app.id).run();
+    const moved = await c.env.DB.prepare("UPDATE apps SET workspace_id = ?, claim_token = NULL, claimed_at = ? WHERE id = ? AND workspace_id IS NULL").bind(ws.id, Date.now(), app.id).run();
     if (!moved.meta.changes) fail(409, "already_claimed");
     return c.json({ app: appView(app, isLive(ws) || (await freeAppId(c.env.DB, ws.id)) === app.id) });
   });
@@ -258,6 +270,7 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
     if (already) fail(409, "already_member");
     const used = await usage(c.env.DB, ws.id);
     const limit = limitsFor(ws).members;
+    if (used.members + used.pendingInvites >= limit && !ws.ours) await count(c.env, "limit", `people-${planOf(ws) ?? "free"}`);
     if (used.members + used.pendingInvites >= limit) upgrade(isLive(ws) ? "member_limit_reached" : "member_limit_reached_free_plan");
 
     const t = Date.now();

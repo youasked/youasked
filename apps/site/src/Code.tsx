@@ -2,6 +2,7 @@
 // syntax highlight that renders the same on the server and in the browser, and package-manager tabs
 // for installs that remember the reader's choice across every block on the site.
 import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { noteCopied } from "./hit";
 
 export type Lang = "tsx" | "ts" | "js" | "jsx" | "bash" | "json" | "html" | "kotlin" | "swift" | "python" | "go" | "toml" | "env" | "text" | "http";
 
@@ -133,6 +134,7 @@ function useCopy() {
   const copy = (text: string) => {
     navigator.clipboard?.writeText(text).then(
       () => {
+        noteCopied(text);
         setCopied(true);
         setTimeout(() => setCopied(false), 1600);
       },

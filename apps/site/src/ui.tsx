@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { noteCopied } from "./hit";
 
 export const Check = ({ size = 16 }: { size?: number }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -51,6 +52,7 @@ export function useCopied(): [boolean, (text: string | (() => Promise<string>)) 
   const copy = async (text: string | (() => Promise<string>)) => {
     const value = typeof text === "string" ? text : await text();
     if (await copyText(value)) {
+      noteCopied(value);
       setDone(true);
       clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setDone(false), 1800);

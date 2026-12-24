@@ -1,3 +1,4 @@
+import { WorkerEntrypoint } from "cloudflare:workers";
 import { Hono, type Context } from "hono";
 import { EVENT_TYPES, listDeliveries, newSecret, resend, sendTest, sweepDeliveries, type EventType, type EventsConfig } from "./events";
 import { cors } from "hono/cors";
@@ -31,6 +32,7 @@ import { createMcp } from "./mcp";
 import { oauth } from "./mcp-oauth";
 import { TEST_MODE_USERS, entitlements, isDevClient } from "./plans";
 import { alert } from "./alert";
+import { count } from "./counts";
 import build from "./build";
 import listening, { runListening } from "./listening";
 import { telegramConnect } from "./telegram-bot";
@@ -1167,6 +1169,9 @@ pub.use("*", async (c, next) => {
   const live = row.always_live ? true : (await entitlements(c.env, row)).live;
   const testModeMessage = `This app is in test mode. It works on localhost and in dev builds until it's claimed in a workspace or on a paid plan: ${dashboardBase(c.env)}`;
   if (!live && !isDevClient(c.req.raw.headers)) fail(402, "test_mode", { message: testModeMessage });
+  if (live && !row.live_at && !isDevClient(c.req.raw.headers)) {
+    c.executionCtx.waitUntil(c.env.DB.prepare("UPDATE apps SET live_at = ? WHERE id = ? AND live_at IS NULL").bind(Date.now(), row.id).run().catch(() => {}));
+  }
   c.set("app", row);
   c.set("mode", live ? "live" : "test");
   const user = await resolveUser(c.env.DB, row, c.req.raw.headers);
@@ -1624,6 +1629,13 @@ export function withSecurityHeaders(res: Response): Response {
     if (!h.has("content-security-policy")) h.set("content-security-policy", "frame-ancestors 'none'");
   }
   return out;
+}
+
+/** What the youasked.dev worker may do here, over its service binding: add to our daily totals (counts.ts). Not reachable from the internet. */
+export class Counter extends WorkerEntrypoint<Env> {
+  add(step: string, what: string, who?: string) {
+    return count(this.env, step, what, who);
+  }
 }
 
 export default {

@@ -86,6 +86,8 @@ export type AppRow = {
   moderation?: "off" | "approve";
   /** 1 skips test mode (set by hand for the Demo app and our own site). */
   always_live?: number;
+  /** First used outside localhost and dev builds. */
+  live_at?: number | null;
   slug: string | null;
   public_board: number;
   description: string | null;

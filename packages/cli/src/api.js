@@ -8,14 +8,27 @@ const MESSAGES = {
   bad_email: "That email doesn't look right.",
 };
 
+/** Which coding agent is running us, from the marks they leave in the environment. Sent once, with the new app's name. */
+export function runBy(/** @type {Record<string, string | undefined>} */ env = process.env, tty = Boolean(process.stdin.isTTY)) {
+  if (env.CLAUDECODE || env.CLAUDE_CODE_CHILD_SESSION) return "claude-code";
+  if (env.CODEX_THREAD_ID || env.CODEX_SANDBOX || env.CODEX_SANDBOX_NETWORK_DISABLED || env.CODEX_CI) return "codex";
+  if (env.CURSOR_AGENT || env.CURSOR_TRACE_ID) return "cursor";
+  if (env.GEMINI_CLI) return "gemini";
+  if (env.OPENCODE) return "opencode";
+  if (env.COPILOT_CLI || env.COPILOT_AGENT) return "copilot";
+  if (env.REPL_ID) return "replit";
+  if (env.CI) return "ci";
+  return tty ? "person" : "script";
+}
+
 /** Makes a new app. */
-export async function signup(/** @type {string} */ api, /** @type {string} */ name, /** @type {string} */ email = "") {
+export async function signup(/** @type {string} */ api, /** @type {string} */ name, /** @type {{ email?: string, kind?: string }} */ { email = "", kind = "" } = {}) {
   let res;
   try {
     res = await fetch(`${api}/v1/signup`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, ...(email ? { email } : {}) }),
+      body: JSON.stringify({ name, agent: runBy(), ...(kind ? { kind } : {}), ...(email ? { email } : {}) }),
     });
   } catch (err) {
     throw new Error(`Couldn't reach ${api} (${err instanceof Error ? err.message : err}). Check your connection, or pass --key and --secret to reuse an app.`);

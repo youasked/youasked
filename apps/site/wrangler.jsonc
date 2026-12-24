@@ -12,13 +12,15 @@
   "vars": {
     // "1" draws a share card per shipped request. Needs Workers Paid (CPU); see worker/index.ts.
     "SHARE_CARDS": "0", "SITE_URL": "https://youasked.dev", "API_URL": "https://api.youasked.dev" },
-  // The worker runs first for pages (to redirect www and the old host, and to serve public boards), and
-  // skips the built assets and the Markdown/text files, which stay reachable on every host.
+  // Adds to our daily totals (who reads the site), which the API worker keeps. Deploy the API first.
+  "services": [{ "binding": "COUNT", "service": "youasked-api", "entrypoint": "Counter" }],
+  // The worker runs first for pages (to redirect www and the old host, to serve public boards, and to count which
+  // pages people and assistants read), and skips the built assets.
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/*", "!/assets/*", "!/*.md", "!/*.txt", "!/*.svg", "!/og.png", "!/og/pages/*", "!/fonts/*", "!/email/*", "!/apple-touch-icon.png", "!/sitemap.xml"]
+    "run_worker_first": ["/*", "!/assets/*", "!/*.svg", "!/og.png", "!/og/pages/*", "!/fonts/*", "!/email/*", "!/apple-touch-icon.png", "!/sitemap.xml"]
   },
   // Fonts for the share cards are bundled as raw bytes.
   "rules": [{ "type": "Data", "globs": ["**/*.woff"], "fallthrough": true }]
