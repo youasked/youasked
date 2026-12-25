@@ -24,6 +24,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 const STATUS: Record<Req["status"], string> = { open: "Open", planned: "Planned", in_progress: "In progress", shipped: "Shipped" };
 
+// Our own files (apps/site/public/fonts), not Fontshare's: its style sheet held back the whole page until a second server had answered.
+const FONTS = [400, 600, 700].map((w) => `@font-face{font-family:Switzer;src:url(/fonts/switzer-${w}.woff2) format("woff2");font-weight:${w};font-display:swap}`).join("");
 const CSS = `
 :root{--ink:#0b1020;--ink2:#283048;--muted:#5b6380;--paper:#f6f7fb;--card:#fff;--line:rgba(11,16,32,.09);--cobalt:#2b4bee;--live:#16a34a;--live-bg:#e5f7ec;--amber:#a16207;--amber-bg:#fdf3d0;--blue-bg:#e6ebff;--grey-bg:#eceff6;--display:Switzer,ui-sans-serif,system-ui,sans-serif;--body:Switzer,ui-sans-serif,system-ui,-apple-system,sans-serif}
 @media(prefers-color-scheme:dark){:root{--ink:#eef1fa;--ink2:#c9cfe3;--muted:#8f97b2;--paper:#05070d;--card:#0c1121;--line:rgba(255,255,255,.09);--cobalt:#8ea2ff;--live:#3fd07f;--live-bg:rgba(63,208,127,.14);--amber:#ffd45e;--amber-bg:rgba(255,224,102,.14);--blue-bg:rgba(142,162,255,.16);--grey-bg:rgba(255,255,255,.08)}}
@@ -117,9 +119,7 @@ ${p.noindex ? '<meta name="robots" content="noindex">' : ""}
 <meta name="theme-color" content="#0b1020">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preconnect" href="https://api.fontshare.com" crossorigin>
-<link href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600,700&display=swap" rel="stylesheet">
-<style>${CSS}</style>
+<style>${FONTS}${CSS}</style>
 ${p.jsonLd.map((d) => `<script type="application/ld+json">${ldJson(d)}</script>`).join("\n")}
 </head>
 <body>

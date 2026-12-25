@@ -49,13 +49,19 @@ async function board(env: Env, request: Request, slug: string, tab: string | und
     const d = await api<{ app: { slug: string; name: string; boardUrl: string | null }; request: Req & { peopleAsked: number; shareImage: string | null; shareUrl: string | null } }>(env, `/apps/${slug}/shipped/${shipped}`);
     return d ? html(shell(shippedPage(site, d.app, d.request))) : notFound(env, request);
   }
-  const info = await api<{ app: BoardApp }>(env, `/apps/${slug}`);
-  if (!info) return notFound(env, request);
   const t: Tab = tab === "roadmap" || tab === "changelog" ? tab : "top";
   const data: Parameters<typeof boardPage>[3] = {};
-  if (t === "top") data.requests = (await api<{ requests: Req[] }>(env, `/apps/${slug}/requests`))?.requests ?? [];
-  else if (t === "roadmap") data.roadmap = (await api<{ planned: Req[]; inProgress: Req[]; shipped: Req[] }>(env, `/apps/${slug}/roadmap`)) ?? { planned: [], inProgress: [], shipped: [] };
-  else data.entries = (await api<{ entries: Req[] }>(env, `/apps/${slug}/changelog`))?.entries ?? [];
+  const fill = async () => {
+    if (t === "top") data.requests = (await api<{ requests: Req[] }>(env, `/apps/${slug}/requests`))?.requests ?? [];
+    else if (t === "roadmap") data.roadmap = (await api<{ planned: Req[]; inProgress: Req[]; shipped: Req[] }>(env, `/apps/${slug}/roadmap`)) ?? { planned: [], inProgress: [], shipped: [] };
+    else data.entries = (await api<{ entries: Req[] }>(env, `/apps/${slug}/changelog`))?.entries ?? [];
+  };
+  // both at once: the second question doesn't need the first one's answer, and an unknown address doesn't wait for it
+  const rest = fill();
+  rest.catch(() => {});
+  const info = await api<{ app: BoardApp }>(env, `/apps/${slug}`);
+  if (!info) return notFound(env, request);
+  await rest;
   return html(shell(boardPage(site, info.app, t, data)));
 }
 
