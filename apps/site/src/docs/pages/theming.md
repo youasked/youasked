@@ -111,7 +111,7 @@ Keep the parts in curly brackets; they can go anywhere in the sentence. Whatever
 import { WORDS } from "@youasked/react"; // or "@youasked/js"
 ```
 
-Languages with more plural forms can add them, like `votes_few`. With the script tag, set `window.YouAskedOptions = { appKey: "ya_pub_…", locale: "es", strings: { … } }` before the script loads. What you wrote in the dashboard, such as your welcome note, is shown as you wrote it.
+Languages with more plural forms can add them, like `votes_few`. With the script tag, set `window.YouAskedOptions = { appKey: "ya_pub_…", locale: "es", strings: { … } }` in an inline `<script>` above ours. What you wrote in the dashboard, such as your welcome note, is shown as you wrote it.
 
 Needs `@youasked/react` 0.14 or `@youasked/js` 0.7 or later. The React Native, iOS and Android packages are English only for now.
 

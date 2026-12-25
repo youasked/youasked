@@ -1,7 +1,7 @@
 // The script-tag build. Sets window.YouAsked, and starts itself when the tag carries data-app-key:
 //
 //   <script src="https://cdn.jsdelivr.net/npm/@youasked/js"
-//           data-app-key="ya_pub_…" data-label="Ask us" data-accent="#2b4bee" defer></script>
+//           data-app-key="ya_pub_…" data-label="Ask us" data-accent="#2b4bee" async></script>
 //
 // A page your server writes can say who's signed in right there: data-user-id and data-signature.
 import api, { init, type Options } from "./index";

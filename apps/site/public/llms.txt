@@ -19,7 +19,7 @@ No terminal (ChatGPT, Claude on the web or a phone)? Connect the hosted MCP serv
 By hand, on any website, one tag before `</body>` is enough (make the app at https://app.youasked.dev/start, or with `npx youasked init --keys-only`):
 
 ```
-<script src="https://cdn.jsdelivr.net/npm/@youasked/js" data-app-key="ya_pub_…" data-label="Ask us" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@youasked/js" data-app-key="ya_pub_…" data-label="Ask us" async></script>
 ```
 
 If people sign in and the server writes the page, add `data-user-id` and `data-signature` (hex HMAC-SHA256 of the id with the secret key). Ready-made code for Django, Rails, Laravel, Flask, Phoenix, Express and PHP: https://youasked.dev/docs/identity.md

@@ -15,7 +15,7 @@ Run `npx youasked init` in your site's folder, whatever it's made with: Vue, Sve
   src="https://cdn.jsdelivr.net/npm/@youasked/js"
   data-app-key="ya_pub_…"
   data-label="Ask us"
-  defer
+  async
 ></script>
 ```
 
@@ -29,7 +29,7 @@ That adds the launcher in the corner. The tag also takes:
 | `data-offset="80"` | Lifts the launcher, the in-app cards and the "Show us" bar above a bottom bar |
 | `data-nudge="off"` | Turns the occasional "Got an idea?" prompt off on this page |
 | `data-user-id`, `data-signature`, `data-user-name`, `data-user-email` | Who's signed in, when your server writes the page. Empty means signed out. [Code for Django, Rails, Laravel and others](https://youasked.dev/docs/identity#server-pages) |
-| `data-wait-for-user` | Waits for `YouAsked.identify(…)` before doing anything |
+| `data-wait-for-user` | Waits for `YouAsked.identify(…)` before doing anything. Write `defer` instead of `async` with this one |
 | `data-demo` | Sample data and no network, for trying it out |
 
 ## npm (Vue, Svelte, Angular, Nuxt, Astro…)

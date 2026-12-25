@@ -38,7 +38,7 @@ import { YouAsked } from "@youasked/react";
     installer: true,
     code: (key) => `One tag before </body>, on every page (in the base layout, or the site builder's custom code):
 <script src="https://cdn.jsdelivr.net/npm/@youasked/js"
-        data-app-key="${key}" data-label="Ask us" defer></script>
+        data-app-key="${key}" data-label="Ask us" async></script>
 Or in a project with a bundler (Vue, Svelte, Angular, Astro): npm i @youasked/js, then once, in the browser only:
 import youasked from "@youasked/js";
 youasked.init({ appKey: "${key}", label: "Ask us" });`,

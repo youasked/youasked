@@ -116,7 +116,7 @@ setContent {
     install: "npm install @youasked/js",
     docs: "/docs/web",
     code: `<!-- in your <head> -->
-<script defer
+<script async
   src="https://cdn.jsdelivr.net/npm/@youasked/js"
   data-app-key="ya_pub_…"></script>
 

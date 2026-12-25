@@ -33,7 +33,7 @@ Make the app [in the dashboard](https://app.youasked.dev/start) or with [one req
 
 ```html title="index.html"
 <script src="https://cdn.jsdelivr.net/npm/@youasked/js"
-        data-app-key="ya_pub_…" data-label="Ask us" defer></script>
+        data-app-key="ya_pub_…" data-label="Ask us" async></script>
 ```
 
 This also works in site builders that let you add your own code: Webflow, Framer, Squarespace, WordPress and others. `@youasked/js` is the same widget as the React package, bundled with Preact, so your site doesn't need React.
@@ -121,11 +121,11 @@ In Angular, add `CUSTOM_ELEMENTS_SCHEMA` to the component or module that uses th
 | `data-app-name` | Your app's name in the greeting. |
 | `data-user-id`, `data-signature` | Who's signed in, when your server writes the page. Leave them empty for everyone else. See [signed-in people](#identity). |
 | `data-user-name`, `data-user-email` | Optional. Shown to your team, and only sent when you add them. |
-| `data-wait-for-user` | Wait for `YouAsked.identify(…)` before loading anything. |
+| `data-wait-for-user` | Wait for `YouAsked.identify(…)` before loading anything. Write `defer` instead of `async` with this one. |
 | `data-demo` | Sample requests and a pretend team, no key and no network. |
 | `data-api-url` | Your own server, if you [self-host](/docs/self-host). |
 
-For anything else, set `window.YouAskedOptions = { … }` before the script loads; it wins over the attributes.
+For anything else, set `window.YouAskedOptions = { … }` in an inline `<script>` above ours; it wins over the attributes.
 
 ## Signed-in people {#identity}
 
@@ -135,7 +135,7 @@ Tell the widget who's signed in, and their votes follow them from phone to lapto
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/@youasked/js" data-app-key="ya_pub_…" data-label="Ask us"
-        data-user-id="42" data-signature="…" defer></script>
+        data-user-id="42" data-signature="…" async></script>
 ```
 
 The few lines that fill them in: [Django](/docs/identity#django), [Rails](/docs/identity#rails), [Laravel](/docs/identity#laravel), [Flask](/docs/identity#flask), [Phoenix](/docs/identity#phoenix), [Express](/docs/identity#express), [PHP](/docs/identity#php), [WordPress](/docs/identity#wordpress), and [any other language](/docs/identity#languages).
@@ -148,7 +148,7 @@ import youasked from "@youasked/js";
 youasked.identify({ id: user.id, name: user.name }, signatureFromYourServer);
 ```
 
-With the script tag it's `window.YouAsked.identify(…)`; add `data-wait-for-user` so the widget doesn't start anonymously first.
+With the script tag it's `window.YouAsked.identify(…)`, at `DOMContentLoaded` or later. Add `data-wait-for-user` so the widget doesn't start anonymously first, and write `defer` instead of `async` so it's there by then.
 
 ## Questions people ask {#questions}
 
@@ -162,7 +162,7 @@ Yes. Put `<youasked-board height="640px"></youasked-board>` on any page. With `d
 
 ### Does it slow my site down? {#size}
 
-Hardly. It's one script of about 55 KB, compressed, and `defer` lets your page show first. It makes one small request when a page opens, and loads the list when someone opens it.
+Hardly. It's one script of about 48 KB, compressed, and with `async` neither your page nor the code it starts at `DOMContentLoaded` waits for it. It makes one small request when a page opens, and loads the list when someone opens it.
 
 ### Can I read requests before everyone sees them? {#approve}
 

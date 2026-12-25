@@ -197,7 +197,8 @@ export function scriptTag({ key, accent, api, file = "" }) {
   const attrs = [`src="${/\.(cshtml|vbhtml|razor)$/i.test(file) ? src.replace(/@/g, "@@") : src}"`, `data-app-key="${key}"`, 'data-label="Ask us"'];
   if (accent) attrs.push(`data-accent="${accent}"`);
   if (api) attrs.push(`data-api-url="${api}"`);
-  return `<script ${attrs.join(" ")} ${/\.xhtml$/i.test(file) ? 'defer="defer"' : "defer"}></script>`;
+  // async, not defer: with defer the page's own start-up code (menus, forms, basket) waits for our file.
+  return `<script ${attrs.join(" ")} ${/\.xhtml$/i.test(file) ? 'async="async"' : "async"}></script>`;
 }
 
 /** The page with the tag (one line or several) where its body ends, or null when that isn't exactly one place. */

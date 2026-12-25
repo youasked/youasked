@@ -129,7 +129,7 @@ Django, Rails, Laravel, Phoenix, PHP and the like can say who's signed in right 
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/@youasked/js" data-app-key="ya_pub_…" data-label="Ask us"
-        data-user-id="42" data-signature="…" defer></script>
+        data-user-id="42" data-signature="…" async></script>
 ```
 
 When they're empty, the person is anonymous. That's what each example below falls back to, also when the key is missing, so a forgotten setting never breaks a page.
@@ -276,7 +276,7 @@ $id = $key ? (string) ($_SESSION['user_id'] ?? '') : '';
 ?>
 <script src="https://cdn.jsdelivr.net/npm/@youasked/js" data-app-key="ya_pub_…" data-label="Ask us"
         data-user-id="<?= htmlspecialchars($id) ?>"
-        data-signature="<?= $id === '' ? '' : hash_hmac('sha256', $id, $key) ?>" defer></script>
+        data-signature="<?= $id === '' ? '' : hash_hmac('sha256', $id, $key) ?>" async></script>
 ```
 
 The page has to call `session_start()` before this, or everybody looks signed out. Can't set environment variables on your host? Keep the key in a PHP file outside the public folder: `<?php return 'ya_sec_…';`, and read it with `$key = require __DIR__ . '/../youasked-key.php';`.
@@ -291,7 +291,7 @@ add_action('wp_footer', function () {
   ?>
   <script src="https://cdn.jsdelivr.net/npm/@youasked/js" data-app-key="ya_pub_…" data-label="Ask us"
           data-user-id="<?= esc_attr($id) ?>"
-          data-signature="<?= $id === '' ? '' : hash_hmac('sha256', $id, YOUASKED_SECRET_KEY) ?>" defer></script>
+          data-signature="<?= $id === '' ? '' : hash_hmac('sha256', $id, YOUASKED_SECRET_KEY) ?>" async></script>
 <?php });
 ```
 

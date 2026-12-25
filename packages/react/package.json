@@ -1,6 +1,6 @@
 {
   "name": "@youasked/react",
-  "version": "0.14.2",
+  "version": "0.14.3",
   "description": "Feature request widget for React and Next.js. Users ask for features and vote inside your app, and everyone who asked is told when it ships. Free for one app.",
   "license": "MIT",
   "type": "module",

@@ -501,10 +501,16 @@ function useTokens(appearance: Appearance | undefined, body: HTMLElement | null,
     for (const el of [document.documentElement, body]) observer.observe(el, { attributes: true });
     const media = window.matchMedia?.("(prefers-color-scheme: dark)");
     media?.addEventListener?.("change", soon);
+    // We can be here before the page's own style file is (an async script tag, kept by the browser): look again when one arrives.
+    const arrived = (e: Event) => {
+      if ((e.target as Element | null)?.tagName === "LINK") soon();
+    };
+    document.addEventListener("load", arrived, true);
     return () => {
       timers.forEach(clearTimeout);
       observer.disconnect();
       media?.removeEventListener?.("change", soon);
+      document.removeEventListener("load", arrived, true);
     };
   }, [look, body]);
   return tokens;

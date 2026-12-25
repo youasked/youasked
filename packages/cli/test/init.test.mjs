@@ -243,7 +243,7 @@ test("doctor --send goes the whole way round and cleans up", async () => {
 const TAG = '<script src="https://cdn.jsdelivr.net/npm/@youasked/js" data-app-key="ya_pub_abc" data-label="Ask us"';
 const doc = (inside = "") => `<!doctype html>\n<html>\n  <head><title>Site</title></head>\n  <body>\n    <main>${inside}</main>\n  </body>\n</html>\n`;
 /** The document with the tag where it belongs, and nothing else changed. */
-const tagged = (/** @type {string} */ html, extra = "") => html.replace("\n  </body>", `\n    ${TAG}${extra} data-api-url="${api}" defer></script>\n  </body>`);
+const tagged = (/** @type {string} */ html, extra = "") => html.replace("\n  </body>", `\n    ${TAG}${extra} data-api-url="${api}" async></script>\n  </body>`);
 
 test("any website: one line in the page the others are built from, and nothing else", async () => {
   /** @type {Record<string, [string, string, Record<string, any>]>} */
@@ -328,7 +328,7 @@ test("the app is called what the site calls itself, and a title that says little
 test("a WordPress block theme gets it from its functions.php, however that file ends", async () => {
   const css = "/*\nTheme Name: Corner Shop\n*/";
   const fills = { version: 3, styles: { elements: { button: { color: { background: "var:preset|color|contrast" } } } } };
-  const hook = `add_action('wp_footer', function () { ?>\n  ${TAG} data-accent="var(--wp--preset--color--contrast)" data-api-url="${api}" defer></script>\n<?php });\n`;
+  const hook = `add_action('wp_footer', function () { ?>\n  ${TAG} data-accent="var(--wp--preset--color--contrast)" data-api-url="${api}" async></script>\n<?php });\n`;
   const note = "// Feature requests: people ask and vote here, and hear when what they asked for ships. This key is made to be public.\n";
   for (const [end, kept] of [["", ""], ["\n?>\n\n", ""], ["\n?><!-- html -->\n<?php shop();\n", "\n?><!-- html -->\n<?php shop();"]]) {
     const dir = project(`site-blocks-${end.length}`, { "style.css": css, "theme.json": fills, "functions.php": `<?php\nadd_theme_support('x');${end}`, "templates/index.html": "<!-- wp:post-title /-->" });
@@ -476,7 +476,7 @@ test("plain pages: every one of them, byte for byte, with the keys outside the f
   assert.equal(code, 0, out);
   assert.match(out, /Found a plain HTML site/);
   assert.equal(calls[0].body.kind, "html");
-  const line = `${TAG} data-api-url="${api}" defer></script>`;
+  const line = `${TAG} data-api-url="${api}" async></script>`;
   assert.equal(fs.readFileSync(path.join(dir, "about.html"), "latin1"), latin.toString("latin1").replace("</p>\r\n", `</p>\r\n\t${line}\r\n`));
   const files = snapshot(dir);
   assert.equal(files["menu.html"], `<body><p>one line</p>${line}</body>`);
@@ -510,7 +510,7 @@ test("plain pages in a sandbox that keeps us out of the home folder: the widget 
 });
 
 test("pages where nothing closes the body: HTML that leaves the tag out, Haml, Slim and Pug", async () => {
-  const line = `${TAG} data-api-url="${api}" defer></script>`;
+  const line = `${TAG} data-api-url="${api}" async></script>`;
   /** @type {Record<string, [string, string, string, Record<string, any>]>} what it was, and what it is after */
   const sites = {
     flaskr: ["flaskr/templates/base.html", "<!doctype html>\n<title>Flaskr</title>\n<main>\n  {% block content %}{% endblock %}\n</main>\n", `<!doctype html>\n<title>Flaskr</title>\n<main>\n  {% block content %}{% endblock %}\n</main>\n${line}\n`, { "pyproject.toml": 'dependencies = ["flask"]', "flaskr/templates/index.html": "{% extends 'base.html' %}" }],
@@ -589,7 +589,7 @@ test("JSF templates stay valid XML, and Dropbox's button isn't ours", async () =
   await run(jsf, ["init", "--yes"]);
   const page = snapshot(jsf)["src/main/webapp/template.xhtml"];
   assert.ok(page.includes(`\n  ${TAG}`), page);
-  assert.match(page, / defer="defer"><\/script>\n<\/h:body>/);
+  assert.match(page, / async="async"><\/script>\n<\/h:body>/);
   const dropbox = '<script src="https://www.dropbox.com/static/api/2/dropins.js" id="dropboxjs" data-app-key="abc123"></script>';
   const files = project("dropbox", { "index.html": doc().replace("</head>", `${dropbox}</head>`) });
   await run(files, ["init", "--yes"]);
@@ -1341,7 +1341,7 @@ test("PHP strings, comments and scripts that mention </body> are left alone", as
   assert.equal(code, 0, out);
   assert.deepEqual(snapshot(dir), { ...before, "index.php": tagged(before["index.php"]) });
   // A tag somebody commented out isn't on the page.
-  const off = project("tag-off", { "index.html": doc(`<!-- ${TAG} defer></script> -->`) });
+  const off = project("tag-off", { "index.html": doc(`<!-- ${TAG} async></script> -->`) });
   assert.match((await run(off, ["init", "--yes"])).out, /Added one line to index\.html/);
   // No page at all, and a file that ends in the middle of its PHP.
   const none = project("php-none", { "index.php": mail, "top.php": "<!doctype html>\n<title>Shop</title>\n<?php\nshop();\n" });

@@ -145,7 +145,7 @@ npm i @youasked/react
 # Web, anything else (Vue, Svelte, Angular, Nuxt, Astro…)
 npm i @youasked/js
 # or, with no build step (Django, Rails, Laravel, PHP, plain HTML…), just before </body>:
-# <script src="https://cdn.jsdelivr.net/npm/@youasked/js" data-app-key="ya_pub_…" data-label="Ask us" defer></script>
+# <script src="https://cdn.jsdelivr.net/npm/@youasked/js" data-app-key="ya_pub_…" data-label="Ask us" async></script>
 
 # React Native / Expo
 npm i @youasked/react-native
