@@ -269,7 +269,8 @@ export function YouAsked({
   useEffect(() => {
     tellHost.current = onOpen;
   });
-  const opened = useCallback(() => tellHost.current?.(), []);
+  // Outside React's own work: a promise it returns would be taken for a clean-up, and an error in it would take their app down.
+  const opened = useCallback(() => queueMicrotask(() => tellHost.current?.()), []);
 
   const markSeen = useCallback(
     (ids: string[]) => {

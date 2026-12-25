@@ -135,6 +135,22 @@ try {
     await open("{}");
     await sleep(500);
     ok(await ev("return !!document.querySelector('.ya-panel') && document.body.contains(document.querySelector('.ya-panel'))"), "and the sheet opens there");
+
+    // The widget sits around somebody's whole app, so nothing their onOpen does may take that down.
+    for (const [what, code] of [["is async", "async () => { window.told++ }"], ["throws", "() => { window.told++; throw new Error('theirs') }"]]) {
+      await visit("127.0.0.1");
+      await ev("window.told = 0");
+      await start(`{}`, `strings:{}, locale:"en", onOpen:${code}`);
+      for (let i = 0; i < 2; i++) {
+        await open("{}");
+        await ev(`document.querySelector(".ya-panel [aria-label='Close']").click(); await new Promise(r=>setTimeout(r,500))`);
+      }
+      const left = await ev(`return {told: window.told, app: !!document.querySelector("#pieces"), sheet: !!document.querySelector(".ya-panel")}`);
+      ok(left.told === 2 && left.app && !left.sheet, `an onOpen that ${what}: called each time, and the app stays`, JSON.stringify(left));
+    }
+    const theirs = errors.filter((e) => /^Error: theirs/.test(e));
+    ok(theirs.length === 2, "and an error in it still shows in the console", errors.join(" | ").slice(0, 300));
+    errors.splice(0, errors.length, ...errors.filter((e) => !theirs.includes(e)));
   } else if (half === "words") {
   // ---------------------------------------------------------------- an app with a public board
   await start(`{list:[T.req("1"),T.req("2",{status:"shipped",shippedAt:Date.now()-3*864e5,mine:true}),T.req("3",{votes:1,voted:true,status:"in_progress"})], config:{unseen:[T.notice("n1")]}}`);

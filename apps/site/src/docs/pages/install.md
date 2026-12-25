@@ -253,7 +253,7 @@ On any other backend, the signature is `HMAC-SHA256(secretKey, userId)` as hex, 
 
 `onOpen` runs each time someone opens the widget. Fetch again there if people can sign in or out without a page load.
 
-React Native works the same way: fetch the identity from the app's backend with the user's session. `ready={false}` holds the widget back until it's loaded. Only pass `email` or `name` in `user` if the developer agreed the team may see them.
+React Native works the same way, without `onOpen`: fetch the identity from the app's backend with the user's session. `ready={false}` holds the widget back until it's loaded. Only pass `email` or `name` in `user` if the developer agreed the team may see them.
 
 ## 8. Match the app's look {#theme}
 
