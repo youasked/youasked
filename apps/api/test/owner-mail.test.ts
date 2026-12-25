@@ -1,0 +1,99 @@
+// Run with: npx tsx test/owner-mail.test.ts, from apps/api. No external network.
+// The one email an app's owner gets when somebody writes and nobody would hear about it.
+import assert from "node:assert/strict";
+import { test, type TestContext } from "node:test";
+import { firstAskEmail, tellOwner } from "../src/owner-mail";
+import { d1 } from "./d1";
+
+function fixture(t: TestContext) {
+  const { db, DB } = d1();
+  t.after(() => db.close());
+  db.exec(`INSERT INTO workspaces (id, name, created_at) VALUES ('ws', 'Mei', 1);
+    INSERT INTO accounts (id, email, created_at) VALUES ('mei', 'mei@example.test', 1), ('jun', 'jun@example.test', 1);
+    INSERT INTO members (workspace_id, account_id, role, created_at) VALUES ('ws', 'mei', 'owner', 1), ('ws', 'jun', 'member', 1);
+    INSERT INTO apps (id, name, public_key, secret_key, workspace_id, created_at) VALUES ('app', 'Plantpal', 'ya_pub_1', 'x', 'ws', 1);`);
+  const got: { to: string; subject: string; text: string; html: string }[] = [];
+  const state = { status: 200 };
+  t.mock.method(globalThis, "fetch", async (x: any, init: RequestInit) => {
+    const body = JSON.parse(await (x instanceof Request ? x : new Request(x, init)).text());
+    if (state.status !== 200) return new Response("busy", { status: state.status });
+    const { Subject, Body } = body.Content.Simple;
+    got.push({ to: body.Destination.ToAddresses[0], subject: Subject.Data, text: Body.Text.Data, html: Body.Html.Data });
+    return Response.json({});
+  });
+  const env = { DB, SES_ACCESS_KEY_ID: "x", SES_SECRET_ACCESS_KEY: "x" } as any;
+  const app = () => db.prepare("SELECT * FROM apps WHERE id = 'app'").get() as any;
+  const ask = (r = {}, who = {}) => tellOwner(env, app(), { id: "r1", title: "Dark mode", body: "", status: "open", ...r } as any, { name: null, email: null, is_anon: 1, ...who });
+  return { db, got, state, app, ask };
+}
+
+test("the owner hears about the first one, once, and only the owner", async (t) => {
+  const f = fixture(t);
+  await f.ask();
+  assert.deepEqual(f.got.map((m) => m.to), ["mei@example.test"]);
+  assert.equal(f.got[0].subject, 'Someone using Plantpal wrote: "Dark mode"');
+  assert.match(f.got[0].text, /https:\/\/app\.youasked\.dev\/a\/app\/r\/r1/);
+  await f.ask({ id: "r2" });
+  assert.equal(f.got.length, 1);
+});
+
+test("two at the same moment still make one email", async (t) => {
+  const f = fixture(t);
+  await Promise.all([f.ask(), f.ask({ id: "r2" })]);
+  assert.equal(f.got.length, 1);
+});
+
+test("nobody is emailed when alerts are on, but they are once those are gone", async (t) => {
+  const f = fixture(t);
+  f.db.exec("INSERT INTO integrations (id, app_id, kind, config, created_at) VALUES ('i', 'app', 'telegram', '{}', 1)");
+  await f.ask();
+  assert.equal(f.got.length, 0);
+  f.db.exec("DELETE FROM integrations");
+  await f.ask();
+  assert.equal(f.got.length, 1);
+});
+
+test("GitHub alone tells nobody about new requests, so then the email goes out", async (t) => {
+  const f = fixture(t);
+  f.db.exec("INSERT INTO integrations (id, app_id, kind, config, created_at) VALUES ('i', 'app', 'github', '{}', 1)");
+  await f.ask();
+  assert.equal(f.got.length, 1);
+});
+
+test("what a teammate sends in doesn't use it up", async (t) => {
+  const f = fixture(t);
+  await f.ask({}, { email: "Jun@example.test", is_anon: 0 });
+  assert.equal(f.got.length, 0);
+  await f.ask({}, { email: "li@example.test", name: "Li Wei", is_anon: 0 });
+  assert.match(f.got[0].text, /^Li is using Plantpal and sent you this\./);
+});
+
+test("our own workspaces, and an app nobody has claimed, get nothing", async (t) => {
+  const f = fixture(t);
+  f.db.exec("UPDATE workspaces SET ours = 1");
+  await f.ask();
+  f.db.exec("UPDATE workspaces SET ours = 0; UPDATE apps SET workspace_id = NULL");
+  await f.ask();
+  assert.equal(f.got.length, 0);
+});
+
+test("when our email provider is down, the next request tries again", async (t) => {
+  const f = fixture(t);
+  f.state.status = 503;
+  t.mock.method(globalThis, "setTimeout", (fn: () => void) => { queueMicrotask(fn); return 0 as any; }); // its retries wait in between
+  await f.ask();
+  assert.equal(f.app().owner_told_at, null);
+  f.state.status = 200;
+  await f.ask({ id: "r2" });
+  assert.equal(f.got.length, 1);
+});
+
+test("the words: long ones are cut, markup is only text, and one that waits says so", () => {
+  const mail = firstAskEmail("mei@example.test", { app: "Plantpal", title: "<b>hi</b>", body: "a".repeat(900), who: null, waiting: true, url: "https://app.youasked.dev/a/app/r/r1" });
+  assert.match(mail.html!, /&lt;b&gt;hi&lt;\/b&gt;/);
+  assert.doesNotMatch(mail.html!, /<b>hi/);
+  assert.ok(!mail.text.includes("a".repeat(700)) && mail.text.includes("…"));
+  assert.match(mail.text, /waits for your OK/);
+  const same = firstAskEmail("x@example.test", { app: "Plantpal", title: "Dark mode please", body: "Dark mode please, my eyes hurt", who: null, waiting: false, url: "https://x.test" });
+  assert.equal(same.text.split("Dark mode please").length, 2, "what they wrote isn't there twice");
+});

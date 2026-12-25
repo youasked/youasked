@@ -15,7 +15,7 @@ export function PrivacyPage() {
 
           <h2>Developer accounts</h2>
           <p>
-            When you sign in we store your email, and your name and avatar if you use Google or GitHub. You can also sign in with an email link. We use this to run your account, workspaces and billing.
+            When you sign in we store your email, and your name and avatar if you use Google or GitHub. You can also sign in with an email link. We use this to run your account, workspaces and billing, and to email you once when somebody asks for something in your app and you have no alerts on.
           </p>
 
           <h2>Test apps made from the command line</h2>

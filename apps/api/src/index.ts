@@ -32,6 +32,7 @@ import { createMcp } from "./mcp";
 import { mcpCard } from "./mcp-card";
 import { oauth } from "./mcp-oauth";
 import { TEST_MODE_USERS, entitlements, isDevClient } from "./plans";
+import { tellOwner } from "./owner-mail";
 import { alert } from "./alert";
 import { count } from "./counts";
 import build from "./build";
@@ -1430,6 +1431,7 @@ pub.post("/requests", async (c) => {
   const origin = new URL(c.req.url).origin;
   c.executionCtx.waitUntil(upsertRequests(c.env, [r]));
   await announceNew(c.env, c.executionCtx, a, r, origin);
+  if (!isDevClient(c.req.raw.headers)) c.executionCtx.waitUntil(tellOwner(c.env, a, r, me).catch((err) => console.error("[owner mail]", err)));
   const files = await attachmentsFor(c.env.DB, [r.id], origin);
   return c.json({ request: publicRequest({ ...r, voted: 1, author_name: me.name }, me), attachments: files.get(r.id) ?? [] }, 201);
 });

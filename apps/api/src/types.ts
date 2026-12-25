@@ -89,6 +89,8 @@ export type AppRow = {
   always_live?: number;
   /** First used outside localhost and dev builds. */
   live_at?: number | null;
+  /** When its owner got our one email that somebody wrote (owner-mail.ts). */
+  owner_told_at?: number | null;
   slug: string | null;
   public_board: number;
   description: string | null;
