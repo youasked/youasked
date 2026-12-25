@@ -1,6 +1,6 @@
 {
   "name": "@youasked/js",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "description": "Feature request widget for any website: plain HTML, Vue, Svelte, Angular, Nuxt, Astro, Webflow, WordPress. Users ask for features and vote, and everyone who asked is told when it ships.",
   "license": "MIT",
   "type": "module",
@@ -24,6 +24,7 @@
   "sideEffects": true,
   "scripts": {
     "build": "rm -rf dist && node build.mjs && cp src/index.d.ts dist/index.d.ts",
+    "test": "node test/signin.mjs",
     "prepublishOnly": "npm run build"
   },
   "keywords": [

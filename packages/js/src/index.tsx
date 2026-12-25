@@ -22,6 +22,7 @@ function Root() {
   useEffect(() => {
     const fn = () => bump((n) => n + 1);
     listeners.add(fn);
+    fn(); // identify() or update() can come right after init(), before anybody listened: look once
     return () => {
       listeners.delete(fn);
     };
