@@ -5,6 +5,12 @@ type Entry = { date: string; title: string; body: string; tags: string[] };
 // Newest first.
 export const ENTRIES: Entry[] = [
   {
+    date: "2026-12-26",
+    title: "Signed-in people are recognised straight away",
+    body: "On a website that calls identify() right after init(), or waits for it with data-wait-for-user, people could still show up without a name. Now you see who asked from the first moment, and can write back. The script tag also loads with async, so your page never waits for ours. Tags you already have keep working. And the notes npx youasked init leaves for your coding agent now say it plainly: no reply goes out before you've said yes to the words. In @youasked/js 0.7.3, @youasked/react 0.14.3 and youasked 0.5.1.",
+    tags: ["Fixed", "Web", "Agents"],
+  },
+  {
     date: "2026-12-25",
     title: "One command, whatever your site is made with",
     body: "npx youasked init now sets up Django, Rails, Laravel, Phoenix, Symfony, ASP.NET, Flask, FastAPI, Express, Spring Boot, Go, PHP, WordPress themes, Jekyll, Hugo, Eleventy and plain HTML, with one line in the page your others are built from. Expo, Vue, Svelte, Angular, Nuxt, Astro and TanStack Start are done for you as well, and so is a SwiftUI app, Swift package and all. When your server writes the page, it can say who's signed in right in that line, and the docs have the code for each. The publishable key now goes in the code, so a deploy works without setting anything. Sites that swap pages without reloading, like Turbo, Livewire and htmx, never get a second widget or lose the first.",

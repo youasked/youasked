@@ -1,6 +1,6 @@
 {
   "name": "youasked",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Add a feature request widget to your app in one command: npx youasked init. For Next.js, React, Expo, SwiftUI and any website. Makes a free test app, no account needed.",
   "license": "MIT",
   "type": "module",
