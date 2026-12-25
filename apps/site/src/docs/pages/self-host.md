@@ -35,6 +35,7 @@ Edit `apps/api/wrangler.jsonc`:
 - Put your `database_id` under `d1_databases`.
 - Replace the `routes` entry with your own domain, or remove it and use the `workers.dev` address.
 - Remove the `vectorize` or `send_email` blocks if you skipped them.
+- Delete `placement`, or set it to the cloud region nearest your database. It is set for our own database in Singapore.
 
 Then set an admin token, apply the migrations and deploy:
 

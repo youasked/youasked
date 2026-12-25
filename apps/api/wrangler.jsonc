@@ -9,6 +9,10 @@
   "vars": {},
   "compatibility_date": "2026-10-01",
   "observability": { "enabled": true },
+  // Run next to the database (it lives in Singapore). Each widget call asks the database 3 to 10 things one after another, and from
+  // New York every one of those crossed the world. Now only the call itself does. Check: the answers carry `cf-placement: local-SIN`
+  // from Singapore, `remote-SIN` from abroad. Your own copy: delete this, or name the cloud region nearest your database.
+  "placement": { "region": "aws:ap-southeast-1" },
   // Weekly digest to connected Telegram chats: Mondays 01:00 UTC (09:00 Singapore).
   // Daily Heard elsewhere scan: 02:30 UTC (10:30 Singapore). Keep in step with DAILY_CRON in src/index.ts.
   "triggers": { "crons": ["0 1 * * 1", "*/10 * * * *"] },
