@@ -148,6 +148,7 @@ export function YouAsked({
   const body = useBody(layer);
   const [route, setRoute] = useState<Route | null>(null);
   const [config, setConfig] = useState<Config | null>(null);
+  const [failed, setFailed] = useState(false);
   // Until somebody claims the app it only works on localhost; elsewhere the widget stays out of the way.
   const [testMode, setTestMode] = useState(false);
   const off = testMode || (keyless && !here);
@@ -175,7 +176,7 @@ export function YouAsked({
   }, [keyless]);
 
   // Tabs stay open for days, so look for replies and "it's live" again when someone comes back to the
-  // tab (at most once a minute).
+  // tab or the connection does (at most once a minute, or straight away when the last try failed).
   const [refresh, setRefresh] = useState(0);
   const lastLoad = useRef(0);
   useEffect(() => {
@@ -183,7 +184,11 @@ export function YouAsked({
       if (document.visibilityState === "visible" && Date.now() - lastLoad.current > 60_000) setRefresh((n) => n + 1);
     };
     document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onVisible);
+    };
   }, []);
 
   useEffect(() => {
@@ -199,12 +204,18 @@ export function YouAsked({
         const items = c.whatsNew?.items.filter((i) => i.shippedAt > seenAt) ?? [];
         const news = c.whatsNew && items.length ? { ...c.whatsNew, items } : null;
         setConfig(c);
+        setFailed(false);
         setWhatsNew(news);
         // A toast on first load, unless a notice that isn't already part of the list is waiting.
         setWhatsNewToast(Boolean(news) && c.unseen.filter((n) => !coveredBy(news, n)).length === 0);
       })
       .catch((err) => {
-        if (!alive || !(err instanceof YouAskedError) || err.code !== "test_mode") return;
+        if (!alive) return;
+        if (!(err instanceof YouAskedError) || err.code !== "test_mode") {
+          lastLoad.current = 0;
+          setFailed(true);
+          return;
+        }
         setTestMode(true);
         if (!warnedTestMode) {
           warnedTestMode = true;
@@ -309,6 +320,7 @@ export function YouAsked({
       unseenCount: unseen.length,
       client,
       config,
+      failed,
       markSeen,
       whatsNew,
       dismissWhatsNew,
@@ -325,7 +337,7 @@ export function YouAsked({
       keyless,
       opened,
     }),
-    [open, close, route, unseen.length, client, config, markSeen, whatsNew, dismissWhatsNew, pointAtIt, scopeStyle, tokens?.mode, appName, appIcon, detectedIcon, title, greeting, persona, say, message, off, keyless],
+    [open, close, route, unseen.length, client, config, failed, markSeen, whatsNew, dismissWhatsNew, pointAtIt, scopeStyle, tokens?.mode, appName, appIcon, detectedIcon, title, greeting, persona, say, message, off, keyless],
   );
 
   // "It's live" notices for things already in the what's-new list wait for that list instead of saying it twice.

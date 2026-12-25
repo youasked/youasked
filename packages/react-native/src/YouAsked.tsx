@@ -133,7 +133,7 @@ export function YouAsked({
   );
 
   // Phones keep apps alive for days, so look for replies and "it's live" again whenever the app
-  // comes back to the front (at most once a minute).
+  // comes back to the front (at most once a minute, or straight away when the last try failed).
   const [refresh, setRefresh] = useState(0);
   const lastLoad = useRef(0);
   useEffect(() => {
@@ -177,7 +177,7 @@ export function YouAsked({
               "[YouAsked] This app is in test mode, so feature requests are hidden in this build. Claim it at https://app.youasked.dev to turn them on. Your first app is free.",
             );
           }
-        }
+        } else lastLoad.current = 0;
       }
     })();
     return () => {

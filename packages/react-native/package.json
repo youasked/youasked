@@ -1,6 +1,6 @@
 {
   "name": "@youasked/react-native",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "Feature request and feedback widget for React Native and Expo, as a native bottom sheet. Users ask for features and vote inside your app, and everyone who asked is told when it ships. Works in Expo Go.",
   "license": "MIT",
   "sideEffects": false,

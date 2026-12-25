@@ -7,7 +7,7 @@ export const ENTRIES: Entry[] = [
   {
     date: "2026-12-26",
     title: "Signed-in people are recognised straight away",
-    body: "On a website that calls identify() right after init(), or waits for it with data-wait-for-user, people could still show up without a name. Now you see who asked from the first moment, and can write back. The script tag also loads with async, so your page never waits for ours. Tags you already have keep working. And the notes npx youasked init leaves for your coding agent now say it plainly: no reply goes out before you've said yes to the words. In @youasked/js 0.7.3, @youasked/react 0.14.3 and youasked 0.5.1.",
+    body: "On a website that calls identify() right after init(), or waits for it with data-wait-for-user, people could still show up without a name. Now you see who asked from the first moment, and can write back. The script tag also loads with async, so your page never waits for ours. Tags you already have keep working. When somebody opens your app without a connection, the card of requests no longer sits there loading: it keeps its button, and fills itself once they're back. And the notes npx youasked init leaves for your coding agent now say it plainly: no reply goes out before you've said yes to the words. In @youasked/js 0.7.3, @youasked/react 0.14.3, @youasked/react-native 0.4.4 and youasked 0.5.1.",
     tags: ["Fixed", "Web", "Agents"],
   },
   {

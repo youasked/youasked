@@ -60,6 +60,8 @@ export type InternalContext = {
   unseenCount: number;
   client: Client;
   config: Config | null;
+  /** The settings couldn't be loaded, so nothing should wait for them. We ask again when the person comes back. */
+  failed: boolean;
   markSeen: (ids: string[]) => void;
   /** What shipped since this person's last visit, until they've been shown it. */
   whatsNew: WhatsNew | null;

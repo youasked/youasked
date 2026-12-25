@@ -53,11 +53,11 @@ export function FeatureCard({
   className,
   style,
 }: Common & { heading?: string; description?: string; limit?: number }) {
-  const { client, open, config, markSeen, appName, say, off } = useInternal();
+  const { client, open, config, failed, markSeen, appName, say, off } = useInternal();
   const scope = useScope(className, style);
   // In private mode the card is about your own conversations, never anyone else's requests.
   const isPrivate = Boolean(config?.private);
-  const { data } = useLoad(
+  const { data, error } = useLoad(
     () => (!config ? new Promise<never>(() => {}) : isPrivate ? client.mine() : client.list("top", "active")),
     [client, Boolean(config), isPrivate],
   );
@@ -94,7 +94,8 @@ export function FeatureCard({
           </button>
         )}
         {!data ? (
-          <Skeleton rows={2} />
+          // Nothing to wait for once a load has failed: the card keeps its words and its button.
+          !error && (config || !failed) && <Skeleton rows={2} />
         ) : isPrivate ? (
           data.length > 0 && <ConversationList requests={data.slice(0, limit)} appName={appName} onOpen={(id) => open({ requestId: id })} />
         ) : data.length > 0 ? (

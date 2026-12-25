@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import { useInternal, type Route } from "./context";
 import { IconCheck, IconChevron, IconIdea, IconSend } from "./icons";
@@ -42,7 +42,12 @@ export function FeatureCard({
   style,
 }: Common & { heading?: string; description?: string; limit?: number }) {
   const { client, open, config, markSeen, styles: s, theme, disabled } = useInternal();
-  const { data } = useLoad(() => (disabled ? Promise.resolve([]) : client.list("top", "active")), [client, disabled]);
+  const { data, error, refresh } = useLoad(() => (disabled ? Promise.resolve([]) : client.list("top", "active")), [client, disabled]);
+  // Opened without a connection: once the settings do arrive, ask for the list again.
+  useEffect(() => {
+    if (config && error) refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config]);
   if (disabled) return null;
   const notice = config?.unseen.find((n) => n.kind === "shipped");
   return (
@@ -74,7 +79,8 @@ export function FeatureCard({
         </Tap>
       )}
       {!data ? (
-        <Skeleton rows={2} />
+        // Nothing to wait for once the load has failed: the card keeps its words and its button.
+        !error && <Skeleton rows={2} />
       ) : data.length > 0 ? (
         <View style={s.list}>
           {data.slice(0, limit).map((r) => (

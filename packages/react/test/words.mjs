@@ -123,6 +123,25 @@ try {
     await open("{}");
     ok(!/npx youasked init/.test(await ev("return document.querySelector('.ya-panel')?.innerText ?? 'x npx youasked init'")), "a demo somebody asked for doesn't mention it");
 
+    // Our server can't be reached: the card must not wait for ever, and it fills itself once we can be reached again.
+    const card = () => ev(`return {grey: document.querySelectorAll(".ya-card .ya-skel").length, button: !!document.querySelector(".ya-card .ya-btn"), rows: document.querySelectorAll(".ya-card .ya-list > *").length}`);
+    for (const [what, path] of [["the settings", "/config"], ["the requests", "/requests?"]]) {
+      await visit("shop.example");
+      await start(`{down:"${path}"}`);
+      await sleep(400);
+      const c = await card();
+      ok(c.grey === 0 && c.button, `${what} can't be loaded: no grey boxes for ever, the card keeps its button`, JSON.stringify(c));
+      await shot(`down-${path.slice(1, 5)}`);
+    }
+    for (const event of ["visibilitychange", "online"]) {
+      await visit("shop.example");
+      await start(`{down:"/config"}`);
+      await ev(`T.state.down = ""; (${event === "online"} ? window : document).dispatchEvent(new Event("${event}"))`);
+      await sleep(400);
+      const c = await card();
+      ok(c.grey === 0 && c.rows === 1, `back after ${event}: the card fills itself`, JSON.stringify(c));
+    }
+
     // Astro's and Turbo's page transitions: a new <body>, and everything in <head> that the next page doesn't have goes.
     await visit("127.0.0.1");
     await start(`{}`, `strings:{}, locale:"en", appearance:{}`);
