@@ -5,31 +5,31 @@ type Entry = { date: string; title: string; body: string; tags: string[] };
 // Newest first.
 export const ENTRIES: Entry[] = [
   {
-    date: "2026-12-24",
+    date: "2026-12-25",
     title: "One command, whatever your site is made with",
     body: "npx youasked init now sets up Django, Rails, Laravel, Phoenix, Symfony, ASP.NET, Flask, FastAPI, Express, Spring Boot, Go, PHP, WordPress themes, Jekyll, Hugo, Eleventy and plain HTML, with one line in the page your others are built from. Expo, Vue, Svelte, Angular, Nuxt, Astro and TanStack Start are done for you as well, and so is a SwiftUI app, Swift package and all. When your server writes the page, it can say who's signed in right in that line, and the docs have the code for each. The publishable key now goes in the code, so a deploy works without setting anything. Sites that swap pages without reloading, like Turbo, Livewire and htmx, never get a second widget or lose the first.",
     tags: ["New", "Web"],
   },
   {
-    date: "2026-12-24",
+    date: "2026-12-25",
     title: "Set it up from the chat",
     body: "Found YouAsked inside Claude or ChatGPT? Connect it and say \u201cAdd a way for people to ask for features in my app.\u201d It makes the app in your account and gives you the code for Next.js, React, any website, Expo, React Native, SwiftUI or Jetpack Compose. Ask \u201cIs it working?\u201d and it tells you whether your app has been opened with YouAsked in it, and whether the first request has arrived.",
     tags: ["New", "Agents"],
   },
   {
-    date: "2026-12-24",
+    date: "2026-12-25",
     title: "Everyone who asked is told, however many there are",
     body: "Ship something hundreds of people voted for, and each of them you've given us an email for gets the news, spread over a few days if the list is long. If the mail service has a bad moment, we try again instead of losing anyone. Signing in is kinder too: cancel at Google, or open an old link, and you still end up where you were going.",
     tags: ["Improved"],
   },
   {
-    date: "2026-12-24",
+    date: "2026-12-25",
     title: "The widget takes after your app",
     body: "Light or dark now follows how your page really looks, however it's built and whatever colour format it uses, so a visitor with a dark system no longer gets a dark sheet on a light app. It reads your main colour from Bootstrap, Mantine, DaisyUI, Nuxt UI, Vuetify and other themes as well as shadcn/ui, and npx youasked init finds the colour your buttons use everywhere else. Links stay readable in any brand colour. Without a key you get sample requests on localhost and nothing on a live site, so a forgotten key never leaves people with a button that does nothing. In @youasked/react 0.14.2, @youasked/js 0.7.2 and @youasked/react-native 0.4.3.",
     tags: ["Improved", "Web", "React Native"],
   },
   {
-    date: "2026-12-24",
+    date: "2026-12-25",
     title: "The installer shows you first, and wires up sign-in",
     body: "npx youasked init now recognises Supabase, Clerk, Better Auth and Auth.js, and writes the route that tells YouAsked who is signed in. Someone who signs in without a page load is recognised as soon as they open the widget. Add --dry-run to see exactly what it would send and change, or --keys-only to wire it up yourself. npx youasked doctor --send checks everything with a real test request, then removes it. Made your app on the website first? Your browser hands over its secret key with one tap, so nobody pastes it into a chat. The install guide is now an ordinary page at youasked.dev/install, so any assistant can read it.",
     tags: ["Improved", "Agents"],

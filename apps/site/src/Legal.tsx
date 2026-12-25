@@ -6,7 +6,7 @@ const Mail = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 export function PrivacyPage() {
   return (
     <>
-      <PageHead path="/privacy" eyebrow="Legal" title="Privacy policy" lede="Last updated 24 December 2026" />
+      <PageHead path="/privacy" eyebrow="Legal" title="Privacy policy" lede="Last updated 25 December 2026" />
       <div className="wrap narrow-doc">
         <Prose>
           <p>
