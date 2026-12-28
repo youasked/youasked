@@ -1,4 +1,4 @@
-It's a round button in your app, a row in your settings or a screen of its own, whichever suits it. People tap it to ask for something, or to vote for what someone else already asked for, and they don't need an account. You hear about it in Telegram, Slack, Discord or your dashboard. When you ship it, everyone who asked is told inside your app. One app is free, with unlimited users and votes.
+It's a round button in your app, a row in your settings or a screen of its own, whichever suits it. People tap it to ask for something, or to vote and comment on what someone else already asked for, and they don't need an account. You hear about it in Telegram, Slack, Discord or your dashboard. When you ship it, everyone who asked is told inside your app. One app is free, with unlimited users and votes.
 
 ## Set it up with one command {#init}
 
@@ -196,6 +196,10 @@ Yes. In your app's settings, turn on **Approve requests before they're public**.
 ### What does it cost? {#cost}
 
 One live app is free for good, with unlimited users, requests and votes. It shows a small "Feedback by YouAsked" line, and you're the only one in the dashboard. [Paid plans](/pricing) take the line away and add more apps and teammates.
+
+### How is it different from WishKit? {#wishkit}
+
+WishKit covers more of Apple's platforms: Mac, Vision Pro, Apple Watch and Apple TV as well as iPhone. YouAsked is for iPhone and iPad there, and the same board also runs on Android, React Native and the web. Both have votes, comments and a free plan. Ours shows you every request, WishKit's the first five (checked 28 December 2026). [Side by side](/alternatives/wishkit)
 
 ### Couldn't I build this myself? {#build-it}
 

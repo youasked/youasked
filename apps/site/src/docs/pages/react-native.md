@@ -1,4 +1,4 @@
-It's a round button in your app, a row in your settings or a screen of its own, whichever suits it. People tap it to ask for something, or to vote for what someone else already asked for, and they don't need an account. You hear about it in Telegram, Slack, Discord or your dashboard. When you ship it, everyone who asked is told inside your app. One app is free, with unlimited users and votes.
+It's a round button in your app, a row in your settings or a screen of its own, whichever suits it. People tap it to ask for something, or to vote and comment on what someone else already asked for, and they don't need an account. You hear about it in Telegram, Slack, Discord or your dashboard. When you ship it, everyone who asked is told inside your app. One app is free, with unlimited users and votes.
 
 ## Install the package {#install}
 

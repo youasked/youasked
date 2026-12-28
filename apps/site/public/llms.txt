@@ -65,7 +65,7 @@ Each page covers setup, where the button goes, signing people in, and the questi
 
 ## What it does
 - Entry points: `<AskBar />`, `<FeatureCard />`, `<RequestButton variant="pill|icon|row" />`, a floating launcher (`trigger="floating"`), `<FeatureBoard />` for a whole page, and `useYouAsked().open({ view: "new", draft })` from any button.
-- A chat-style sheet: users type a request, see similar ones to vote on instead, and get a reply bubble when it's posted.
+- A chat-style sheet: users type a request, see similar ones to vote on instead, and get a reply bubble when it's posted. People can vote and comment on any request on the board, and the team answers in the same conversation.
 - The team gets each request in Telegram (with buttons), Slack or Discord, and replies reach the requester in the app.
 - Requests have numbers (YA-12). "closes YA-12" in a commit or merged pull request marks it shipped and tells everyone who asked.
 - Agents can set an app up, and list, read, reply to and ship its requests, through the MCP server.
@@ -74,7 +74,7 @@ Each page covers setup, where the button goes, signing people in, and the questi
 - From any request, "Build it" hands it to a coding agent: assign the GitHub issue to Copilot's coding agent, mention @claude for the Claude Code GitHub Action, or open Cursor with the prompt filled in. Merging the pull request with "closes YA-12" ships it.
 
 ## Key facts
-- Plain upvotes. Users are anonymous or identified by an ID the app signs with its secret key (HMAC-SHA256).
+- Plain upvotes, and comments on every request. Users are anonymous or identified by an ID the app signs with its secret key (HMAC-SHA256).
 - Matches the host app: it takes the page's font, light or dark, and main colour by itself where the page names it (shadcn/ui, Tailwind 4, Bootstrap, Mantine, DaisyUI, Nuxt UI, Vuetify and more). `init` finds the button colour for the rest, or pass the `appearance` prop.
 - Public boards: an app can publish its requests, roadmap and changelog at https://youasked.dev/<slug>, and every shipped request has a share page at /<slug>/shipped/<n>.
 - Self-hosting: the server is source-available (FSL-1.1-MIT); packages are MIT.
@@ -84,5 +84,5 @@ Each page covers setup, where the button goes, signing people in, and the questi
 - The free plan covers one live app and one team member. More apps, removing the "Feedback by YouAsked" line, AI-written build prompts and the email inbox need a paid plan (14-day money-back guarantee).
 - Plain upvotes only: no revenue weighting, no prioritisation scoring.
 - Not a support desk, bug tracker or analytics tool. Private mode turns the widget into private conversations with the team, but there is no ticketing, SLA or knowledge base.
-- The message from you (your name, photo and intro) is on the web SDKs only. The occasional prompt to ask is on web, iOS and Android, not React Native. Every SDK has the same requests, voting, replies and ship notices.
+- The message from you (your name, photo and intro) is on the web SDKs only. The occasional prompt to ask is on web, iOS and Android, not React Native. Every SDK has the same requests, voting, comments, replies and ship notices.
 - The server is source-available (FSL-1.1-MIT), not OSI open source. Self-hosting is for your own apps, not a competing hosted service.

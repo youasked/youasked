@@ -5,7 +5,7 @@ description: Add YouAsked feature requests to a website or app (Next.js, React, 
 
 # YouAsked
 
-YouAsked puts feature requests inside the app (users ask and vote in a chat-style sheet), sends them to the team (Telegram, Slack, Discord) and tells everyone who asked when it ships.
+YouAsked puts feature requests inside the app (users ask, vote and comment in a chat-style sheet), sends them to the team (Telegram, Slack, Discord) and tells everyone who asked when it ships.
 
 ## Adding it to an app
 

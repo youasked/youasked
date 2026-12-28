@@ -1,8 +1,8 @@
 # YouAsked
 
 In-app feature requests and voting for React, Next.js, React Native, Expo, SwiftUI (iOS) and Jetpack Compose
-(Android) apps, and any website. People ask and vote inside your app, you hear it in Telegram, Slack or Discord, and
-everyone who asked is told when you ship, straight from a commit that says `closes YA-12`. Your coding agent can read,
+(Android) apps, and any website. People ask, vote and comment inside your app, you hear it in Telegram, Slack or Discord,
+and everyone who asked is told when you ship, straight from a commit that says `closes YA-12`. Your coding agent can read,
 answer and ship requests through the MCP server.
 
 [Website](https://youasked.dev) · [Docs](https://youasked.dev/docs) · [MCP server](https://youasked.dev/mcp) ·

@@ -359,8 +359,8 @@
   .docs-side { display: none; }
   .docs-main { padding-top: 20px; }
   .dbar { position: sticky; top: 64px; z-index: 25; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 var(--dgut); background: rgba(255, 255, 255, 0.92); backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); border-bottom: 1px solid #e4e7f0; }
-  .dbar-btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid #e4e7f0; border-radius: 999px; background: #fff; font: 550 13.5px var(--body); color: #283048; cursor: pointer; }
-  .dbar-toc { min-width: 0; margin-left: auto; }
+  .dbar-btn { display: inline-flex; flex: none; white-space: nowrap; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid #e4e7f0; border-radius: 999px; background: #fff; font: 550 13.5px var(--body); color: #283048; cursor: pointer; }
+  .dbar-toc { flex: 0 1 auto; min-width: 0; margin-left: auto; }
   .dbar-toc span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 44vw; }
   .dbody .doc-h { scroll-margin-top: 132px; }
   .dbody h2.doc-h { font-size: 26px; line-height: 30px; }

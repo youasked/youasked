@@ -1,6 +1,6 @@
 # YouAsked for iOS
 
-In-app feedback for iOS, in a native SwiftUI sheet. People ask for features and vote inside your app, without making an account. You hear about it on your phone, and everyone who asked is told when it ships. Free for one app, with unlimited users.
+In-app feedback for iOS, in a native SwiftUI sheet. People ask for features, vote and comment inside your app, without making an account. You hear about it on your phone, and everyone who asked is told when it ships. Free for one app, with unlimited users.
 
 Site: https://youasked.dev
 

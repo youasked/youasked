@@ -35,8 +35,8 @@ export const DOCS: DocPage[] = [
     title: "YouAsked docs",
     seoTitle: "In-app feedback and feature voting for web, iOS and Android apps | YouAsked docs",
     description:
-      "Let people ask for features and vote inside your app: Next.js, React, Expo, React Native, SwiftUI, Jetpack Compose or any website. Setup guides, sign-in, webhooks, API and MCP.",
-    lede: "Let people ask for features and vote inside your app, get a ping on your phone, and tell everyone who asked when you ship. Pick your platform to start.",
+      "Let people ask for features, vote and comment inside your app: Next.js, React, Expo, SwiftUI, Jetpack Compose or any website. Setup, sign-in, webhooks, API and MCP.",
+    lede: "Let people ask for features, vote and comment inside your app, get a ping on your phone, and tell everyone who asked when you ship. Pick your platform to start.",
   },
   {
     slug: "install",
@@ -65,8 +65,8 @@ export const DOCS: DocPage[] = [
     title: "In-app feedback for Next.js",
     seoTitle: "In-app feedback for Next.js: feature requests and voting | YouAsked",
     description:
-      "Let people ask for features and vote inside your Next.js app, with or without signing in. One command, App Router or Pages Router. Free for one app.",
-    lede: "Let people ask for features and vote inside your Next.js app, App Router or Pages Router. It takes about five minutes.",
+      "Let people ask for features, vote and comment inside your Next.js app, with or without signing in. One command, App Router or Pages Router. Free for one app.",
+    lede: "Let people ask for features, vote and comment inside your Next.js app, App Router or Pages Router. It takes about five minutes.",
     platform: "nextdotjs",
     howTo: true,
   },
@@ -77,8 +77,8 @@ export const DOCS: DocPage[] = [
     title: "In-app feedback for React",
     seoTitle: "In-app feedback for React: feature requests and voting | YouAsked",
     description:
-      "Let people ask for features and vote inside your React app, with or without signing in: Vite, TanStack Start, Remix, React Router or Create React App. Free for one app.",
-    lede: "Let people ask for features and vote inside your React app, made with Vite, TanStack Start, Remix, React Router or Create React App.",
+      "Let people ask for features, vote and comment inside your React app: Vite, TanStack Start, Remix, React Router or Create React App. Free for one app.",
+    lede: "Let people ask for features, vote and comment inside your React app, made with Vite, TanStack Start, Remix, React Router or Create React App.",
     platform: "react",
     howTo: true,
   },
@@ -89,8 +89,8 @@ export const DOCS: DocPage[] = [
     title: "In-app feedback for Expo",
     seoTitle: "In-app feedback for Expo: feature requests and voting | YouAsked",
     description:
-      "Let people ask for features and vote inside your Expo app, in a native sheet, not a WebView. It has no native modules, so it runs in Expo Go. Free for one app.",
-    lede: "Let people ask for features and vote inside your Expo app, in a native sheet. No native modules, so it runs in Expo Go.",
+      "Let people ask for features, vote and comment inside your Expo app, in a native sheet. No native modules, so it runs in Expo Go. Free for one app.",
+    lede: "Let people ask for features, vote and comment inside your Expo app, in a native sheet. No native modules, so it runs in Expo Go.",
     platform: "expo",
     howTo: true,
   },
@@ -101,8 +101,8 @@ export const DOCS: DocPage[] = [
     title: "In-app feedback for React Native",
     seoTitle: "In-app feedback for React Native: feature requests and voting | YouAsked",
     description:
-      "Let people ask for features and vote inside your React Native app, in a native bottom sheet, not a WebView. iOS, Android and web, nothing to link. Free for one app.",
-    lede: "Let people ask for features and vote inside your React Native app, in a native bottom sheet with nothing to link.",
+      "Let people ask for features, vote and comment inside your React Native app, in a native bottom sheet. iOS, Android and web, nothing to link. Free for one app.",
+    lede: "Let people ask for features, vote and comment inside your React Native app, in a native bottom sheet with nothing to link.",
     platform: "react",
     howTo: true,
   },
@@ -113,8 +113,8 @@ export const DOCS: DocPage[] = [
     title: "In-app feedback for iOS (SwiftUI)",
     seoTitle: "SwiftUI in-app feedback SDK: let users vote on features | YouAsked",
     description:
-      "Let people ask for features and vote inside your iOS app, in a native SwiftUI sheet. A Swift package for iOS 15 and up, no other dependencies. Free for one app.",
-    lede: "Let people ask for features and vote inside your iOS app, in a native SwiftUI sheet. iOS 15 and up, no other dependencies.",
+      "Let people ask for features, vote and comment inside your iOS app, in a native SwiftUI sheet. Swift package, iOS 15 and up, no other dependencies. Free for one app.",
+    lede: "Let people ask for features, vote and comment inside your iOS app, in a native SwiftUI sheet. iOS 15 and up, no other dependencies.",
     platform: "swift",
     howTo: true,
   },
@@ -125,8 +125,8 @@ export const DOCS: DocPage[] = [
     title: "In-app feedback for Android (Compose)",
     seoTitle: "Android in-app feedback SDK for Jetpack Compose, with voting | YouAsked",
     description:
-      "Let people ask for features and vote inside your Android app, in a Material 3 bottom sheet. Kotlin and Jetpack Compose, Android 7 and up. Free for one app.",
-    lede: "Let people ask for features and vote inside your Android app, in a Material 3 bottom sheet. For Jetpack Compose, Android 7 and up.",
+      "Let people ask for features, vote and comment inside your Android app, in a Material 3 bottom sheet. Jetpack Compose, Android 7 and up. Free for one app.",
+    lede: "Let people ask for features, vote and comment inside your Android app, in a Material 3 bottom sheet. For Jetpack Compose, Android 7 and up.",
     platform: "android",
     howTo: true,
   },
@@ -137,8 +137,8 @@ export const DOCS: DocPage[] = [
     title: "In-app feedback for any website",
     seoTitle: "Feedback widget with voting for Django, Rails, Laravel, Vue and HTML | YouAsked",
     description:
-      "Let people ask for features and vote on your website, with one command or one script tag: Django, Rails, Laravel, PHP, WordPress, Vue, Svelte, Angular and plain HTML.",
-    lede: "Let people ask for features and vote on your site: Django, Rails, Laravel, PHP, WordPress, Vue, plain HTML and the rest. One command, or one script tag.",
+      "Let people ask for features, vote and comment on your website, with one script tag: Django, Rails, Laravel, PHP, WordPress, Vue, Svelte, Angular, plain HTML.",
+    lede: "Let people ask for features, vote and comment on your site: Django, Rails, Laravel, PHP, WordPress, Vue, plain HTML and the rest. One command, or one script tag.",
     platform: "html5",
     howTo: true,
   },
