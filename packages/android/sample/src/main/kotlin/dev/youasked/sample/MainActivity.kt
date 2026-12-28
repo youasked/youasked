@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
             }
             YouAskedHost(
                 appearance = YouAskedAppearance(accent = accent),
-                appName = "Graiden",
+                appName = "Penny",
                 trigger = if (launcher) dev.youasked.LauncherTrigger.Floating else dev.youasked.LauncherTrigger.None,
                 nudge = nudge,
             ) {

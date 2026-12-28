@@ -4,6 +4,8 @@ A feature request board inside your Android app, in a native Compose bottom shee
 
 Site: https://youasked.dev
 
+![YouAsked inside an Android app: what's new, the list of requests with votes, and one request with its comments](media/screens.png)
+
 - A Material 3 bottom sheet you can drag down to close, with a composer that sits on the keyboard (edge-to-edge safe), system insets and the back button.
 - A chat-style home: greeting, "you asked, it's live" notices, popular requests, recently shipped, and an "already asked?" tray that suggests existing requests before someone posts a duplicate.
 - A board with Top, New and Shipped, pull to refresh, request detail with the team's replies, and a Yours list.
