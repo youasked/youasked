@@ -10,7 +10,7 @@ extension Theme {
         switch ink {
         case .fg: return fg
         case .muted: return muted
-        case .accent: return accent
+        case .accent: return accentText
         case .accentFg: return accentFg
         case .green: return green
         case .amber: return amber
@@ -305,7 +305,7 @@ struct LinkButton: View {
         Tap(action: action) {
             HStack(spacing: 0) {
                 Text(label).ya(14, .semibold, .accent)
-                if chevron { IconChevron(color: t.accent, size: 15) }
+                if chevron { IconChevron(color: t.accentText, size: 15) }
             }
             .padding(.vertical, 6).padding(.horizontal, 8)
         }

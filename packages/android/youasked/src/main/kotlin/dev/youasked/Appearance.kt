@@ -54,6 +54,8 @@ internal data class Theme(
     val dark: Boolean,
     val accent: Color,
     val accentFg: Color,
+    /** The accent as text on the sheet: the accent itself, unless it would be hard to read there. */
+    val accentText: Color,
     val bg: Color,
     val fg: Color,
     val muted: Color,
@@ -96,11 +98,17 @@ internal fun resolveTheme(a: YouAskedAppearance, systemDark: Boolean): Theme {
         YouAskedMode.Light -> false
         YouAskedMode.Auto -> systemDark
     }
-    val accent = a.accent.takeIf { it.isSpecified() } ?: if (dark) Color(0xFF7D93FF) else Color(0xFF2B4BEE)
+    val chosen = a.accent.takeIf { it.isSpecified() } ?: if (dark) Color(0xFF7D93FF) else Color(0xFF2B4BEE)
     val bg = (a.background.takeIf { it.isSpecified() } ?: if (dark) Color(0xFF161D31) else Color.White).let { it.compositeOver(Color.Black) }
     val fg = a.foreground.takeIf { it.isSpecified() } ?: if (dark) Color(0xFFF4F6FA) else Color(0xFF141B2D)
-    val accentFg = a.accentForeground.takeIf { it.isSpecified() }
-        ?: if (contrastRatio(accent, Color.White) >= contrastRatio(accent, Ink)) Color.White else Ink
+    // The same rules as on the web (packages/react/src/theme.ts). A black button on a dark sheet is turned over.
+    val hidden = contrastRatio(chosen, bg) < 1.35f
+    val accent = if (hidden) fg else chosen
+    // White on the accent, unless the accent is as light as a yellow.
+    val accentFg = if (hidden) bg else a.accentForeground.takeIf { it.isSpecified() } ?: if (contrastRatio(accent, Color.White) < 3f) Ink else Color.White
+    // Links and chips are the accent as text: lean it towards the text colour until it reads (4.5 to 1). Most don't need it.
+    val behind = mix(accent, bg, 0.12f)
+    val lean = listOf(0f, 0.15f, 0.3f, 0.45f, 0.6f, 0.8f).firstOrNull { contrastRatio(mix(fg, accent, it), behind) >= 4.5f } ?: 1f
     val green = if (dark) Color(0xFF3FD07F) else Color(0xFF16A34A)
     val amber = if (dark) Color(0xFFF2A93B) else Color(0xFFC26A04)
     val red = Color(0xFFE5484D)
@@ -108,6 +116,7 @@ internal fun resolveTheme(a: YouAskedAppearance, systemDark: Boolean): Theme {
         dark = dark,
         accent = accent,
         accentFg = accentFg,
+        accentText = if (lean == 0f) accent else mix(fg, accent, lean),
         bg = bg,
         fg = fg,
         muted = a.muted.takeIf { it.isSpecified() } ?: mix(fg, bg, 0.58f),

@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import YouAsked
 
@@ -134,6 +135,20 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(Theme.resolve(Appearance(buttonRadius: .pill), scheme: .light).buttonRadius, 999)
         XCTAssertEqual(Theme.resolve(Appearance(buttonRadius: 12), scheme: .light).buttonRadius, 12)
         XCTAssertNil(Theme.resolve(.default, scheme: .light).buttonRadius)
+    }
+
+    /// The same rules as on the web: white on most colours, links that can be read, and no button lost in the sheet.
+    func testColoursOnTheAccent() {
+        func theme(_ css: String, _ scheme: ColorScheme = .light) -> Theme { Theme.resolve(Appearance(accent: RGBA(css: css)!.color), scheme: scheme) }
+        for css in ["#2B4BEE", "#3b82f6", "#8b5cf6", "#ef4444", "#16a34a"] { XCTAssertEqual(theme(css).accentFg, RGBA(255, 255, 255).color, css) }
+        for css in ["#ffc629", "#10b981"] { XCTAssertEqual(theme(css).accentFg, RGBA(css: "#0d1220")!.color, css) }
+        XCTAssertEqual(theme("#2B4BEE").accentText, theme("#2B4BEE").accent)
+        XCTAssertNotEqual(theme("#ffc629").accentText, theme("#ffc629").accent)
+        // Black on a dark sheet, and a yellow so pale that it's lost on a white one.
+        for lost in [theme("#000000", .dark), theme("#ffe066")] {
+            XCTAssertEqual(lost.accent, lost.fg)
+            XCTAssertEqual(lost.accentFg, lost.bg)
+        }
     }
 
     func testNudgeSchedule() {

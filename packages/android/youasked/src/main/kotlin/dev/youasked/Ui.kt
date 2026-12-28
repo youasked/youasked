@@ -342,7 +342,7 @@ internal fun BigVote(client: Client, request: FeatureRequest, onChange: (Boolean
 internal fun StatusPill(status: Status) {
     val t = ui().theme
     val (bg, fg) = when (status) {
-        Status.Planned -> t.tint to t.accent
+        Status.Planned -> t.tint to t.accentText
         Status.InProgress -> t.amberTint to t.amber
         Status.Shipped -> t.greenTint to t.green
         else -> t.bg to t.muted
@@ -516,8 +516,8 @@ internal fun LinkButton(label: String, onClick: () -> Unit, chevron: Boolean = f
         Modifier.minimumInteractiveComponentSize().tap(onClick).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        T(label, size = 14f, weight = SemiBold, color = t.accent)
-        if (chevron) IconChevron(t.accent, 15.dp)
+        T(label, size = 14f, weight = SemiBold, color = t.accentText)
+        if (chevron) IconChevron(t.accentText, 15.dp)
     }
 }
 

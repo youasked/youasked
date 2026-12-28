@@ -103,8 +103,23 @@ class LogicTest {
         val dark = resolveTheme(YouAskedAppearance(mode = YouAskedMode.Dark), systemDark = false)
         assertTrue(dark.dark)
         assertEquals(androidx.compose.ui.graphics.Color.White, light.accentFg)
-        val pale = resolveTheme(YouAskedAppearance(accent = androidx.compose.ui.graphics.Color(0xFFFFE066)), systemDark = false)
-        assertTrue(pale.accentFg != androidx.compose.ui.graphics.Color.White)
+        val yellow = resolveTheme(YouAskedAppearance(accent = androidx.compose.ui.graphics.Color(0xFFFFC629)), systemDark = false)
+        assertTrue(yellow.accentFg != androidx.compose.ui.graphics.Color.White)
         assertEquals(999f, resolveTheme(YouAskedAppearance(buttonRadius = ButtonRadius.Pill), false).buttonRadius!!.value)
+    }
+
+    /** The same rules as on the web: white on most colours, links that can be read, and no button lost in the sheet. */
+    @Test
+    fun coloursOnTheAccent() {
+        fun theme(argb: Long, dark: Boolean = false) = resolveTheme(YouAskedAppearance(accent = androidx.compose.ui.graphics.Color(argb)), systemDark = dark)
+        for (c in listOf(0xFF2B4BEE, 0xFF3B82F6, 0xFF8B5CF6, 0xFFEF4444, 0xFF16A34A)) assertEquals(androidx.compose.ui.graphics.Color.White, theme(c).accentFg)
+        for (c in listOf(0xFFFFC629, 0xFF10B981)) assertTrue(theme(c).accentFg != androidx.compose.ui.graphics.Color.White)
+        assertEquals(theme(0xFF2B4BEE).accent, theme(0xFF2B4BEE).accentText)
+        assertTrue(theme(0xFFFFC629).accentText != theme(0xFFFFC629).accent)
+        // Black on a dark sheet, and a yellow so pale that it's lost on a white one.
+        for (lost in listOf(theme(0xFF000000, dark = true), theme(0xFFFFE066))) {
+            assertEquals(lost.fg, lost.accent)
+            assertEquals(lost.bg, lost.accentFg)
+        }
     }
 }

@@ -223,7 +223,7 @@ public struct YAAskForIt: View {
                         Text(shown.isEmpty ? "Can't find it?" : "Can't find “\(shown)”?").ya(14.5, .regular, .muted).lineLimit(2)
                         HStack(spacing: 0) {
                             Text("Ask for it").ya(14.5, .bold, .accent)
-                            IconChevron(color: t.accent, size: 16)
+                            IconChevron(color: t.accentText, size: 16)
                         }
                         .padding(.vertical, 3).padding(.leading, 12).padding(.trailing, 6)
                         .background(RoundedRectangle(cornerRadius: t.buttonRadius ?? 999, style: .continuous).fill(t.tint))

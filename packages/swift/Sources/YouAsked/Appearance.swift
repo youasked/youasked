@@ -123,13 +123,22 @@ struct RGBA: Equatable {
         func lin(_ v: Double) -> Double { let s = v / 255; return s <= 0.03928 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4) }
         return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
     }
+
+    /// WCAG contrast, 1 (the same) to 21 (black on white).
+    func contrast(_ other: RGBA) -> Double {
+        let x = luminance, y = other.luminance
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
 }
 
 // MARK: - Resolved theme
 
 struct Theme {
     var dark: Bool
-    var accent: Color, accentFg: Color, bg: Color, fg: Color, muted: Color, surface: Color, border: Color, tint: Color
+    var accent: Color, accentFg: Color
+    /// The accent as text on the sheet: the accent itself, unless it would be hard to read there.
+    var accentText: Color
+    var bg: Color, fg: Color, muted: Color, surface: Color, border: Color, tint: Color
     var green: Color, greenTint: Color, amber: Color, amberTint: Color, red: Color, redTint: Color
     // Derived mixes that the styles use in several places.
     var newsDivider: Color, switchTrack: Color, composerFocus: Color, shippedDot: Color, grab: Color
@@ -152,12 +161,18 @@ struct Theme {
         let d = dark ? darkDefaults : lightDefaults
         let style: UIUserInterfaceStyle = dark ? .dark : .light
         func pick(_ c: Color?, _ fallback: RGBA) -> RGBA { c.map { RGBA($0, scheme: style) } ?? fallback }
-        let accent = pick(a.accent, d.accent)
         let bg = pick(a.background, d.bg)
         let fg = pick(a.foreground, d.fg)
-        let lum = accent.luminance
-        let accentFg = a.accentForeground.map { RGBA($0, scheme: style) }
-            ?? (1.05 / (lum + 0.05) >= (lum + 0.05) / 0.056 ? RGBA(255, 255, 255) : RGBA(css: "#0d1220")!)
+        // The same rules as on the web (packages/react/src/theme.ts). A black button on a dark sheet is turned over.
+        let chosen = pick(a.accent, d.accent)
+        let hidden = chosen.contrast(bg) < 1.35
+        let accent = hidden ? fg : chosen
+        // White on the accent, unless the accent is as light as a yellow.
+        let white = RGBA(255, 255, 255)
+        let accentFg = hidden ? bg : pick(a.accentForeground, accent.contrast(white) < 3 ? RGBA(css: "#0d1220")! : white)
+        // Links and chips are the accent as text: lean it towards the text colour until it reads (4.5 to 1). Most don't need it.
+        let behind = accent.mixed(with: bg, 0.12)
+        let lean = [0, 0.15, 0.3, 0.45, 0.6, 0.8].first { fg.mixed(with: accent, $0).contrast(behind) >= 4.5 } ?? 1
         let green = RGBA(css: dark ? "#3fd07f" : "#16a34a")!
         let amber = RGBA(css: dark ? "#f2a93b" : "#c26a04")!
         let red = RGBA(css: "#e5484d")!
@@ -170,7 +185,7 @@ struct Theme {
         }
         return Theme(
             dark: dark,
-            accent: accent.color, accentFg: accentFg.color, bg: bg.color, fg: fg.color,
+            accent: accent.color, accentFg: accentFg.color, accentText: fg.mixed(with: accent, lean).color, bg: bg.color, fg: fg.color,
             muted: (a.muted.map { RGBA($0, scheme: style) } ?? fg.mixed(with: bg, 0.58)).color,
             surface: surface.color,
             border: (a.border.map { RGBA($0, scheme: style) } ?? fg.mixed(with: bg, 0.11)).color,

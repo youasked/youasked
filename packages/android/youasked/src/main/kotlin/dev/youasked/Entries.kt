@@ -173,7 +173,7 @@ public fun RequestButton(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             IconIdea(t.accent, t.bg, 18.dp)
-            T(label, size = 14.5f, weight = Bold, color = t.accent)
+            T(label, size = 14.5f, weight = Bold, color = t.accentText)
             if (unseen > 0) Badge(unseen)
         }
     }
@@ -221,8 +221,8 @@ public fun AskForIt(query: String, modifier: Modifier = Modifier) {
             Modifier.clip(RoundedCornerShape(t.buttonRadius ?: 999.dp)).background(t.tint).padding(top = 3.dp, bottom = 3.dp, start = 12.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            T("Ask for it", size = 14.5f, weight = Bold, color = t.accent)
-            IconChevron(t.accent, 16.dp)
+            T("Ask for it", size = 14.5f, weight = Bold, color = t.accentText)
+            IconChevron(t.accentText, 16.dp)
         }
     }
 }

@@ -380,7 +380,7 @@ struct HomeView: View {
                     if model.captureScreenshot != nil {
                         Tap(action: addShot) {
                             HStack(spacing: 6) {
-                                IconFrame(color: t.accent, size: 16)
+                                IconFrame(color: t.accentText, size: 16)
                                 Text("Show us").ya(13.5, .semibold, .accent)
                             }
                             .padding(.leading, 10).padding(.trailing, 12).frame(height: 32)

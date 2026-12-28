@@ -215,7 +215,7 @@ private fun ReplyBubble(notice: Notice, appName: String, onOpen: () -> Unit) {
     Bubble {
         T("$appName replied about ${notice.title}", size = 12.5f, weight = SemiBold, color = t.muted)
         T(notice.reply.orEmpty(), lineHeight = 21f)
-        Box(Modifier.tap(onOpen).padding(vertical = 2.dp)) { T("Reply", size = 14f, weight = Bold, color = t.accent) }
+        Box(Modifier.tap(onOpen).padding(vertical = 2.dp)) { T("Reply", size = 14f, weight = Bold, color = t.accentText) }
     }
 }
 
@@ -430,7 +430,7 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
                         }
                         if (yours != null) T("That one was yours. Thanks for asking.", lineHeight = 21f)
                         if (news.total > news.items.size) {
-                            Box(Modifier.tap({ setRoute(Route.Board(BoardTab.Shipped)) })) { T("See all ${news.total}", size = 14f, weight = Bold, color = t.accent) }
+                            Box(Modifier.tap({ setRoute(Route.Board(BoardTab.Shipped)) })) { T("See all ${news.total}", size = 14f, weight = Bold, color = t.accentText) }
                         }
                     }
                     if (yours != null) Confetti(Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 18.dp))
@@ -444,7 +444,7 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
                         T("It's live", size = 14f, weight = Bold, color = t.green)
                     }
                     T(rich("You asked for " to false, n.title to true, ". ${n.shipNote ?: "Thanks for asking."}" to false), lineHeight = 21f)
-                    Box(Modifier.tap({ openRequest(n.requestId) })) { T("See it", size = 14f, weight = Bold, color = t.accent) }
+                    Box(Modifier.tap({ openRequest(n.requestId) })) { T("See it", size = 14f, weight = Bold, color = t.accentText) }
                 }
             }
 
@@ -494,7 +494,7 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
                     is ThreadItem.Reply -> ReplyBubble(item.notice, appName) { openRequest(item.notice.requestId) }
                     is ThreadItem.Posted -> Bubble {
                         T(rich("Got it. " to false, item.request.title to true, " is on the board, and we'll tell you right here when it ships." to false), lineHeight = 21f)
-                        Box(Modifier.tap({ openRequest(item.request.id) }).padding(vertical = 2.dp)) { T("View request", size = 14f, weight = Bold, color = t.accent) }
+                        Box(Modifier.tap({ openRequest(item.request.id) }).padding(vertical = 2.dp)) { T("View request", size = 14f, weight = Bold, color = t.accentText) }
                     }
                     is ThreadItem.Error -> Bubble(tone = Tone.Error) {
                         T(item.text, lineHeight = 21f, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
@@ -506,7 +506,7 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
                     Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp)
                         .clip(RoundedCornerShape(t.buttonRadius ?: 999.dp)).background(t.tint)
                         .tap({ setRoute(Route.Board()) }).padding(horizontal = 14.dp, vertical = 8.dp),
-                ) { T("See what others asked for", size = 13.5f, weight = SemiBold, color = t.accent) }
+                ) { T("See what others asked for", size = 13.5f, weight = SemiBold, color = t.accentText) }
             }
         }
 
@@ -565,8 +565,8 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            IconFrame(t.accent, 16.dp)
-                            T("Show us", size = 13.5f, weight = SemiBold, color = t.accent)
+                            IconFrame(t.accentText, 16.dp)
+                            T("Show us", size = 13.5f, weight = SemiBold, color = t.accentText)
                         }
                     } else Box {}
                     if (showCredit) {
@@ -851,7 +851,7 @@ private fun Detail(id: String, from: Route.From?, setRoute: (Route) -> Unit, onC
                                         T(if (deleting) "Deleting…" else "Delete", size = 14f, weight = SemiBold, color = Color(0xFFE5484D))
                                     }
                                     Box(Modifier.tap({ confirmDelete = false }, enabled = !deleting).padding(vertical = 4.dp)) {
-                                        T("Keep it", size = 14f, weight = SemiBold, color = t.accent)
+                                        T("Keep it", size = 14f, weight = SemiBold, color = t.accentText)
                                     }
                                 }
                             }
