@@ -103,7 +103,7 @@ export const ROUTES: Route[] = [
   },
   {
     path: "/pricing",
-    title: "YouAsked pricing: free for one app, flat plans after that",
+    title: "Feature voting board pricing: free for one app, then flat plans | YouAsked",
     description:
       "One live app free for good, with unlimited users. Solo, Pro and Studio for more apps and no badge: monthly, yearly, or a lifetime licence paid once, with a 14-day money-back guarantee.",
     component: PricingPage,

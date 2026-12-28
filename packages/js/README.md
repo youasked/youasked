@@ -1,6 +1,6 @@
 # @youasked/js
 
-In-app feedback for any website: plain HTML, Vue, Svelte, Angular, Nuxt, Astro, Webflow, Framer, WordPress, Django, Rails, Laravel and anything else with a web page. People ask for features, vote and comment on your site, without making an account. You hear about it in Telegram, Slack or Discord, and when you ship, everyone who asked is told right where they asked. Free for one site, with unlimited users.
+A feature request board on your own website, with votes and comments: plain HTML, Vue, Svelte, Angular, Nuxt, Astro, Webflow, Framer, WordPress, Django, Rails, Laravel and anything else with a web page. People ask and vote without making an account. You hear about it in Telegram, Slack or Discord, and when you ship, everyone who asked is told right where they asked. Free for one site, with unlimited users.
 
 It's the same widget as `@youasked/react`, bundled with Preact so your site doesn't need React. About 57 KB gzipped.
 

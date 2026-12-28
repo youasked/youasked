@@ -1,4 +1,4 @@
-It's a round button in the corner of your site, a card on a page or a page of its own, whichever you like. People tap it to ask for something, or to vote and comment on what someone else already asked for, and they don't need an account. You hear about it in Telegram, Slack, Discord or your dashboard. When you ship it, everyone who asked is told right there on your site. One site is free, with unlimited users and votes.
+People open it from a round button in the corner of your site, a card on a page or a page of its own, whichever you like. They ask for something, or vote and comment on what someone else already asked for, and see what's planned and what has shipped. They don't need an account. You hear about it in Telegram, Slack, Discord or your dashboard. When you ship it, everyone who asked is told right there on your site. One site is free, with unlimited users and votes.
 
 ## Set it up with one command {#init}
 

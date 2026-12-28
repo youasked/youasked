@@ -1,6 +1,6 @@
 # @youasked/react-native
 
-In-app feedback for React Native and Expo, in a native bottom sheet, not a WebView. People ask for features, vote and comment inside your app, without making an account. You hear about it on your phone, and everyone who asked is told when it ships. Free for one app, with unlimited users.
+A feature request board inside your React Native or Expo app, in a native bottom sheet (not a WebView), with votes and comments. People ask and vote without making an account. You hear about it on your phone, and everyone who asked is told when it ships. Free for one app, with unlimited users.
 
 Site: https://youasked.dev
 

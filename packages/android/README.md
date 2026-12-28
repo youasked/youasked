@@ -1,6 +1,6 @@
 # YouAsked for Android
 
-In-app feedback for Android, in a native Compose bottom sheet. People ask for features, vote and comment inside your app, without making an account. You hear about it on your phone, and everyone who asked is told when it ships. Free for one app, with unlimited users.
+A feature request board inside your Android app, in a native Compose bottom sheet, with upvotes and comments. People ask and vote without making an account. You hear about it on your phone, and everyone who asked is told when it ships. Free for one app, with unlimited users.
 
 Site: https://youasked.dev
 
