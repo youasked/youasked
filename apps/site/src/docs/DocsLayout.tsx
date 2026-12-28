@@ -8,6 +8,7 @@ import { DOC_GROUPS, DOCS_ORDERED, EXTRA_NAV, LEGACY_ANCHORS, docMdPath, docPath
 import { Markdown, markdownTwin, tocFor, type TocItem } from "./md";
 import { sourceFor } from "./pages";
 import { noteCopied } from "../hit";
+import { copyText } from "../ui";
 
 /* ------------------------------------------------------------------ nav */
 
@@ -92,14 +93,12 @@ function PageActions({ page, markdown }: { page: DocPage; markdown: string }) {
   const mdUrl = `${SITE}${docMdPath(page.slug)}`;
   const prompt = `Read ${mdUrl} and help me add YouAsked to my app. Ask me what I'm building if it isn't clear.`;
   const copy = () =>
-    navigator.clipboard?.writeText(markdown).then(
-      () => {
-        noteCopied(markdown);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1600);
-      },
-      () => undefined,
-    );
+    copyText(markdown).then((ok) => {
+      if (!ok) return;
+      noteCopied(markdown);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    });
   return (
     <div className="dact">
       <button type="button" className="dact-btn" onClick={copy}>

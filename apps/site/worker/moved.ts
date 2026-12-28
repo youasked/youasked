@@ -26,6 +26,8 @@ export const GUESSES: Record<string, string> = {
   "/docs/javascript": "/docs/web",
   "/docs/js": "/docs/web",
   "/docs/html": "/docs/web",
+  "/docs/script-tag": "/docs/web",
+  "/docs/script": "/docs/web",
   "/docs/vue": "/docs/web",
   "/docs/nuxt": "/docs/web",
   "/docs/svelte": "/docs/web",
@@ -38,12 +40,17 @@ export const GUESSES: Record<string, string> = {
   "/docs/telegram": "/docs/integrations",
   "/docs/slack": "/docs/integrations",
   "/docs/discord": "/docs/integrations",
+  "/docs/llms.txt": "/llms.txt",
+  "/docs/llms-full.txt": "/llms-full.txt",
   "/api": "/docs/api",
   "/api-docs": "/docs/api",
   "/about": "/support",
   "/contact": "/support",
   "/contact-us": "/support",
   "/legal": "/terms",
+  "/terms-of-service": "/terms",
+  "/privacy-policy": "/privacy",
+  "/security": "https://github.com/youasked/youasked/security/policy",
   "/compare": "/alternatives",
   "/vs": "/alternatives",
   "/demo": "/#try",
@@ -74,4 +81,11 @@ export function moved(path: string): string | null {
   const to = GUESSES[page] ?? /^\/docs(\/guides\/[a-z0-9-]+)$/.exec(page)?.[1] ?? null;
   // Only docs, guides and /install have a Markdown twin.
   return to && md && /^\/(docs|guides|install)(\/|$)/.test(to) ? `${to}.md` : to;
+}
+
+/** /pricing.md as /pricing, always on the same site: a path like //example.com/pricing.md must not lead away. */
+export function withoutMd(url: URL): URL {
+  const page = new URL(url);
+  page.pathname = url.pathname.slice(0, -3);
+  return page;
 }

@@ -9,6 +9,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
 import { inviteEmail, sendEmail, signInEmail } from "./email";
 import { cleanText, newId, safeEqual } from "./lib";
+import { onServer } from "./networks";
 import { isLocalOrigin } from "./plans";
 import { setupOf } from "./setup";
 import type { Env } from "./types";
@@ -239,7 +240,7 @@ const hasReviewLogin = (env: Env) => Boolean(env.REVIEW_LOGIN_EMAIL && env.REVIE
 auth.get("/providers", (c) => {
   // Only the sign-in screen asks for this, so it doubles as "someone opened sign-in" (and what for).
   const why = c.req.query("for");
-  if (why && !isTeam(c.req.header("cookie"))) c.executionCtx.waitUntil(count(c.env, "signin", /^(claim|billing|invite|cli|back)$/.test(why) ? why : "start"));
+  if (why && !isTeam(c.req.header("cookie"))) c.executionCtx.waitUntil(count(c.env, "signin", /^(claim|billing|invite|cli|back)$/.test(why) ? why : "start", onServer(c.req.raw) ? "server" : "person"));
   return c.json({ google: hasGoogle(c.env), github: hasGithub(c.env), email: c.env.EMAIL_SIGN_IN !== "off", password: hasReviewLogin(c.env) });
 });
 

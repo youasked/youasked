@@ -3,8 +3,10 @@
 //  - render public boards (/<slug>, /<slug>/roadmap, /<slug>/changelog, /<slug>/shipped/<n>) from the API,
 //  - draw share cards (/og/<slug>/<n>.png).
 import { boardPage, shell, shippedPage, type BoardApp, type Req, type Tab } from "./board";
-import { isTeam, markdownPath, pageName, reader, source } from "./count";
-import { moved } from "./moved";
+import { aiCatalog } from "../../api/src/mcp-card";
+import { onServer } from "../../api/src/networks";
+import { isTeam, markdownPath, pageName, source, visitor } from "./count";
+import { moved, withoutMd } from "./moved";
 import { renderCard } from "./og";
 
 type Env = {
@@ -23,6 +25,15 @@ const SITE_DEFAULT = "https://youasked.dev";
 // Public key only; the private key is ~/.config/youasked/mcp-registry-ed25519.pem on Aden's Mac.
 const MCP_REGISTRY_AUTH = "v=MCPv1; k=ed25519; p=i+WPVfLnQqBb0joGgNRcRtY+f+8ewkCkK4VO5rhBcgQ=\n";
 const API_DEFAULT = "https://api.youasked.dev";
+
+/** Where to report a security problem (RFC 9116); SECURITY.md says the same. The date has to be under a year away, so it moves along. */
+const securityTxt = (now: number) => `Contact: https://github.com/youasked/youasked/security/advisories/new
+Contact: mailto:hello@youasked.dev
+Expires: ${new Date(now + 180 * 86_400_000).toISOString().slice(0, 10)}T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://youasked.dev/.well-known/security.txt
+Policy: https://github.com/youasked/youasked/security/policy
+`;
 
 const BOARD = /^\/([a-z0-9][a-z0-9-]{1,38}[a-z0-9])(?:\/(roadmap|changelog)|\/shipped\/(\d{1,9}))?\/?$/;
 const OG = /^\/og\/([a-z0-9][a-z0-9-]{1,38}[a-z0-9])\/(\d{1,9})\.png$/;
@@ -125,12 +136,12 @@ function varied(res: Response): Response {
 /** One page read, for our daily totals. Runs after the page is on its way, and a failure is nobody's problem. */
 function tally(request: Request, env: Env, ctx: ExecutionContext, res: Response, board: boolean) {
   if (!env.COUNT || request.method !== "GET" || isTeam(request.headers)) return;
-  const who = reader(request.headers);
+  const who = visitor(request);
   if (!who) return;
   const path = new URL(request.url).pathname;
-  const add = (step: string, what: string, name = who) => ctx.waitUntil(Promise.resolve(env.COUNT!.add(step, what, name)).catch(() => {}));
+  const add = (step: string, what: string) => ctx.waitUntil(Promise.resolve(env.COUNT!.add(step, what, who)).catch(() => {}));
   // Pages an assistant expected and didn't find are worth making.
-  if (res.status === 404 && who !== "person") return add("missing", pageName(path, false).slice(0, 80));
+  if (res.status === 404 && who !== "person" && who !== "server") return add("missing", pageName(path, false).slice(0, 80));
   if (res.status !== 200 || !/^text\/(html|markdown|plain)/.test(res.headers.get("content-type") ?? "")) return;
   add("page", pageName(path, board));
   const from = who === "person" ? source(request) : null;
@@ -142,7 +153,7 @@ async function hit(request: Request, env: Env, ctx: ExecutionContext): Promise<R
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers: { allow: "POST" } });
   const what = (await request.text()).slice(0, 40);
   if (env.COUNT && /^(prompt|init|connect|code|page)$/.test(what) && request.headers.get("sec-fetch-site") === "same-origin" && !isTeam(request.headers)) {
-    ctx.waitUntil(Promise.resolve(env.COUNT.add("copied", what)).catch(() => {}));
+    ctx.waitUntil(Promise.resolve(env.COUNT.add("copied", what, onServer(request) ? "server" : "person")).catch(() => {}));
   }
   return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
 }
@@ -177,6 +188,14 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
       return new Response(MCP_REGISTRY_AUTH, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300" } });
     }
 
+    if (url.pathname === "/.well-known/security.txt") {
+      return new Response(securityTxt(Date.now()), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=86400" } });
+    }
+    // Programs that look for assistant tools start at the domain, and ours live on the API's.
+    if (url.pathname === "/.well-known/ai-catalog.json") {
+      return Response.json(aiCatalog(env.API_URL ?? API_DEFAULT), { headers: { "content-type": "application/ai-catalog+json", "access-control-allow-origin": "*", "cache-control": "public, max-age=3600" } });
+    }
+
     try {
       const og = OG.exec(url.pathname);
       if (og) return await card(env, request, ctx, og[1], og[2]);
@@ -196,6 +215,12 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
         const next = new URL(to, url.origin);
         next.search = url.search;
         return Response.redirect(next.href, 301);
+      }
+
+      // /pricing.md and friends: the page has no Markdown version, so the page itself.
+      if (url.pathname.endsWith(".md")) {
+        const page = withoutMd(url);
+        if ((await env.ASSETS.fetch(new Request(page, { headers: { accept: "text/html" } }))).status === 200) return Response.redirect(page.href, 302);
       }
 
       const m = BOARD.exec(url.pathname);

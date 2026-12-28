@@ -13,6 +13,7 @@ import { pictureForAgent } from "./pictures";
 import { Hono, type Context } from "hono";
 import { apiBase, dashboardBase } from "./auth";
 import { count } from "./counts";
+import { PROTOCOLS, SERVER_INFO } from "./mcp-card";
 import { assistantKind, authenticateMcp, type McpPrincipal } from "./mcp-oauth";
 import { appForAssistant, checkName } from "./new-app";
 import { entitlements } from "./plans";
@@ -21,8 +22,6 @@ import { BUILT_WITH, setupCode, type BuiltWith } from "./setup-code";
 import { overLimit } from "./spam";
 import type { AppRow, Env } from "./types";
 
-const SERVER_VERSION = "1.1.0";
-const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const CALLS_PER_HOUR = 600;
 
 const INSTRUCTIONS =
@@ -819,14 +818,7 @@ export function createMcp(dispatch: Dispatch) {
         return rpcOk(m.id, {
           protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[1],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: {
-            name: "youasked",
-            title: "YouAsked",
-            version: SERVER_VERSION,
-            description: "Feature requests inside your app: see what people ask for, answer them, and tell them when it ships.",
-            websiteUrl: "https://youasked.dev",
-            icons: [{ src: "https://youasked.dev/brand/connector-icon-512.png", mimeType: "image/png", sizes: ["512x512"] }],
-          },
+          serverInfo: SERVER_INFO,
           instructions: INSTRUCTIONS,
         });
       }

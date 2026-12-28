@@ -1,5 +1,6 @@
 // Who is reading youasked.dev, as daily totals: people, and the assistants that read for them. The totals live with
 // the API (counts.ts there). Nothing about the visitor is kept: no address, no id, no cookie of ours.
+import { onServer } from "../../api/src/networks";
 
 /** Assistants and search crawlers we want to see by name. The first match wins. */
 const READERS: [RegExp, string][] = [
@@ -38,6 +39,12 @@ export function reader(h: Headers): string | null {
   // Real browsers say they're navigating. Scripts that only borrow a browser's name don't.
   if (/^mozilla\//i.test(ua)) return h.get("sec-fetch-mode") === "navigate" && h.get("sec-fetch-dest") === "document" ? "person" : null;
   return /^(curl|wget|node|undici|axios|got|python|httpie|go-http|okhttp|bun|deno)/i.test(ua) ? "terminal" : null;
+}
+
+/** reader(), with robots that drive a real browser ("server") told apart from people by where they are. */
+export function visitor(request: Request): string | null {
+  const name = reader(request.headers);
+  return name === "person" && onServer(request) ? "server" : name;
 }
 
 const SOURCES: [RegExp, string][] = [

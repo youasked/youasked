@@ -11,6 +11,7 @@ import { HTTPException } from "hono/http-exception";
 import { apiBase, dashboardBase, fail, requireAccount, sha256Hex, type AuthVars } from "./auth";
 import { count, isTeam } from "./counts";
 import { cleanText, newId } from "./lib";
+import { onServer } from "./networks";
 import { overLimit } from "./spam";
 import type { Env } from "./types";
 
@@ -87,7 +88,7 @@ function step(c: Context<any>, what: "asked" | "shown" | "allowed" | "declined",
   if (isTeam(c.req.header("cookie"))) return;
   // Directories open the address too. A person's browser says Mozilla, and doesn't call itself a check.
   const agent = c.req.header("user-agent") ?? "";
-  const robot = !agent.startsWith("Mozilla/") || /bot|check|crawl|spider|headless/i.test(agent);
+  const robot = !agent.startsWith("Mozilla/") || /bot|check|crawl|spider|headless/i.test(agent) || onServer(c.req.raw);
   c.executionCtx.waitUntil(count(c.env, "connect", what, robot ? "robot" : assistantKind(assistant)));
 }
 

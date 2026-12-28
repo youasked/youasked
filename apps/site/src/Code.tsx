@@ -3,6 +3,7 @@
 // for installs that remember the reader's choice across every block on the site.
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { noteCopied } from "./hit";
+import { copyText as toClipboard } from "./ui";
 
 export type Lang = "tsx" | "ts" | "js" | "jsx" | "bash" | "json" | "html" | "kotlin" | "swift" | "python" | "ruby" | "php" | "elixir" | "go" | "toml" | "env" | "text" | "http";
 
@@ -141,14 +142,12 @@ function Highlighted({ code, lang }: { code: string; lang: Lang }) {
 function useCopy() {
   const [copied, setCopied] = useState(false);
   const copy = (text: string) => {
-    navigator.clipboard?.writeText(text).then(
-      () => {
-        noteCopied(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1600);
-      },
-      () => undefined,
-    );
+    toClipboard(text).then((ok) => {
+      if (!ok) return;
+      noteCopied(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    });
   };
   return [copied, copy] as const;
 }

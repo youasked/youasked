@@ -16,7 +16,7 @@ export const RESERVED_SLUGS = new Set(
   (
     "app api docs doc pricing price blog admin login logout signin sign-in signup sign-up register dashboard account settings " +
     "vs alternatives alternative mcp changelog shipped roadmap og www mail email help support status about terms privacy legal " +
-    "security contact install skill llms index sitemap robots favicon assets static public v1 hooks cli demo example test null " +
+    "terms-of-service privacy-policy security contact install skill llms index sitemap robots favicon assets static public v1 hooks cli demo example test null " +
     "undefined youasked youasked-dev team billing checkout cdn download downloads features feature integrations compare " +
     "react widget for new updates releases feedback github sdk sdks documentation getting-started quickstart api-docs contact-us " +
     ["canny", "userjot", "nolt", "upvoty", "frill", "wishkit", "fider", "featurebase"].map((n) => `${n} ${n}-alternative ${n}-alternatives`).join(" ")
