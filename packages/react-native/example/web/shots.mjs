@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const require = createRequire("/Users/adenteo/otay-landing/node_modules/");
-const puppeteer = require("puppeteer-core");
+// Not a dependency: `npm i --no-save puppeteer-core`, or say where it is with PUPPETEER_FROM=/some/project/
+const puppeteer = createRequire(process.env.PUPPETEER_FROM ?? import.meta.url)("puppeteer-core");
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = process.argv[2] ?? "/tmp/ya-rn-shots";

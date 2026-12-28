@@ -39,7 +39,8 @@ export type Env = {
   DC_PRIVATE_KEY?: string;
   /** Domain that receives forwarded support email (default in.youasked.dev). */
   INBOX_DOMAIN?: string;
-  /** Where mail for other youasked.dev addresses goes once the catch-all points at this Worker. */
+  /** Where mail for other addresses on the domain goes once the catch-all points at this Worker. Without it, that mail is sent back.
+   *  Set it before the first deploy: `wrangler secret put CATCHALL_FORWARD`. */
   CATCHALL_FORWARD?: string;
 
   /** Cloudflare bindings for AI features and email. Optional so local tests run without them. */

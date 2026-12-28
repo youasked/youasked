@@ -168,8 +168,13 @@ export async function handleEmail(message: ForwardableEmailMessage, env: Env, di
   // always went (the team's inbox), untouched.
   const domain = message.to.toLowerCase().split("@")[1] ?? "";
   if (domain !== inboxDomain(env)) {
-    await message.forward(env.CATCHALL_FORWARD ?? "adenteo@gmail.com");
-    return;
+    if (env.CATCHALL_FORWARD) {
+      await message.forward(env.CATCHALL_FORWARD);
+      return;
+    }
+    // Nowhere to send it: the sender gets it back, so nothing disappears unseen.
+    console.error("inbox: mail for another address came in and CATCHALL_FORWARD isn't set");
+    return message.setReject("This address doesn't take email");
   }
   const rcpt = parseRecipient(message.to, env);
   if (!rcpt) return message.setReject("Unknown address");

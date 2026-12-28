@@ -1,6 +1,6 @@
 // Calls the built MCP server (packages/mcp/dist) against the local API: node apps/api/test/mcp-check.mjs <ya_sec_key>
-import { Client } from "/Users/adenteo/youasked/node_modules/@modelcontextprotocol/sdk/dist/esm/client/index.js";
-import { StdioClientTransport } from "/Users/adenteo/youasked/node_modules/@modelcontextprotocol/sdk/dist/esm/client/stdio.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { fileURLToPath } from "node:url";
 
 const entry = fileURLToPath(new URL("../../../packages/mcp/dist/index.js", import.meta.url));
