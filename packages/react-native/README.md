@@ -6,7 +6,7 @@ Site: https://youasked.dev
 
 - A bottom sheet you can drag down to close, with a keyboard-aware composer, safe areas and the Android back button.
 - A chat-style home: greeting, "you asked, it's live" notices, popular requests, recently shipped, and an "already asked?" tray that suggests existing requests before someone posts a duplicate.
-- A board with Top, New and Shipped, pull to refresh, request detail with the team's replies, and a Yours list.
+- A board with Top, New and Shipped, where people upvote, comment and read the team's replies. Pull to refresh, and a Yours list.
 - Light and dark from the phone's setting, themable with one prop.
 - No native build step. It only needs `react` and `react-native`, so it works in Expo Go, Expo dev builds, bare apps and your app's web version (`react-native-web`). No reanimated, gesture-handler or bottom-sheet library.
 

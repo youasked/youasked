@@ -1,15 +1,10 @@
 # YouAsked for iOS
 
-A feature request board inside your iOS app, in native SwiftUI, with upvotes and comments. People ask and vote without making an account. You hear about it on your phone, and everyone who asked is told when it ships. Free for one app, with unlimited users.
+YouAsked is a feature request board inside your iOS app, in native SwiftUI, with upvotes and comments. iOS 15 and up, no other dependencies.
 
-Site: https://youasked.dev
+People open it from a round button in your app, a row in your settings or a screen of its own. They ask for something, or vote and comment on what someone else already asked for, and see what's planned and what has shipped. They don't need an account. You hear about it in Telegram, Slack, Discord or your dashboard, and everyone who asked is told inside your app when it ships. One app is free, with unlimited users and votes.
 
-- A native `.sheet` with detents on iOS 16+ (drag down to close), a keyboard-aware composer and safe areas handled for you.
-- A chat-style home: greeting, "you asked, it's live" notices, popular requests, recently shipped, and a "Sounds like one of these. Vote instead?" tray that suggests existing requests before someone posts a duplicate.
-- A board with Top, New and Shipped, pull to refresh, request detail with the team's replies, and a Yours list.
-- Light and dark from the phone's setting, themable with one struct.
-- Dynamic Type (capped at 1.3x so layouts hold) and VoiceOver labels.
-- SwiftUI only, no third-party dependencies. Builds for iOS 15+; tested on iOS 18 and 26 (iOS 15 to 17 use the same code paths with fallbacks, but haven't been run yet).
+[Website](https://youasked.dev) · [iOS guide](https://youasked.dev/docs/ios) · [Pricing](https://youasked.dev/pricing) · [WishKit and YouAsked side by side](https://youasked.dev/alternatives/wishkit)
 
 ## Install
 
@@ -24,7 +19,7 @@ Or in Xcode: File > Add Package Dependencies, then paste `https://github.com/you
 Or in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/youasked/youasked", from: "0.1.0"),
+.package(url: "https://github.com/youasked/youasked", from: "0.4.2"),
 // and on your target:
 .product(name: "YouAsked", package: "youasked"),
 ```
@@ -57,6 +52,15 @@ A floating button appears in the corner, and tapping it opens the sheet. Your pu
 Try it without a backend: call `YouAsked.configureDemo()` instead of `configure`. It runs on sample data with a pretend team that writes back a few seconds after you post, no key or network.
 
 Prefer a container to a modifier? `YouAskedHostView { ContentView() }` does the same.
+
+## What's in it
+
+- A native `.sheet` with detents on iOS 16+ (drag down to close), a keyboard-aware composer and safe areas handled for you.
+- A chat-style home: greeting, "you asked, it's live" notices, popular requests, recently shipped, and a "Sounds like one of these. Vote instead?" tray that suggests existing requests before someone posts a duplicate.
+- A board with Top, New and Shipped, where people upvote, comment and read the team's replies. Pull to refresh, and a Yours list.
+- Light and dark from the phone's setting, themable with one struct.
+- Dynamic Type (capped at 1.3x so layouts hold) and VoiceOver labels.
+- SwiftUI only, no third-party dependencies. For iOS 15 and later, tested on iOS 18 and 26.
 
 ## Signed-in users
 
