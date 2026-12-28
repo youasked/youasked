@@ -18,7 +18,7 @@ Then the dependency (versions are the [tags](https://github.com/youasked/youaske
 
 ```kotlin title="app/build.gradle.kts"
 dependencies {
-    implementation("com.github.youasked:youasked:0.1.0")
+    implementation("com.github.youasked:youasked:0.4.2")
 }
 ```
 
