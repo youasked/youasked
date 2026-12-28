@@ -414,8 +414,8 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
                         Column(Modifier.fillMaxWidth()) {
                             news.items.forEachIndexed { idx, i ->
                                 Row(
-                                    Modifier.fillMaxWidth().tap({ openRequest(i.id) }, scale = false).padding(vertical = 8.dp)
-                                        .then(if (idx > 0) Modifier.topHairline(mix(t.fg, t.surface, 0.18f)) else Modifier),
+                                    Modifier.fillMaxWidth().tap({ openRequest(i.id) }, scale = false)
+                                        .then(if (idx > 0) Modifier.topHairline(mix(t.fg, t.surface, 0.18f)) else Modifier).padding(vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
@@ -466,8 +466,8 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
                         Column {
                             s.take(3).forEachIndexed { i, r ->
                                 Row(
-                                    Modifier.fillMaxWidth().tap({ openRequest(r.id) }, scale = false).padding(vertical = 9.dp, horizontal = 2.dp)
-                                        .then(if (i < minOf(s.size, 3) - 1) Modifier.bottomHairline(t.border) else Modifier),
+                                    Modifier.fillMaxWidth().tap({ openRequest(r.id) }, scale = false)
+                                        .then(if (i < minOf(s.size, 3) - 1) Modifier.bottomHairline(t.border) else Modifier).padding(vertical = 9.dp, horizontal = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {

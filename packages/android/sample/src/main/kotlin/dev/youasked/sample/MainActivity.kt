@@ -45,6 +45,7 @@ import dev.youasked.YouAskedNudge
  *   --es request <id>         with open=detail
  *   --ez nudge true           show the nudge after 2 seconds
  *   --ez launcher false       hide the floating button
+ *   --es accent "#facc15"     your brand colour
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,6 +59,7 @@ class MainActivity : ComponentActivity() {
         val nudge = if (intent.getBooleanExtra("nudge", false)) YouAskedNudge.Custom(everyDays = 1, activeSeconds = 2, skipVisits = 0) else YouAskedNudge.Dashboard
         val launcher = intent.getBooleanExtra("launcher", true)
         val open = intent.getStringExtra("open")
+        val accent = intent.getStringExtra("accent")?.let { Color(android.graphics.Color.parseColor(it)) } ?: Color.Unspecified
         setContent {
             val dark = isSystemInDarkTheme()
             androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -76,7 +78,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             YouAskedHost(
-                appearance = YouAskedAppearance(),
+                appearance = YouAskedAppearance(accent = accent),
                 appName = "Graiden",
                 trigger = if (launcher) dev.youasked.LauncherTrigger.Floating else dev.youasked.LauncherTrigger.None,
                 nudge = nudge,
