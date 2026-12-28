@@ -30,6 +30,7 @@ const MIRRORS = {
     copy("packages/swift/Tests", "Tests", /(LiveAPITests|SheetLookTests)\.swift$/); // one needs our server, the other is a look, not a test
     copy("packages/swift/Example", "Example");
     copy("packages/swift/README.md", "README.md");
+    copy("packages/swift/media", "media");
     copy("Package.swift", "Package.swift");
     copy(".spi.yml", ".spi.yml");
     licence();

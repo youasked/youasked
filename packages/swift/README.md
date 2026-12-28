@@ -6,6 +6,8 @@ People open it from a round button in your app, a row in your settings or a scre
 
 [Website](https://youasked.dev) · [iOS guide](https://youasked.dev/docs/ios) · [Pricing](https://youasked.dev/pricing) · [WishKit and YouAsked side by side](https://youasked.dev/alternatives/wishkit)
 
+![YouAsked inside an iPhone app: what's new, the list of requests with votes, and one request with its comments](media/screens.png)
+
 ## Install
 
 In the folder with your Xcode project, one command makes a free test app, adds this package and starts it in your `App` file:
