@@ -4,6 +4,8 @@ A feature request board inside your React Native or Expo app, in a native bottom
 
 Site: https://youasked.dev
 
+![YouAsked inside an app: what's new, the list of requests with votes, and one request with its comments](media/screens.png)
+
 - A bottom sheet you can drag down to close, with a keyboard-aware composer, safe areas and the Android back button.
 - A chat-style home: greeting, "you asked, it's live" notices, popular requests, recently shipped, and an "already asked?" tray that suggests existing requests before someone posts a duplicate.
 - A board with Top, New and Shipped, where people upvote, comment and read the team's replies. Pull to refresh, and a Yours list.

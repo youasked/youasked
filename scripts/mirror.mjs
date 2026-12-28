@@ -49,7 +49,7 @@ const MIRRORS = {
     ]);
   },
   "react-native"() {
-    for (const f of ["src", "example", "README.md", "package.json", "tsconfig.json", "tsconfig.build.json"]) copy(`packages/react-native/${f}`, f, /web\/shots\.mjs$/);
+    for (const f of ["src", "example", "media", "README.md", "package.json", "tsconfig.json", "tsconfig.build.json"]) copy(`packages/react-native/${f}`, f, /web\/shots\.mjs$/);
     licence();
     writeFileSync(to(".gitignore"), ".DS_Store\nnode_modules/\ndist/\n.expo/\n");
     edit("package.json", [["node ../../scripts/sdk-version.mjs src/platform.ts && ", ""]]);
