@@ -7,6 +7,7 @@ import YouAsked
 //   -news 0                                   start without the "it's live" card
 //   -nudge 1                                  turn the nudge on, showing after 2 seconds
 //   -custom 1                                 try a custom Appearance (purple, pill buttons)
+//   -accent "#facc15"                         try your own accent colour; the text on it picks itself
 //   -live 1                                   use the real API with the key in env YOUASKED_KEY (debug builds only)
 
 @main
@@ -22,6 +23,7 @@ struct ExampleApp: App {
         if d.bool(forKey: "custom") {
             YouAsked.appearance = Appearance(accent: Color(css: "#7c3aed"), radius: 18, buttonRadius: .pill)
         }
+        if let accent = d.string(forKey: "accent") { YouAsked.appearance = Appearance(accent: Color(css: accent)) }
     }
 
     var body: some Scene {
