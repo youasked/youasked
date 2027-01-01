@@ -222,6 +222,16 @@ export const DOCS: DocPage[] = [
     lede: "Each person sees only their own conversations with your team, like a support chat inside your app.",
   },
   {
+    slug: "guides/testflight-feedback-api",
+    nav: "TestFlight feedback",
+    group: "Guides",
+    title: "Export TestFlight feedback with the API",
+    seoTitle: "TestFlight feedback API: export it all with one script",
+    description:
+      "Apple's API now gives you TestFlight screenshots, comments and crash logs. A free Node script saves them as files for you, Claude Code or Codex.",
+    lede: "One free script saves every screenshot, comment and crash log your testers send, as files you or your coding agent can read.",
+  },
+  {
     slug: "guides/close-the-loop-with-commits",
     nav: "Close the loop",
     group: "Guides",

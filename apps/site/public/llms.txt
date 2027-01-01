@@ -49,6 +49,7 @@ Each page covers setup, where the button goes, signing people in, and the questi
 - [Any website](https://youasked.dev/docs/web): one command or one script tag for Django, Rails, Laravel, PHP, WordPress and plain HTML; `@youasked/js` for Vue, Nuxt, Svelte, Angular, Astro.
 
 ## Guides and reference
+- [TestFlight feedback API](https://youasked.dev/guides/testflight-feedback-api): a free Node script that saves every TestFlight screenshot, comment and crash log as files. Works without YouAsked.
 - [Test mode](https://youasked.dev/docs/test-mode): what works before an app is claimed, the 25-person cap, the 402 `test_mode` error.
 - [Entry points](https://youasked.dev/docs/entry-points), [identify users](https://youasked.dev/docs/identity), [theming and messages](https://youasked.dev/docs/theming)
 - [Webhooks](https://youasked.dev/docs/webhooks): signed `reply.created` and `request.shipped` events, verification in Node, Python, Go and Workers, retries.
