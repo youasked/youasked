@@ -25,8 +25,12 @@ function fixture(t: TestContext) {
   });
   const env = { DB, SES_ACCESS_KEY_ID: "x", SES_SECRET_ACCESS_KEY: "x" } as any;
   const app = () => db.prepare("SELECT * FROM apps WHERE id = 'app'").get() as any;
-  const ask = (r = {}, who = {}) => tellOwner(env, app(), { id: "r1", title: "Dark mode", body: "", status: "open", ...r } as any, { name: null, email: null, is_anon: 1, ...who });
-  return { db, got, state, app, ask };
+  const ask = (r = {}, who = {}) => {
+    const u = { name: null, email: null, is_anon: 1, ...who };
+    db.prepare("INSERT OR REPLACE INTO users (id, app_id, external_id, name, email, is_anon, created_at, last_seen_at) VALUES ('u', 'app', 'u:1', ?, ?, ?, 1, 1)").run(u.name, u.email, u.is_anon);
+    return tellOwner(env, app(), { id: "r1", author_id: "u", title: "Dark mode", body: "", status: "open", ...r } as any);
+  };
+  return { db, env, got, state, app, ask };
 }
 
 test("the owner hears about the first one, once, and only the owner", async (t) => {
@@ -105,6 +109,16 @@ test("when the connection breaks after sending, it may have arrived, so there is
   f.state.drop = true;
   await f.ask();
   f.state.drop = false;
+  await f.ask({ id: "r2" });
+  assert.equal(f.got.length, 1);
+});
+
+test("when the owner can't be looked up, nothing is used up", async (t) => {
+  const f = fixture(t);
+  const real = f.env.DB, prepare = real.prepare.bind(real);
+  f.env.DB = { ...real, prepare: (q: string) => { if (q.startsWith("SELECT x.email")) throw new Error("D1 is away"); return prepare(q); } };
+  await assert.rejects(f.ask());
+  f.env.DB = real;
   await f.ask({ id: "r2" });
   assert.equal(f.got.length, 1);
 });

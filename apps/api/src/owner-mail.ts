@@ -33,8 +33,10 @@ export function firstAskEmail(to: string, o: { app: string; title: string; body:
 }
 
 /** Call it for a request that didn't come from localhost or a development build. */
-export async function tellOwner(env: Env, a: AppRow, r: RequestRow, author: Pick<UserRow, "name" | "email" | "is_anon">): Promise<void> {
+export async function tellOwner(env: Env, a: AppRow, r: RequestRow): Promise<void> {
   if (a.owner_told_at || !a.workspace_id) return;
+  // Read again: what the request came with can be a step behind what they signed in with just now.
+  const author = await env.DB.prepare("SELECT name, email, is_anon FROM users WHERE id = ?").bind(r.author_id).first<Pick<UserRow, "name" | "email" | "is_anon">>();
   // Taken before sending, so that two requests at once don't make two emails. Not for what a teammate sends in themselves.
   const mine = await env.DB.prepare(
     `UPDATE apps SET owner_told_at = ?1 WHERE id = ?2 AND owner_told_at IS NULL
@@ -42,13 +44,20 @@ export async function tellOwner(env: Env, a: AppRow, r: RequestRow, author: Pick
        AND EXISTS (SELECT 1 FROM workspaces w WHERE w.id = apps.workspace_id AND w.ours = 0)
        AND NOT EXISTS (SELECT 1 FROM members m JOIN accounts x ON x.id = m.account_id WHERE m.workspace_id = apps.workspace_id AND lower(x.email) = lower(?3))`,
   )
-    .bind(Date.now(), a.id, author.email ?? "")
+    .bind(Date.now(), a.id, author?.email ?? "")
     .run();
   if (!mine.meta.changes) return;
-  const { results } = await env.DB.prepare("SELECT x.email FROM members m JOIN accounts x ON x.id = m.account_id WHERE m.workspace_id = ? AND m.role = 'owner' LIMIT 5").bind(a.workspace_id).all<{ email: string }>();
-  const mail = { app: a.name, title: r.title, body: r.body ?? "", who: author.is_anon ? null : firstName(author.name), waiting: r.status === "pending", url: `${dashboardBase(env)}/a/${a.id}/r/${r.id}` };
+  const again = () => env.DB.prepare("UPDATE apps SET owner_told_at = NULL WHERE id = ?").bind(a.id).run();
+  let owners: { email: string }[];
+  try {
+    owners = (await env.DB.prepare("SELECT x.email FROM members m JOIN accounts x ON x.id = m.account_id WHERE m.workspace_id = ? AND m.role = 'owner' LIMIT 5").bind(a.workspace_id).all<{ email: string }>()).results;
+  } catch (err) {
+    await again(); // nothing went out
+    throw err;
+  }
+  const mail = { app: a.name, title: r.title, body: r.body ?? "", who: !author || author.is_anon ? null : firstName(author.name), waiting: r.status === "pending", url: `${dashboardBase(env)}/a/${a.id}/r/${r.id}` };
   const went = [];
-  for (const x of results) went.push(await trySend(env, firstAskEmail(x.email, mail)));
+  for (const x of owners) went.push(await trySend(env, firstAskEmail(x.email, mail)));
   // Our email provider said it can't right now: the next request tries again. If it never answered, the email may be out, so that's the one.
-  if (went.length && went.every((x) => x === "down" || x === "refused") && went.includes("down")) await env.DB.prepare("UPDATE apps SET owner_told_at = NULL WHERE id = ?").bind(a.id).run();
+  if (went.includes("down") && went.every((x) => x === "down" || x === "refused")) await again();
 }
