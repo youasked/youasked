@@ -113,6 +113,15 @@ export function SiteNav({ startDark = false }: { startDark?: boolean }) {
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, []);
+  // On a phone the home page's own button is right below, so the bar's copy of it waits until that one has gone by.
+  const [twice, setTwice] = useState(startDark);
+  useEffect(() => {
+    const main = document.querySelector(".h5-cta .pill-primary");
+    if (!main) return setTwice(false);
+    const io = new IntersectionObserver(([e]) => setTwice(e.isIntersecting), { rootMargin: "-65px 0px 0px" });
+    io.observe(main);
+    return () => io.disconnect();
+  }, []);
   // Escape closes the phone menu, and so does growing the window to the inline links.
   useEffect(() => {
     if (!open) return;
@@ -127,7 +136,7 @@ export function SiteNav({ startDark = false }: { startDark?: boolean }) {
     };
   }, [open]);
   return (
-    <header className="v3-nav" data-tone={dark ? "dark" : undefined} data-open={open || undefined}>
+    <header className="v3-nav" data-tone={dark ? "dark" : undefined} data-open={open || undefined} data-twice={(twice && !open) || undefined}>
       <div className="v3-wrap v3-nav-in">
         <a href="/" aria-label="YouAsked home">
           <Wordmark />
@@ -144,7 +153,7 @@ export function SiteNav({ startDark = false }: { startDark?: boolean }) {
             Sign in
           </a>
           <a className="v3-btn" href={START_URL}>
-            Get started
+            Start free
           </a>
           <button type="button" className="v3-menu-btn" aria-expanded={open} aria-controls="v3-sheet" onClick={() => setOpen(!open)}>
             <span className="v3-burger" aria-hidden="true">

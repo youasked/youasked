@@ -48,26 +48,21 @@ function Hero() {
         <Shader className="h5-shader" />
       </div>
       <div className="h5-in">
-        <img className="h5-mark" src="/brand/mark-glass-504.webp" alt="" width={168} height={183} />
-        <p className="h5-kicker">In-app feature requests and voting for React, React Native, SwiftUI and Compose apps</p>
         <h1>
-          You asked.
+          Feature requests
           <br />
-          It’s live.
+          inside your app
         </h1>
         <p className="h5-lede">
-          Feature requests that live inside your app. People ask and vote where they already are, you hear it on your phone, and
-          everyone who asked is told when you ship.
+          <span>Your users post ideas and vote.</span> <span>When you ship one, your app tells them.</span>
         </p>
         <div className="h5-cta">
           <a className="pill pill-primary" href={START_URL}>
-            <span>Get started</span>
+            <span>Start free</span>
           </a>
-          <CopyButton text={AGENT_PROMPT} label="Copy setup prompt" />
+          <CopyAgentPrompt />
         </div>
-        <p className="h5-note">
-          Your first app is free, with unlimited users. Paid plans from {money(price("solo", "year", false) / 12)} a month billed yearly.
-        </p>
+        <p className="h5-note">Your first app is free for good. No card.</p>
         <WorksWith />
         <div className="h5-show" id="how">
           <Showcase />
@@ -76,6 +71,8 @@ function Hero() {
     </section>
   );
 }
+
+const CopyAgentPrompt = () => <CopyButton text={AGENT_PROMPT} label="Copy prompt for your AI agent" after="Copied. Paste it to your agent" />;
 
 /** The real sheet on a phone, live, with a few things to try and the in-app cards on demand. */
 function Try() {
@@ -448,9 +445,9 @@ function Closing() {
         <h2 id="c5-title">Give them a way to ask, and a reason to come back.</h2>
         <div className="h5-cta">
           <a className="pill pill-primary" href={START_URL}>
-            <span>Get started</span>
+            <span>Start free</span>
           </a>
-          <CopyButton text={AGENT_PROMPT} label="Copy setup prompt" />
+          <CopyAgentPrompt />
         </div>
       </div>
     </section>

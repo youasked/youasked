@@ -61,12 +61,12 @@ export function useCopied(): [boolean, (text: string | (() => Promise<string>)) 
   return [done, copy];
 }
 
-export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+export function CopyButton({ text, label = "Copy", after = "Copied" }: { text: string; label?: string; after?: string }) {
   const [done, copy] = useCopied();
   return (
     <button type="button" className="copy-btn" data-done={done || undefined} onClick={() => copy(text)}>
       {done ? <Check size={14} /> : <CopyIcon />}
-      {done ? "Copied" : label}
+      {done ? after : label}
     </button>
   );
 }

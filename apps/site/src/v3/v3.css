@@ -201,6 +201,10 @@
   .v3-nav-cta .v3-menu-btn { gap: 6px; }
   .v3-nav-in .v3-nav-cta :is(.v3-btn, .v3-menu-btn) { padding-inline: 12px; }
 }
+@media (max-width: 760px) {
+  .v3-nav-cta .v3-btn { transition: opacity 0.25s, visibility 0.25s, background 0.15s; }
+  .v3-nav[data-twice] .v3-nav-cta .v3-btn { opacity: 0; visibility: hidden; }
+}
 @media (max-width: 359px) {
   .v3-nav-in { padding-inline: 10px; }
   .v3-nav-in .wordmark { font-size: 17px; }

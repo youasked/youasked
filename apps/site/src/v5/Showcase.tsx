@@ -9,10 +9,10 @@ import { Logo } from "../Logos";
  */
 
 const STATES = [
-  { key: "ask", label: "Ask", ms: 5600, line: "People ask without leaving your app. If someone already asked, they vote instead." },
-  { key: "vote", label: "Vote", ms: 5000, line: "The ideas people want most rise to the top. There’s no spreadsheet to keep." },
-  { key: "ship", label: "Ship", ms: 4800, line: "You hear it in Telegram, Slack or Discord, and mark it shipped from there or from a commit." },
-  { key: "tell", label: "Tell", ms: 5600, line: "Everyone who asked or voted is told it’s live, the next time they open your app." },
+  { key: "ask", label: "Ask", ms: 5600, line: "People type an idea in your app. If it’s already there, they vote for it instead." },
+  { key: "vote", label: "Vote", ms: 5000, line: "The ideas people want most rise to the top, so you know what to build next." },
+  { key: "ship", label: "Ship", ms: 4800, line: "You hear about it in Telegram, Slack or Discord. Mark it shipped there, or from a commit." },
+  { key: "tell", label: "Tell", ms: 5600, line: "Everyone who asked or voted sees this the next time they open your app." },
 ] as const;
 type Key = (typeof STATES)[number]["key"];
 
@@ -75,25 +75,6 @@ export function Showcase() {
 
   return (
     <div className="sc" ref={root}>
-      <div className="sc-tabs" role="tablist" aria-label="How a request travels">
-        {STATES.map((s, i) => (
-          <button
-            key={s.key}
-            type="button"
-            role="tab"
-            aria-selected={i === state}
-            className={i === state ? "on" : undefined}
-            onClick={() => go(i)}
-          >
-            <span className="sc-tab-fill" style={i === state ? { width: `${still ? 100 : (ms / s.ms) * 100}%` } : undefined} />
-            <span className="sc-tab-label">{s.label}</span>
-          </button>
-        ))}
-      </div>
-      <p className="sc-line" aria-live="polite">
-        {STATES[state].line}
-      </p>
-
       <div
         className="sc-card"
         data-state={key}
@@ -107,6 +88,28 @@ export function Showcase() {
         {key === "ship" && <Ship t={t} />}
         {key === "tell" && <Tell t={t} />}
       </div>
+      <div className="sc-tabs" role="tablist" aria-label="How a request travels">
+        {STATES.map((s, i) => (
+          <button
+            key={s.key}
+            type="button"
+            role="tab"
+            aria-selected={i === state}
+            className={i === state ? "on" : undefined}
+            onClick={() => go(i)}
+          >
+            {i === state && (
+              <span className="sc-tab-line">
+                <span className="sc-tab-fill" style={{ width: `${still ? 100 : (ms / s.ms) * 100}%` }} />
+              </span>
+            )}
+            <span className="sc-tab-label">{s.label}</span>
+          </button>
+        ))}
+      </div>
+      <p className="sc-line" aria-live="polite">
+        {STATES[state].line}
+      </p>
     </div>
   );
 }
@@ -116,11 +119,8 @@ export function Showcase() {
 function SheetHead({ title = "Feature requests", sub = "Ideas, votes and what’s new" }: { title?: string; sub?: string }) {
   return (
     <div className="sc-head">
-      <div>
-        <b>{title}</b>
-        <span>{sub}</span>
-      </div>
-      <i className="sc-x" aria-hidden="true" />
+      <b>{title}</b>
+      <span>{sub}</span>
     </div>
   );
 }
@@ -148,20 +148,32 @@ function Ask({ t }: { t: number }) {
   const text = typed(TYPED, t, 500);
   const suggest = t > 2300;
   const voted = t > 3700;
+  const now = voted ? 32 : 31;
   return (
     <div className="sc-pane">
       <SheetHead />
-      <div className="sc-bubble">What would make this better for you?</div>
-      <div className="sc-grow" />
-      <div className={suggest ? "sc-suggest on" : "sc-suggest"}>
-        <p>Sounds like one of these. Vote instead?</p>
-        <div className="sc-row">
-          <Votes n={voted ? 32 : 31} on={voted} pop={voted} />
-          <div className="sc-row-main">
-            <b>Dark mode</b>
-            <Chip kind="planned">Planned</Chip>
+      <div className="sc-under">
+        <div className={suggest ? "sc-list back" : "sc-list"}>
+          {LIST.slice(0, 4).map((r) => (
+            <div key={r.id} className="sc-row">
+              <Votes n={r.id === "dark" ? now : r.from} on={r.id === "dark" && voted} pop={r.id === "dark" && voted} />
+              <div className="sc-row-main">
+                <b>{r.title}</b>
+                {r.chip}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className={suggest ? "sc-suggest on" : "sc-suggest"}>
+          <p>Sounds like one of these. Vote instead?</p>
+          <div className="sc-row">
+            <Votes n={now} on={voted} pop={voted} />
+            <div className="sc-row-main">
+              <b>Dark mode</b>
+              <Chip kind="planned">Planned</Chip>
+            </div>
+            <span className={voted ? "sc-mini done" : t > 3300 ? "sc-mini press" : "sc-mini"}>{voted ? "Voted" : "Vote"}</span>
           </div>
-          <span className={voted ? "sc-mini done" : t > 3300 ? "sc-mini press" : "sc-mini"}>{voted ? "Voted" : "Vote"}</span>
         </div>
       </div>
       <div className={text ? "sc-input typing" : "sc-input"}>
@@ -181,6 +193,7 @@ const LIST = [
   { id: "csv", title: "Export to CSV", from: 24, to: 25, chip: <Chip kind="doing">In progress</Chip> },
   { id: "offline", title: "Offline mode", from: 21, to: 27, chip: null },
   { id: "widget", title: "Home screen widget", from: 9, to: 11, chip: null },
+  { id: "weekly", title: "Weekly email summary", from: 6, to: 7, chip: null },
 ];
 
 function Vote({ t }: { t: number }) {
@@ -190,7 +203,6 @@ function Vote({ t }: { t: number }) {
   return (
     <div className="sc-pane">
       <SheetHead />
-      <p className="sc-label">Popular right now</p>
       <div className="sc-list" style={{ height: rows.length * 64 }}>
         {rows.map((r) => {
           const i = order.findIndex((o) => o.id === r.id);
@@ -282,9 +294,9 @@ function Tell({ t }: { t: number }) {
         </span>
         <span className="sc-live-icon" aria-hidden="true" />
         <div>
-          <span className="sc-live-kicker">It’s live</span>
+          <span className="sc-live-kicker">You asked. It’s live.</span>
           <b>Dark mode is here</b>
-          <p>You asked for this one. Thanks for the idea.</p>
+          <p>Find it in Settings, then Appearance.</p>
         </div>
       </div>
       <p className="sc-label">Recently shipped</p>
@@ -296,15 +308,22 @@ function Tell({ t }: { t: number }) {
         </div>
         <span className="sc-yours">You asked</span>
       </div>
-      <div className="sc-row dim">
-        <Votes n={8} />
+      <div className="sc-row">
+        <Votes n={19} />
         <div className="sc-row-main">
           <b>Keyboard shortcuts</b>
           <Chip kind="shipped">Shipped</Chip>
         </div>
       </div>
+      <div className="sc-row">
+        <Votes n={8} />
+        <div className="sc-row-main">
+          <b>Faster search</b>
+          <Chip kind="shipped">Shipped</Chip>
+        </div>
+      </div>
       <div className="sc-grow" />
-      <p className="sc-foot on">48 people were told, right where they asked.</p>
+      <p className="sc-foot on">All 48 people will see this.</p>
     </div>
   );
 }
