@@ -574,7 +574,7 @@ export const RIVALS: Rival[] = [
     rivalBetter: [
       "OSI open source under AGPL-3.0, free to host yourself.",
       "Unlimited teammates on the free hosted plan.",
-      "Regular releases: v0.42.0 came out on 2 December 2026.",
+      "Regular releases: v0.42.0 and v0.43.0 both came out in December 2026.",
     ],
     usBetter: [
       "SDKs for iOS, Android, React Native and the web, so people ask inside your app.",
