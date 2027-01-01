@@ -58,6 +58,7 @@ Each page covers setup, where the button goes, signing people in, and the questi
 - [Telegram, Slack, Discord](https://youasked.dev/docs/integrations), [public board](https://youasked.dev/docs/public-board), [private mode](https://youasked.dev/docs/private-mode)
 - [REST API](https://youasked.dev/docs/api), [CLI](https://youasked.dev/docs/cli), [troubleshooting](https://youasked.dev/docs/troubleshooting), [self-hosting](https://youasked.dev/docs/self-host)
 - [MCP server](https://youasked.dev/mcp): hosted at https://api.youasked.dev/mcp, or `npx -y @youasked/mcp`.
+- [Feedback form for a Lovable app](https://youasked.dev/guides/lovable-feedback-form): the prompt, the React component, the SQL, and the row level security rule that leaks messages.
 
 ## Pricing and comparisons
 - [Pricing](https://youasked.dev/pricing)

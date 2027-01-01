@@ -262,6 +262,16 @@ export const DOCS: DocPage[] = [
     lede: "Your agent installs it, reads what people ask for, builds it, and the commit tells everyone who asked.",
   },
   {
+    slug: "guides/lovable-feedback-form",
+    nav: "Feedback in Lovable",
+    group: "Guides",
+    title: "Add a feedback form to your Lovable app",
+    seoTitle: "Lovable feedback form: the prompt, the SQL and one trap",
+    description:
+      "A prompt that adds a feedback button to your Lovable app, the code and SQL behind it, and the access rule that can show every message to any user.",
+    lede: "A prompt to paste, the code it should come to, and the rule to check before strangers use your app.",
+  },
+  {
     slug: "api",
     nav: "REST API",
     group: "Reference",
