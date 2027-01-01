@@ -12,8 +12,8 @@ answer and ship requests through the MCP server.
 |---|---|---|
 | Next.js | `@youasked/react` | [youasked.dev/docs/nextjs](https://youasked.dev/docs/nextjs) |
 | React (Vite, Remix, CRA) | `@youasked/react` | [youasked.dev/docs/react](https://youasked.dev/docs/react) |
-| Expo and React Native | `@youasked/react-native` | [youasked.dev/docs/expo](https://youasked.dev/docs/expo) |
-| iOS (SwiftUI, iOS 15+) | Swift package from this repo | [youasked.dev/docs/ios](https://youasked.dev/docs/ios) |
+| Expo and React Native | `@youasked/react-native` ([on its own](https://github.com/youasked/youasked-react-native)) | [youasked.dev/docs/expo](https://youasked.dev/docs/expo) |
+| iOS (SwiftUI, iOS 15+) | Swift package from this repo, or the smaller [youasked-ios](https://github.com/youasked/youasked-ios) | [youasked.dev/docs/ios](https://youasked.dev/docs/ios) |
 | Android (Compose, API 24+) | `com.github.youasked:youasked` on JitPack | [youasked.dev/docs/android](https://youasked.dev/docs/android) |
 | Vue, Svelte, Angular, Nuxt, Astro | `@youasked/js` | [youasked.dev/docs/web](https://youasked.dev/docs/web) |
 | Django, Rails, Laravel, PHP, WordPress, plain HTML | One script tag (`@youasked/js`) | [youasked.dev/docs/web](https://youasked.dev/docs/web) |
