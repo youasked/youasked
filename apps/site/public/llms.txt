@@ -54,6 +54,7 @@ Each page covers setup, where the button goes, signing people in, and the questi
 - [Entry points](https://youasked.dev/docs/entry-points), [identify users](https://youasked.dev/docs/identity), [theming and messages](https://youasked.dev/docs/theming)
 - [Webhooks](https://youasked.dev/docs/webhooks): signed `reply.created` and `request.shipped` events, verification in Node, Python, Go and Workers, retries.
 - [Ship from GitHub](https://youasked.dev/docs/github): "closes YA-12" in a commit or merged pull request; hand requests to Copilot or Claude.
+- [In-app feedback in Expo](https://youasked.dev/guides/expo-in-app-feedback): a form to copy, sent to a Supabase table, Expo Observe, Sentry or YouAsked, with the limits of each.
 - [Telegram, Slack, Discord](https://youasked.dev/docs/integrations), [public board](https://youasked.dev/docs/public-board), [private mode](https://youasked.dev/docs/private-mode)
 - [REST API](https://youasked.dev/docs/api), [CLI](https://youasked.dev/docs/cli), [troubleshooting](https://youasked.dev/docs/troubleshooting), [self-hosting](https://youasked.dev/docs/self-host)
 - [MCP server](https://youasked.dev/mcp): hosted at https://api.youasked.dev/mcp, or `npx -y @youasked/mcp`.

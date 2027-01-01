@@ -242,6 +242,16 @@ export const DOCS: DocPage[] = [
     lede: "Write closes YA-12 in a commit, and everyone who asked for it hears it shipped, without you keeping a list.",
   },
   {
+    slug: "guides/expo-in-app-feedback",
+    nav: "Feedback in Expo",
+    group: "Guides",
+    title: "In-app feedback in Expo and React Native",
+    seoTitle: "In-app feedback in Expo: one form, four places to send it",
+    description:
+      "A feedback form for Expo and React Native you can copy, and how to send it to your own table, Expo Observe, Sentry or YouAsked. With prices and limits.",
+    lede: "A form you can copy, four places to send what people write, and what each one costs.",
+  },
+  {
     slug: "guides/feature-requests-for-vibe-coded-apps",
     nav: "Vibe-coded apps",
     group: "Guides",
