@@ -24,8 +24,11 @@ export const FROM = { email: "hello@youasked.dev", name: "YouAsked" };
 /** A display name safe inside an address header. */
 const quoteName = (n: string) => (/[^\w .-]/.test(n) ? `"${n.replace(/["\\\r\n]/g, "")}"` : n);
 
-/** "down" is worth trying again later. "refused" isn't: a bad address, or nothing to send with (local dev and tests). */
-export type Outcome = "sent" | "refused" | "down";
+/**
+ * "down" is worth trying again later. "refused" isn't: a bad address, or nothing to send with (local dev and tests).
+ * "unsure": the connection broke before the answer came, so it may have gone out.
+ */
+export type Outcome = "sent" | "refused" | "down" | "unsure";
 
 async function sendWithSes(env: Env, email: Email): Promise<Outcome> {
   const region = env.SES_REGION ?? "ap-southeast-1";
@@ -63,7 +66,7 @@ export async function trySend(env: Env, email: Email): Promise<Outcome> {
       return await sendWithSes(env, email);
     } catch (err) {
       console.error(`[email] SES send to ${email.to} failed:`, err instanceof Error ? err.message : err);
-      return "down";
+      return "unsure";
     }
   }
   if (!env.EMAIL) {

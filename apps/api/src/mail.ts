@@ -115,7 +115,7 @@ async function deliverEach(env: Env, people: Person[], r: RequestRow, kind: stri
       const unsub = `${apiOrigin(env)}/v1/unsubscribe?token=${encodeURIComponent(await unsubscribeToken(env, p.id))}`;
       const { subject, text, html, fromName, replyTo } = await compose(p, unsub);
       const body = `${text}\n\n--\nDon't want these? Unsubscribe: ${unsub}`;
-      if ((await trySend(env, { to: p.email, subject, text: body, html, fromName, replyTo })) === "down") {
+      if (/^(down|unsure)$/.test(await trySend(env, { to: p.email, subject, text: body, html, fromName, replyTo }))) {
         await unclaim(env.DB, r.id, p.id, kind);
         return Date.now() + 30 * MIN;
       }

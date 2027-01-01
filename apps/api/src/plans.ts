@@ -134,6 +134,12 @@ export function isLocalOrigin(origin: string | null | undefined): boolean {
   }
 }
 
+/** A page on the developer's own network, like http://192.168.1.20:3000 opened on their phone. It works like a live app; it just isn't a customer. */
+export function isHomeNetwork(origin: string | null | undefined): boolean {
+  if (!origin || !URL.canParse(origin)) return false;
+  return /^(10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)[\d.]+$/.test(new URL(origin).hostname);
+}
+
 /** The free app of an unpaid workspace: its oldest app. */
 export async function freeAppId(db: D1Database, workspaceId: string): Promise<string | null> {
   const row = await db.prepare("SELECT id FROM apps WHERE workspace_id = ? ORDER BY created_at, id LIMIT 1").bind(workspaceId).first<{ id: string }>();

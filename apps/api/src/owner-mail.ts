@@ -5,6 +5,9 @@ import { trySend, type Email } from "./email";
 import { accountEmail } from "./email-kit";
 import type { AppRow, Env, RequestRow, UserRow } from "./types";
 
+/** The first word of a name, if it reads like one. It stands in our own sentence, so an address or a link never gets there. */
+export const firstName = (name: string | null | undefined): string | null => /^[\p{L}\p{M}][\p{L}\p{M}'’-]{0,29}$/u.exec(name?.trim().split(/\s+/)[0] ?? "")?.[0] ?? null;
+
 /** What it says. Pure, so it can be tested and previewed. */
 export function firstAskEmail(to: string, o: { app: string; title: string; body: string; who: string | null; waiting: boolean; url: string }): Email {
   const body = o.body.trim();
@@ -14,8 +17,8 @@ export function firstAskEmail(to: string, o: { app: string; title: string; body:
   const once = "We send this once for each app. To hear about every request, connect Telegram, Slack or Discord under Integrations in your dashboard.";
   return {
     to,
-    subject: `Someone using ${o.app} wrote: "${o.title}"`,
-    text: `${intro}\n\n${wrote}\n\nRead and answer:\n${o.url}\n\n--\n${once}`,
+    subject: `Someone using ${o.app} wrote: "${o.title.replace(/\s+/g, " ")}"`,
+    text: `${intro}\n\n${wrote.replace(/^/gm, "> ")}\n\nRead and answer:\n${o.url}\n\n--\n${once}`,
     html: accountEmail({
       preheader: wrote.replace(/\s+/g, " ").slice(0, 110),
       kicker: "New request",
@@ -35,7 +38,7 @@ export async function tellOwner(env: Env, a: AppRow, r: RequestRow, author: Pick
   // Taken before sending, so that two requests at once don't make two emails. Not for what a teammate sends in themselves.
   const mine = await env.DB.prepare(
     `UPDATE apps SET owner_told_at = ?1 WHERE id = ?2 AND owner_told_at IS NULL
-       AND NOT EXISTS (SELECT 1 FROM integrations i WHERE i.app_id = apps.id AND i.kind IN ('telegram', 'webhook'))
+       AND NOT EXISTS (SELECT 1 FROM integrations i WHERE i.app_id = apps.id AND (i.kind = 'webhook' OR (i.kind = 'telegram' AND COALESCE(json_extract(i.config, '$.chatId'), '') <> '')))
        AND EXISTS (SELECT 1 FROM workspaces w WHERE w.id = apps.workspace_id AND w.ours = 0)
        AND NOT EXISTS (SELECT 1 FROM members m JOIN accounts x ON x.id = m.account_id WHERE m.workspace_id = apps.workspace_id AND lower(x.email) = lower(?3))`,
   )
@@ -43,9 +46,9 @@ export async function tellOwner(env: Env, a: AppRow, r: RequestRow, author: Pick
     .run();
   if (!mine.meta.changes) return;
   const { results } = await env.DB.prepare("SELECT x.email FROM members m JOIN accounts x ON x.id = m.account_id WHERE m.workspace_id = ? AND m.role = 'owner' LIMIT 5").bind(a.workspace_id).all<{ email: string }>();
-  const mail = { app: a.name, title: r.title, body: r.body ?? "", who: author.is_anon ? null : author.name?.trim().split(/\s+/)[0] || null, waiting: r.status === "pending", url: `${dashboardBase(env)}/a/${a.id}/r/${r.id}` };
+  const mail = { app: a.name, title: r.title, body: r.body ?? "", who: author.is_anon ? null : firstName(author.name), waiting: r.status === "pending", url: `${dashboardBase(env)}/a/${a.id}/r/${r.id}` };
   const went = [];
   for (const x of results) went.push(await trySend(env, firstAskEmail(x.email, mail)));
-  // Our email provider was down: the next request tries again.
-  if (went.includes("down") && !went.includes("sent")) await env.DB.prepare("UPDATE apps SET owner_told_at = NULL WHERE id = ?").bind(a.id).run();
+  // Our email provider said it can't right now: the next request tries again. If it never answered, the email may be out, so that's the one.
+  if (went.length && went.every((x) => x === "down" || x === "refused") && went.includes("down")) await env.DB.prepare("UPDATE apps SET owner_told_at = NULL WHERE id = ?").bind(a.id).run();
 }

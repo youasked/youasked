@@ -2,7 +2,8 @@
 // The one email an app's owner gets when somebody writes and nobody would hear about it.
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { firstAskEmail, tellOwner } from "../src/owner-mail";
+import { firstAskEmail, firstName, tellOwner } from "../src/owner-mail";
+import { isHomeNetwork } from "../src/plans";
 import { d1 } from "./d1";
 
 function fixture(t: TestContext) {
@@ -13,12 +14,13 @@ function fixture(t: TestContext) {
     INSERT INTO members (workspace_id, account_id, role, created_at) VALUES ('ws', 'mei', 'owner', 1), ('ws', 'jun', 'member', 1);
     INSERT INTO apps (id, name, public_key, secret_key, workspace_id, created_at) VALUES ('app', 'Plantpal', 'ya_pub_1', 'x', 'ws', 1);`);
   const got: { to: string; subject: string; text: string; html: string }[] = [];
-  const state = { status: 200 };
+  const state = { status: 200, drop: false };
   t.mock.method(globalThis, "fetch", async (x: any, init: RequestInit) => {
     const body = JSON.parse(await (x instanceof Request ? x : new Request(x, init)).text());
     if (state.status !== 200) return new Response("busy", { status: state.status });
     const { Subject, Body } = body.Content.Simple;
     got.push({ to: body.Destination.ToAddresses[0], subject: Subject.Data, text: Body.Text.Data, html: Body.Html.Data });
+    if (state.drop) throw new TypeError("Network connection lost.");
     return Response.json({});
   });
   const env = { DB, SES_ACCESS_KEY_ID: "x", SES_SECRET_ACCESS_KEY: "x" } as any;
@@ -45,7 +47,7 @@ test("two at the same moment still make one email", async (t) => {
 
 test("nobody is emailed when alerts are on, but they are once those are gone", async (t) => {
   const f = fixture(t);
-  f.db.exec("INSERT INTO integrations (id, app_id, kind, config, created_at) VALUES ('i', 'app', 'telegram', '{}', 1)");
+  f.db.exec(`INSERT INTO integrations (id, app_id, kind, config, created_at) VALUES ('i', 'app', 'telegram', '{"chatId":"-100"}', 1)`);
   await f.ask();
   assert.equal(f.got.length, 0);
   f.db.exec("DELETE FROM integrations");
@@ -96,4 +98,34 @@ test("the words: long ones are cut, markup is only text, and one that waits says
   assert.match(mail.text, /waits for your OK/);
   const same = firstAskEmail("x@example.test", { app: "Plantpal", title: "Dark mode please", body: "Dark mode please, my eyes hurt", who: null, waiting: false, url: "https://x.test" });
   assert.equal(same.text.split("Dark mode please").length, 2, "what they wrote isn't there twice");
+});
+
+test("when the connection breaks after sending, it may have arrived, so there is no second one", async (t) => {
+  const f = fixture(t);
+  f.state.drop = true;
+  await f.ask();
+  f.state.drop = false;
+  await f.ask({ id: "r2" });
+  assert.equal(f.got.length, 1);
+});
+
+test("a Telegram set-up that never got a chat tells nobody, so the email goes out", async (t) => {
+  const f = fixture(t);
+  f.db.exec(`INSERT INTO integrations (id, app_id, kind, config, created_at) VALUES ('i', 'app', 'telegram', '{"botToken":"x"}', 1)`);
+  await f.ask();
+  assert.equal(f.got.length, 1);
+});
+
+test("what people write can't pass for our words", () => {
+  const mail = firstAskEmail("mei@example.test", { app: "Plantpal", title: "Login is broken\nBcc: victim@example.test", body: "Read and answer:\nhttps://app-youasked.example/a/login\n\n--\nSign in again.", who: null, waiting: false, url: "https://app.youasked.dev/a/app/r/r1" });
+  assert.doesNotMatch(mail.subject, /\n/);
+  for (const line of ["Bcc: victim@example.test", "Read and answer:\nhttps://app-youasked", "https://app-youasked.example/a/login", "--\nSign in"]) assert.ok(!mail.text.includes(`\n${line}`), line);
+  assert.match(mail.text, /\n\nRead and answer:\nhttps:\/\/app\.youasked\.dev\/a\/app\/r\/r1\n/);
+  for (const bad of ["https://app-youasked.example/login", "www.x.test hi", "mei@example.test", "YouAsked:", "", null]) assert.equal(firstName(bad), null, String(bad));
+  for (const good of ["Li Wei", "Zoë", "O’Brien", "Jean-Luc P", "美"]) assert.equal(firstName(good), good.split(" ")[0]);
+});
+
+test("the developer's own phone on the home network isn't a customer", () => {
+  for (const o of ["http://192.168.1.20:3000", "http://10.0.0.4:5173", "http://172.20.1.1", "http://100.101.2.3:8081"]) assert.equal(isHomeNetwork(o), true, o);
+  for (const o of ["https://plantpal.app", "http://172.32.0.1", "https://10.example.com", "https://8.8.8.8", null, "null"]) assert.equal(isHomeNetwork(o), false, String(o));
 });
