@@ -37,7 +37,7 @@ const US = {
   "Custom domain": "Not yet",
   "What else it does": "Only feature requests. No help center, live chat or surveys",
   "Source code": "The SDKs, CLI and MCP server are MIT. You can read the server’s code and run it for your own apps (FSL licence)",
-  "Around since": "October 2026, and in beta",
+  "Around since": "October 2026",
 } satisfies Record<string, ReactNode>;
 
 type Question = keyof typeof US;
@@ -703,7 +703,7 @@ export function RivalPage({ rival: r }: { rival: Rival }) {
 
           <Callout title="What YouAsked doesn’t do yet">
             No Jira or Linear, no custom domain for the public board, no single sign-on for your team, and no help center or live chat. Teams stop at {PLANS.studio.members} people. If you need one of those today,{" "}
-            <a href="/alternatives#choose">see which tools have it</a>. YouAsked is also new: it came out in October 2026 and is still in beta.
+            <a href="/alternatives#choose">see which tools have it</a>. YouAsked is also new: it came out in October 2026.
           </Callout>
 
           <h2>Questions</h2>

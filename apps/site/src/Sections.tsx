@@ -25,7 +25,6 @@ export function Nav() {
         <a className="brand" href="/">
           <Mark className="brand-mark" />
           YouAsked
-          <span className="pill-beta">Beta</span>
         </a>
         <div className="nav-links">
           <a href="/#how">How it works</a>

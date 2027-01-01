@@ -5,6 +5,12 @@ type Entry = { date: string; title: string; body: string; tags: string[] };
 // Newest first.
 export const ENTRIES: Entry[] = [
   {
+    date: "2027-01-01",
+    title: "You hear about the first request, even without alerts",
+    body: "When somebody writes in your live app and you haven't connected Telegram, Slack, Discord or a webhook, we now email you. It's one email for each app, with what they wrote and a button to answer. On iPhone and Android, version 0.4.2 has buttons and links you can read on every accent colour, in light and dark. The iPhone and React Native packages also have their own small GitHub projects now, youasked-ios and youasked-react-native.",
+    tags: ["New", "iOS", "Android"],
+  },
+  {
     date: "2026-12-26",
     title: "Signed-in people are recognised straight away",
     body: "On a website that calls identify() right after init(), or waits for it with data-wait-for-user, people could still show up without a name. Now you see who asked from the first moment, and can write back. The script tag also loads with async, so your page never waits for ours. Tags you already have keep working. When somebody opens your app without a connection, the card of requests no longer sits there loading: it keeps its button, and fills itself once they're back. And the notes npx youasked init leaves for your coding agent now say it plainly: no reply goes out before you've said yes to the words. In @youasked/js 0.7.3, @youasked/react 0.14.3, @youasked/react-native 0.4.4 and youasked 0.5.1.",

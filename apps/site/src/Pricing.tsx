@@ -71,7 +71,7 @@ function Notes() {
         <b>{GUARANTEE_DAYS}-day money-back guarantee.</b> Not for you? Get a refund, no questions asked.
       </li>
       <li>
-        <b>New, and in beta.</b> Out since October 2026. If it can&rsquo;t be reached, your app carries on as normal, and you can export everything.
+        <b>New since October 2026.</b> If it can&rsquo;t be reached, your app carries on as normal, and you can export everything.
       </li>
     </ul>
   );
