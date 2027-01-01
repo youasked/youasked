@@ -70,6 +70,7 @@ async function save(r, kind) {
   if (existsSync(`${dir}/report.md`)) return; // saved last time
   mkdirSync(dir, { recursive: true });
   const files = [];
+  let crashLog = "";
   for (const [i, shot] of (r.screenshots ?? []).entries()) {
     const res = await fetch(shot.url); // these links expire, so keep the picture
     if (!res.ok) continue;
@@ -78,11 +79,14 @@ async function save(r, kind) {
     files.push(file);
   }
   if (kind === "crash") {
-    const log = await get(`/v1/betaFeedbackCrashSubmissions/${r.id}/crashLog`).catch(() => null);
+    const log = await get(`/v1/betaFeedbackCrashSubmissions/${r.id}/crashLog`).catch((e) => {
+      if (e.message.startsWith("Apple answered 404")) return null; // Apple has no log for this one
+      throw e;
+    });
     if (log?.data?.attributes?.logText) {
       writeFileSync(`${dir}/crash.txt`, log.data.attributes.logText);
       files.push("crash.txt");
-    }
+    } else crashLog = "- Crash log: Apple has none for this report\n";
   }
   const quote = (r.comment || "(no comment)").split("\n").map((line) => `> ${line}`).join("\n");
   writeFileSync(
@@ -97,7 +101,7 @@ ${quote}
 - Device: ${r.deviceModel}, ${r.devicePlatform} ${r.osVersion}, ${r.locale}
 - Connection: ${r.connectionType ?? "unknown"}, battery ${r.batteryPercentage ?? "?"}%
 - Files: ${files.join(", ") || "none"}
-`,
+${crashLog}`,
   );
   console.log(`${dir}  ${(r.comment || "(no comment)").split("\n")[0].slice(0, 60)}`);
 }
@@ -124,7 +128,7 @@ testflight-feedback/2026-12-29-feedback-00000002  Dark mode: cannot read the tot
 testflight-feedback/2026-12-29-crash-0000000c  Closed when I added a fourth person
 ```
 
-Every folder has a `report.md`, the tester's pictures, and `crash.txt` for a crash. This one is from our test run, with a made-up report:
+Every folder has a `report.md` and the tester's pictures. A crash also gets a `crash.txt`, when Apple still has the log. This one is from our test run, with a made-up report:
 
 ![A saved report: what the tester wrote, the build, device and connection, next to the screenshot they sent](/shots/testflight-report.webp "1520x940")
 
@@ -134,7 +138,7 @@ Run it again whenever you like. It skips what it already has.
 - **It saves the pictures, not their links.** The links Apple gives you expire.
 - **Add `testflight-feedback/` to `.gitignore`.** Screenshots can show somebody's own data.
 
-> **Heads up:** We ran this on 1 January 2027 against a stand-in server that checks each request and answer against Apple's published API description, version 4.6.1. It hasn't been run on a live App Store Connect account yet. If Apple answers with an error, the script prints what Apple said and stops.
+> **Heads up:** We ran this on our own App Store Connect account on 2 January 2027. It saved all 38 crash reports from two apps, and a second run skipped them. We had no screenshot reports there, so that half has only run against a stand-in server that checks each request and answer against Apple's published API description, version 4.6.1.
 
 ## Give it to Claude Code or Codex {#agents}
 
@@ -173,7 +177,7 @@ For one app and a few testers, running the script now and then is less to look a
 
 - **Reply.** The feedback API has no reply. If a tester gave an email address, write to them there.
 - **Always say who it was.** People who joined by public link stay anonymous unless they leave an email.
-- **Keep crash reports for ever.** App Store Connect offers them for download for 120 days.
+- **Promise you a crash log.** App Store Connect offers crash reports for download for 120 days, and some never have a log. Of our 38, dated May to October, Apple still had one for 6. Run the script soon after a crash comes in.
 - **Hear from people who use the released app.** TestFlight is for testers only.
 
 ## After you're in the App Store {#after}

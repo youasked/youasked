@@ -229,7 +229,7 @@ export const DOCS: DocPage[] = [
     seoTitle: "TestFlight feedback API: export it all with one script",
     description:
       "Apple's API now gives you TestFlight screenshots, comments and crash logs. A free Node script saves them as files for you, Claude Code or Codex.",
-    lede: "One free script saves every screenshot, comment and crash log your testers send, as files you or your coding agent can read.",
+    lede: "One free script saves every screenshot, comment and crash report your testers send, as files you or your coding agent can read.",
   },
   {
     slug: "guides/close-the-loop-with-commits",
