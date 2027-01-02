@@ -6,6 +6,8 @@
 import { PLANS } from "../../api/src/plans";
 
 const KEY = "ya_mock";
+/** What the address said when the page opened: the dashboard moves to its own address right after. */
+const OPENED_WITH = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
 let scenario: string | null | undefined;
 
 export function mockEnabled(): boolean {
@@ -399,6 +401,12 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
   // ?mock scenarios "new" (nothing installed yet) and "installed" (the widget has loaded, nobody has written).
   const setup = { seen: scenario !== "new", asked: scenario !== "new" && scenario !== "installed", alerts: scenario !== "installed" && scenario !== "new" };
   if (r === "/setup") return json(setup);
+  // ?mock=installed&came=0, 1 or 14; came=none is an app that has only ever been opened on localhost. &message=1: it's on.
+  if (r === "/opened") {
+    const p = OPENED_WITH;
+    const came = p.get("came") ?? "14";
+    return json({ people: Number(came) || 0, liveSince: came === "none" ? null : Date.now() - (p.has("first") ? 60_000 : 3 * 86_400_000), last: Date.now() - (came === "0" ? 2.6 * 86_400_000 : 3_600_000), message: p.has("message"), mail: true });
+  }
   if (r === "/today" && !setup.asked) return json({ setup, agent: { name: null, seenAt: null, online: false }, replies: [], live: [], decide: [], working: [], waiting: [], waitingCount: 0, pendingCount: 0, repliesThisWeek: 0, workingThisWeek: 0 });
   if (r === "/today") {
     const empty = scenario === "quiet";

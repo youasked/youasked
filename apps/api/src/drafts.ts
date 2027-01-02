@@ -10,7 +10,7 @@ import { clientLine } from "./client-info";
 import { cleanText, newId, replierName } from "./lib";
 import type { Mail } from "./mail";
 import { notifyTeam } from "./notify";
-import { setupOf } from "./setup";
+import { openedSince, setupOf } from "./setup";
 import { parseContext, type Env, type RequestRow } from "./types";
 
 const MIN = 60_000;
@@ -168,7 +168,7 @@ export async function saveOutcome(db: D1Database, r: RequestRow, userId: string,
 }
 
 const drafts = new Hono<AppEnv>();
-for (const p of ["/agent/*", "/today", "/setup", "/brief", "/drafts/*", "/live/*"]) drafts.use(p, requireApp);
+for (const p of ["/agent/*", "/today", "/setup", "/opened", "/brief", "/drafts/*", "/live/*"]) drafts.use(p, requireApp);
 
 // ---------------------------------------------------------------- the agent's side
 
@@ -318,6 +318,13 @@ drafts.get("/today", async (c) => {
 
 /** For the install page, which watches for the widget to load. */
 drafts.get("/setup", async (c) => c.json(await setupOf(c.env.DB, c.get("app").id)));
+
+/** For a quiet day: did anybody come? Asked for once when the page opens, not with every refresh of Today. */
+drafts.get("/opened", async (c) => {
+  const t = Date.now();
+  const since = Number(c.req.query("since"));
+  return c.json(await openedSince(c.env.DB, c.get("app").id, since > t - 8 * DAY && since <= t ? since : t - DAY));
+});
 
 /** The same picture in words, for the person's coding agent: "anything I should know?" */
 drafts.get("/brief", async (c) => {

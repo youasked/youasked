@@ -1,7 +1,8 @@
 // Today: only what wants a decision. Your coding agent reads each new message and leaves a reply here;
 // nothing reaches a user until someone taps Send. List and detail side by side on a desktop, cards on a phone.
 import { useEffect, useRef, useState } from "react";
-import { appApi, explain, type Req, type Setup, type WorkspaceApp } from "../api";
+import { appApi, explain, type Opened, type Req, type Setup, type WorkspaceApp } from "../api";
+import { lastVisit, startOfYesterday, whoCame } from "../quiet";
 import { Link } from "../router";
 import { appUrl, useSession } from "../session";
 import { Button, CopyButton, Dialog, ErrorState, Icon, Skeleton, timeAgo, useFail, useInterval, useLoad, useMedia, useToast } from "../ui";
@@ -187,6 +188,7 @@ export function Today({ app }: { app: WorkspaceApp }) {
             <h2>You're all caught up</h2>
             <p>{d.repliesThisWeek ? `You sent ${d.repliesThisWeek === 1 ? "1 reply" : `${d.repliesThisWeek} replies`} this week.` : "When someone writes in, it shows up here."}</p>
             {d.workingThisWeek > 0 && <p>{people(d.workingThisWeek)} said your fix is working.</p>}
+            <Visitors app={app} />
           </div>
         )}
         {!d.agent.name && !fresh && <AgentLine d={d} />}
@@ -201,8 +203,45 @@ export function Today({ app }: { app: WorkspaceApp }) {
   );
 }
 
+const useOpened = (app: WorkspaceApp, on: boolean) => {
+  const o = useLoad(() => (on ? appApi<Opened>(app.id, `/opened?since=${startOfYesterday()}`) : Promise.resolve(null)), [app.id, on]);
+  // A page left open overnight is about yesterday by the morning.
+  useInterval(() => document.visibilityState === "visible" && o.reload(), on ? 10 * 60_000 : null);
+  return o;
+};
+
+/** All caught up: one line that says people still come by. */
+function Visitors({ app }: { app: WorkspaceApp }) {
+  const { data } = useOpened(app, true);
+  return data?.people ? <p>{whoCame(app.name, data)}.</p> : null;
+}
+
+/** It's in the app and out in the world, and nobody has written yet. */
+function Quiet({ app, setup, o }: { app: WorkspaceApp; setup: Setup; o: Opened }) {
+  const invite = o.people > 0 && !o.message;
+  return (
+    <section className="td-start td-fresh" data-on>
+      <span className="td-tick"><Icon name="users" size={28} /></span>
+      <b>{whoCame(app.name, o)}</b>
+      {o.people ? (
+        <p>Nobody has written yet.{invite ? " A short message from you in the corner of the app can invite them to." : ""}</p>
+      ) : (
+        <p>So there was nobody to write to you. {lastVisit(o)}YouAsked is working, and this page tells you when people come.</p>
+      )}
+      {invite ? (
+        <Link to={appUrl(app.id, "/message")} className="btn btn-primary">Write your message</Link>
+      ) : (
+        !setup.alerts && <Link to={appUrl(app.id, "/integrations")} className="btn btn-default">Get alerts in Telegram, Slack or Discord</Link>
+      )}
+      {o.people > 0 && <small>If you opened it yourself, you're in that number too.</small>}
+      {o.mail && !setup.alerts && <small>The first message also goes to the owner's email.</small>}
+    </section>
+  );
+}
+
 /** Before anything has arrived: the one thing to do next, then the one thing worth setting up while you wait. */
 function Fresh({ app, setup }: { app: WorkspaceApp; setup: Setup }) {
+  const opened = useOpened(app, setup.seen && app.live);
   if (!setup.seen && setup.cli) {
     return (
       <section className="td-start td-fresh">
@@ -223,11 +262,13 @@ function Fresh({ app, setup }: { app: WorkspaceApp; setup: Setup }) {
       </section>
     );
   }
+  if (opened.loading && !opened.data) return <Skeleton rows={2} />;
+  if (opened.data && opened.data.liveSince !== null) return <Quiet app={app} setup={setup} o={opened.data} />;
   return (
     <section className="td-start td-fresh" data-on>
       <span className="td-tick"><Icon name="check" size={28} /></span>
       <b>YouAsked is working in {app.name}</b>
-      <p>Try it: ask for something from your app and watch it land here. {app.live ? `Once this version is out, so does everything your users ask for.` : "For now it works on your own computer."}</p>
+      <p>Try it: write something in your app and watch it land here. {app.live ? "So far it has only been opened on your own computer. Once this version is online, you'll see here how many people open it." : "For now it works on your own computer."}</p>
       {!setup.alerts && <Link to={appUrl(app.id, "/integrations")} className="btn btn-default">Get alerts in Telegram, Slack or Discord</Link>}
     </section>
   );

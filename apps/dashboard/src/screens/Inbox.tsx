@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { appApi, type Req, type Status, type WorkspaceApp } from "../api";
 import { ShipDialog, StatusPopover } from "../components";
+import { NoneYet } from "./NoneYet";
 import { Link, navigate } from "../router";
 import { appUrl, useSession } from "../session";
 import { Button, Empty, ErrorState, Icon, PageHead, Skeleton, StatusChip, timeAgo, useFail, useLoad, useToast } from "../ui";
@@ -147,9 +148,7 @@ export function Inbox({ app }: { app: WorkspaceApp }) {
       {list.loading && !list.data && !list.error && <Skeleton rows={6} />}
 
       {none && (
-        <Empty icon="inbox" title="No requests yet" action={<Link to={appUrl(app.id, "/install")} className="btn btn-primary">Open the install guide</Link>}>
-          When someone asks for something in your app, it shows up here and on your phone. Not installed yet? The guide takes about a minute.
-        </Empty>
+        <NoneYet app={app} icon="inbox" title="No requests yet">When someone writes to you in your app, it shows up here.</NoneYet>
       )}
 
       {list.data && !none && (

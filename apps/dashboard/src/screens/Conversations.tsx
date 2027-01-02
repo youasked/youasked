@@ -3,6 +3,7 @@
 // The URL holds the selection (/a/:app/r/:id), so Telegram and email links land on the right one.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { appApi, type Comment, type Linked, type Req, type Status, type Voter, type WorkspaceApp } from "../api";
+import { NoneYet } from "./NoneYet";
 import { AppUserIdFact, AttachButton, ClientFacts, Pictures, ReplyImageTray, RequestPicker, ShipDialog, StatusPopover, useReplyImages } from "../components";
 import { Link, navigate } from "../router";
 import { appUrl, useSession } from "../session";
@@ -148,9 +149,7 @@ export function Conversations({ app, selectedId }: { app: WorkspaceApp; selected
         {list.loading && !list.data && <div className="cv-pad"><Skeleton rows={6} /></div>}
         {none && (
           <div className="cv-pad">
-            <Empty icon="chat" title="No conversations yet" action={<Link to={appUrl(app.id, "/install")} className="btn btn-default">Open the install guide</Link>}>
-              When someone messages you from {app.name}, it lands here. Only you and that person can see it.
-            </Empty>
+            <NoneYet app={app} icon="chat" title="No conversations yet">When someone writes to you, it lands here. Only you and that person can see it.</NoneYet>
           </div>
         )}
         {list.data && !none && shown.length === 0 && (
