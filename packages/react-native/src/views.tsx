@@ -3,6 +3,7 @@ import { Animated, Easing, FlatList, Image, Linking, RefreshControl, ScrollView,
 import { YouAskedError, badgeUrl, type FeatureRequest, type Notice, type RequestComment } from "./client";
 import { useInternal, type Route } from "./context";
 import { DidItWork } from "./DidItWork";
+import { emptyTab, popularPart } from "./empty";
 import { IconChevron, IconClose, IconFrame, IconImage, IconPlus, IconSend, IconSpark } from "./icons";
 import { haptic } from "./platform";
 import {
@@ -193,6 +194,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
   const only = Boolean(config?.private);
   const top = useLoad(() => (only ? Promise.resolve([]) : client.list("top", "active")), [client, only]);
   const shipped = useLoad(() => (only ? Promise.resolve([]) : client.list("new", "shipped")), [client, only]);
+  const popular = popularPart(top.data, shipped.data, shipped.error !== null);
   const own = useLoad(() => (only ? client.mine() : Promise.resolve([])), [client, only]);
   const [text, setText] = useState(route.draft ?? "");
   const [thread, setThread] = useState<ThreadItem[]>([]);
@@ -407,21 +409,23 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
 
         {!chatting && !only && (
           <>
-            <Section title="Popular right now" action="See all" onAction={() => setRoute({ view: "board" })}>
-              {top.error ? (
-                <T style={s.note}>{errorText(top.error)}</T>
-              ) : !top.data ? (
-                <Skeleton rows={2} />
-              ) : top.data.length === 0 ? (
-                <T style={s.note}>No requests yet. Yours could be the first.</T>
-              ) : (
-                <View style={s.list}>
-                  {top.data.slice(0, 3).map((r) => (
-                    <RequestRow key={r.id} client={client} request={r} compact onOpen={() => openRequest(r.id)} />
-                  ))}
-                </View>
-              )}
-            </Section>
+            {(top.error || popular !== "left out") && (
+              <Section title="Popular right now" action="See all" onAction={() => setRoute({ view: "board" })}>
+                {top.error ? (
+                  <T style={s.note}>{errorText(top.error)}</T>
+                ) : popular === "loading" ? (
+                  <Skeleton rows={2} />
+                ) : popular === "list" ? (
+                  <View style={s.list}>
+                    {top.data?.slice(0, 3).map((r) => (
+                      <RequestRow key={r.id} client={client} request={r} compact onOpen={() => openRequest(r.id)} />
+                    ))}
+                  </View>
+                ) : (
+                  <T style={s.note}>{shipped.error ? "No open requests right now." : "No requests yet. Yours could be the first."}</T>
+                )}
+              </Section>
+            )}
             {shipped.data && shipped.data.length > 0 && (
               <Section title="Recently shipped" action="All" onAction={() => setRoute({ view: "board", tab: "shipped" })}>
                 <View>
@@ -595,7 +599,14 @@ function Board({
 }) {
   const { client, title, styles: s, theme } = useInternal();
   const [tab, setTab] = useState<(typeof TABS)[number]>(TABS.find((t) => t.key === initialTab) ?? TABS[0]);
-  const { data, error, refresh, refreshing } = useLoad(() => client.list(tab.sort, tab.status), [client, tab.key]);
+  // With nothing open, whether anything has shipped decides what an empty tab says. Undefined when we can't tell.
+  const [everShipped, setEverShipped] = useState<boolean | undefined>();
+  const { data, error, refresh, refreshing } = useLoad(async () => {
+    const rows = await client.list(tab.sort, tab.status);
+    if (!rows.length && tab.key !== "shipped") setEverShipped(await client.list("new", "shipped").then((l) => l.length > 0, () => undefined));
+    return rows;
+  }, [client, tab.key]);
+  const [emptyTitle, emptyText] = emptyTab(tab.key, everShipped);
 
   return (
     <>
@@ -636,9 +647,7 @@ function Board({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
-            <Empty title={tab.key === "shipped" ? "Nothing shipped yet" : "No requests yet"}>
-              {tab.key === "shipped" ? "Requests show up here once they're live." : "Tell us what you'd like next. Others can vote on it."}
-            </Empty>
+            <Empty title={emptyTitle}>{emptyText}</Empty>
           }
         />
       )}

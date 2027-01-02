@@ -82,6 +82,12 @@ struct BoardView: View {
     }
 }
 
+private struct ListPage {
+    var rows: [FeatureRequest]
+    /// Only looked up when nothing is open, to know whether it all shipped or nobody has asked yet.
+    var everything: [FeatureRequest]?
+}
+
 private struct RequestList: View {
     @Environment(\.yaTheme) private var t
     @ObservedObject private var model = YAModel.shared
@@ -89,33 +95,35 @@ private struct RequestList: View {
     var mine = false
     let nav: Nav
     let from: Route.From
-    @StateObject private var load: Loader<[FeatureRequest]>
+    @StateObject private var load: Loader<ListPage>
 
     init(spec: BoardTabSpec?, mine: Bool = false, nav: Nav, from: Route.From) {
         self.spec = spec; self.mine = mine; self.nav = nav; self.from = from
         let client = YAModel.shared.client
         _load = StateObject(wrappedValue: Loader {
-            mine ? try await client.mine() : try await client.list(sort: spec?.sort ?? "top", status: spec?.status ?? "active")
+            if mine { return ListPage(rows: try await client.mine()) }
+            let rows = try await client.list(sort: spec?.sort ?? "top", status: spec?.status ?? "active")
+            guard rows.isEmpty, spec?.key != .shipped else { return ListPage(rows: rows) }
+            return ListPage(rows: rows, everything: try? await client.list(sort: "new", status: "all"))
         })
     }
 
     var body: some View {
-        let isShipped = spec?.key == .shipped
         Group {
             if let e = load.error, load.data == nil {
                 ScrollView { EmptyState(title: mine ? model.say.mineFailed : "Couldn't load requests", message: errorText(e)) }
-            } else if let data = load.data {
+            } else if let page = load.data {
                 ScrollView {
                     LazyVStack(spacing: mine && model.only ? 0 : 8) {
-                        if data.isEmpty {
+                        if page.rows.isEmpty {
                             if mine {
                                 EmptyState(title: "Nothing yet", message: model.say.mineEmpty)
                             } else {
-                                EmptyState(title: isShipped ? "Nothing shipped yet" : "No requests yet",
-                                           message: isShipped ? "Requests show up here once they're live." : "Tell us what you'd like next. Others can vote on it.")
+                                let nothing = EmptyTab(spec?.key ?? .top, everything: page.everything)
+                                EmptyState(title: nothing.title, message: nothing.message)
                             }
                         }
-                        ForEach(data) { r in
+                        ForEach(page.rows) { r in
                             if mine && model.only {
                                 ConversationRow(request: r, appName: model.appName, onOpen: { nav.go(.detail(id: r.id, from: from)) })
                             } else {

@@ -212,6 +212,27 @@ internal fun splitMessage(text: String): Pair<String, String> {
     return title to t
 }
 
+/**
+ * What to say where open requests would be when there are none. [shipped] is whether anything has shipped, or null when
+ * that couldn't be found out: then the words are true either way.
+ */
+internal fun nothingOpen(shipped: Boolean?): Pair<String, String> = when (shipped) {
+    true -> "No open requests" to "See what's shipped, or ask for something new."
+    false -> "No requests yet" to "Tell us what you'd like next. Others can vote on it."
+    null -> "No open requests" to "Tell us what you'd like next. Others can vote on it."
+}
+
+/** The popular part of the home screen. With nothing open, what has shipped speaks for itself. */
+internal enum class Popular { Loading, Rows, Nothing, LeftOut }
+
+internal fun popular(open: List<FeatureRequest>?, shipped: List<FeatureRequest>?, shippedFailed: Boolean): Popular = when {
+    open == null -> Popular.Loading
+    open.isNotEmpty() -> Popular.Rows
+    shipped == null && !shippedFailed -> Popular.Loading
+    !shipped.isNullOrEmpty() -> Popular.LeftOut
+    else -> Popular.Nothing
+}
+
 @Composable
 private fun ReplyBubble(notice: Notice, appName: String, onOpen: () -> Unit) {
     val t = ui().theme
@@ -469,18 +490,23 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
                 LockNote()
             }
             if (!chatting && !only) {
-                Section("Popular right now", "See all", { setRoute(Route.Board()) }) {
-                    val d = top.data
-                    when {
-                        top.error != null -> T(errorText(top.error), size = 13.5f, color = t.muted, lineHeight = 19f, modifier = Modifier.padding(top = 10.dp))
-                        d == null -> Skeleton(2)
-                        d.isEmpty() -> T("No requests yet. Yours could be the first.", size = 13.5f, color = t.muted, lineHeight = 19f, modifier = Modifier.padding(top = 10.dp))
-                        else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            d.take(3).forEach { r -> RequestRow(client, r, { openRequest(r.id) }, compact = true) }
+                val s = shipped.data
+                val popular = popular(top.data, s, shipped.error != null)
+                if (top.error != null || popular != Popular.LeftOut) {
+                    Section("Popular right now", "See all", { setRoute(Route.Board()) }) {
+                        when {
+                            top.error != null -> T(errorText(top.error), size = 13.5f, color = t.muted, lineHeight = 19f, modifier = Modifier.padding(top = 10.dp))
+                            popular == Popular.Loading -> Skeleton(2)
+                            popular == Popular.Nothing -> T(
+                                if (s != null) "No requests yet. Yours could be the first." else "No open requests right now.",
+                                size = 13.5f, color = t.muted, lineHeight = 19f, modifier = Modifier.padding(top = 10.dp),
+                            )
+                            else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                top.data.orEmpty().take(3).forEach { r -> RequestRow(client, r, { openRequest(r.id) }, compact = true) }
+                            }
                         }
                     }
                 }
-                val s = shipped.data
                 if (s != null && s.isNotEmpty()) {
                     Section("Recently shipped", "All", { setRoute(Route.Board(BoardTab.Shipped)) }) {
                         Column {
@@ -654,7 +680,15 @@ private fun Board(initialTab: BoardTab, setRoute: (Route) -> Unit, onClose: (() 
     val client = ui.client
     var tab by rememberSaveable { mutableStateOf(initialTab) }
     val def = Tabs.first { it.key == tab }
-    val load = rememberLoad(client to tab) { client.list(def.sort, def.status) }
+    // Each tab loads its own list, so an empty one looks at what has shipped before it says "No requests yet".
+    var anyShipped by remember(client) { mutableStateOf<Boolean?>(null) }
+    val load = rememberLoad(client to tab) {
+        client.list(def.sort, def.status).also { rows ->
+            if (def.key == BoardTab.Shipped) anyShipped = rows.isNotEmpty()
+            else if (rows.isEmpty()) anyShipped = try { client.list("new", "shipped").isNotEmpty() } catch (e: YouAskedException) { null }
+        }
+    }
+    val (emptyTitle, emptyText) = if (tab == BoardTab.Shipped) "Nothing shipped yet" to "Requests show up here once they're live." else nothingOpen(anyShipped)
     Column(Modifier.fillMaxSize()) {
         Header(ui.title, onBack = { setRoute(Route.Home()) }, onClose = onClose, right = { LinkButton("Yours", { setRoute(Route.Mine) }) })
         Row(
@@ -679,8 +713,8 @@ private fun Board(initialTab: BoardTab, setRoute: (Route) -> Unit, onClose: (() 
         }
         RequestList(
             load = load,
-            emptyTitle = if (tab == BoardTab.Shipped) "Nothing shipped yet" else "No requests yet",
-            emptyText = if (tab == BoardTab.Shipped) "Requests show up here once they're live." else "Tell us what you'd like next. Others can vote on it.",
+            emptyTitle = emptyTitle,
+            emptyText = emptyText,
             errorTitle = "Couldn't load requests",
             from = Route.From.Board,
             setRoute = setRoute,

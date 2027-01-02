@@ -32,7 +32,7 @@ const ask = { id: "n2", kind: "shipped", requestId: "r1", title: "The total is w
 const reply = { id: "n1", kind: "reply", requestId: "r1", title: ask.title, shipNote: null, reply: "Thanks, fixing it now." };
 
 /** One phone: a page with the pretend API. `refuse` makes the first answer fail. */
-async function phone(name, { unseen = [reply, ask], whatsNew = null, scheme = "light", refuse = false, card = false, entries = false, own = null, only = own !== null, h = 844, w = 390 } = {}, steps) {
+async function phone(name, { unseen = [reply, ask], whatsNew = null, scheme = "light", refuse = false, card = false, entries = false, own = null, only = own !== null, shipped = [], h = 844, w = 390 } = {}, steps) {
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -50,11 +50,11 @@ async function phone(name, { unseen = [reply, ask], whatsNew = null, scheme = "l
           refuse = false;
           return new Response("{}", { status: 500 });
         }
-        const body = path === "/config" ? { app: { name: "Penny" }, watermark: false, identified: false, canCredit: false, private: given.only, unseen: given.unseen, whatsNew: given.whatsNew } : path === "/me/requests" ? { requests: given.own ?? [] } : path === "/requests" ? { request: { id: "r5", number: 5, title: "Is there a family plan?", body: "", status: "open", votes: 1, comments: 0, shipNote: null, shippedAt: null, context: null, creditName: null, createdAt: Date.now(), voted: true, mine: true } } : path.startsWith("/requests?") ? { requests: [] } : path === "/requests/r1" ? { request: { id: "r1", number: 1, title: "The total is wrong after I add a tip", body: "", status: given.own ? "open" : "shipped", votes: 1, comments: 0, shipNote: null, shippedAt: given.own ? null : Date.now(), context: null, creditName: null, createdAt: Date.now(), voted: true, mine: true }, comments: [], attachments: [] } : { ok: true };
+        const body = path === "/config" ? { app: { name: "Penny" }, watermark: false, identified: false, canCredit: false, private: given.only, unseen: given.unseen, whatsNew: given.whatsNew } : path === "/me/requests" ? { requests: given.own ?? [] } : path === "/requests" ? { request: { id: "r5", number: 5, title: "Is there a family plan?", body: "", status: "open", votes: 1, comments: 0, shipNote: null, shippedAt: null, context: null, creditName: null, createdAt: Date.now(), voted: true, mine: true } } : path.startsWith("/requests?") ? { requests: path.includes("shipped") ? given.shipped : [] } : path === "/requests/r1" ? { request: { id: "r1", number: 1, title: "The total is wrong after I add a tip", body: "", status: given.own ? "open" : "shipped", votes: 1, comments: 0, shipNote: null, shippedAt: given.own ? null : Date.now(), context: null, creditName: null, createdAt: Date.now(), voted: true, mine: true }, comments: [], attachments: [] } : { ok: true };
         return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
       };
     },
-    { unseen, whatsNew, refuse, own, only },
+    { unseen, whatsNew, refuse, own, only, shipped },
   );
   await page.goto(`http://127.0.0.1:${server.address().port}/?scheme=${scheme}${card ? "&card" : ""}${entries ? "&entries" : ""}`, { waitUntil: "load" });
   await sleep(1100);
@@ -192,6 +192,23 @@ await Promise.all([
     const votes = await it.page.evaluate(() => [...document.querySelectorAll("[aria-label*=' vote']")].map((e) => e.getAttribute("aria-label")));
     ok((await it.text()).includes("friend's card") && votes.length === 1 && votes[0].includes("Dark mode"), "everyone: no vote button on the one only they can see", votes.join(" | "));
     await it.shot("13-mixed");
+  }),
+  phone("everything has shipped", { unseen: [], shipped: [mine("r3", 3, "It doesn't open on the train", { status: "shipped", shippedAt: Date.now() - 864e5, private: false })] }, async (it) => {
+    await it.page.evaluate(() => window.openYouAsked());
+    await sleep(1200);
+    const t = await it.text();
+    ok(t.includes("Recently shipped") && !t.includes("No requests yet") && !t.includes("Popular right now"), "everything has shipped: the start screen doesn't say there are no requests yet", t);
+    await it.shot("14-shipped-start");
+    await it.page.evaluate(() => window.openYouAsked({ view: "board" }));
+    await sleep(1000);
+    const board = await it.text();
+    ok(board.includes("No open requests") && !board.includes("No requests yet"), "and nor does the board", board);
+    await it.shot("15-shipped-board");
+  }),
+  phone("nobody has asked yet", { unseen: [] }, async (it) => {
+    await it.page.evaluate(() => window.openYouAsked());
+    await sleep(1200);
+    ok((await it.text()).includes("No requests yet. Yours could be the first."), "an app nobody has asked anything of says so", await it.text());
   }),
   phone("dark", { scheme: "dark", unseen: [ask] }, async (it) => it.shot("6-dark")),
   phone("small", { w: 320, h: 568, unseen: [{ ...ask, title: "When I add a tip and split between seven people the total at the bottom is a dollar more than the bill and my friends think I'm cheating" }] }, async (it) => {

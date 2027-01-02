@@ -66,6 +66,8 @@ export const WORDS = {
   emptyBoard: "No requests yet",
   emptyBoardText: "Tell us what you'd like next. Others can vote on it.",
   emptyPopular: "No requests yet. Yours could be the first.",
+  emptyOpen: "No open requests",
+  emptyOpenText: "See what's shipped, or ask for something new.",
   request: "Request a feature",
   yourRequests: "Your requests",
   emptyYours: "Nothing yet",

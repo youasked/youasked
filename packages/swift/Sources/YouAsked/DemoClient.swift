@@ -9,6 +9,8 @@ public struct DemoOptions: OptionSet, Sendable {
     public static let onlyYou = DemoOptions(rawValue: 1 << 0)
     /// A problem this person reported has been fixed, so they're asked "Is it working now?".
     public static let question = DemoOptions(rawValue: 1 << 1)
+    /// Everything people asked for has shipped, so nothing is open.
+    public static let allShipped = DemoOptions(rawValue: 1 << 2)
 }
 
 /// A pretend backend for `YouAsked.configureDemo()`: sample requests in memory, a little fake latency, and a
@@ -66,6 +68,7 @@ actor DemoClient: YouAskedAPI {
                  comments: [team("c3", "Good one. Would a CSV that opens in Excel work, or do you need .xlsx?", 3 * M)]),
         ]
         if onlyYou { samples.removeAll { !$0.r.mine } }
+        if options.contains(.allShipped) { samples.removeAll { $0.r.status != .shipped } }
         let shippedMine = samples.filter { $0.r.status == .shipped }
         // One win the person asked for, outside the "what's new" list, so the demo shows the "it's live" card too.
         let live = seed(11, "Pin my favourite categories", "", 9, .shipped, shipNote: "Long-press a category to pin it to the top.", shippedAt: t0 - 60 * M, mine: true, voted: true)

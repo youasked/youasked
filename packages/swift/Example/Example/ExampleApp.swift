@@ -6,6 +6,7 @@ import YouAsked
 //   -scene home|board|detail|new|mine|none   open the sheet there after a moment (default none)
 //   -only 1                                   an app where only the team reads what people write: no votes, no list of requests
 //   -ask 1                                    a fix that asks "Is it working now?", on a card or with -scene home in the sheet
+//   -shipped 1                                everything people asked for has shipped, so nothing is open
 //   -news 0                                   start without the "it's live" card
 //   -nudge 1                                  turn the nudge on, showing after 2 seconds
 //   -custom 1                                 try a custom Appearance (purple, pill buttons)
@@ -22,6 +23,7 @@ struct ExampleApp: App {
             var options: DemoOptions = []
             if d.bool(forKey: "only") { options.insert(.onlyYou) }
             if d.bool(forKey: "ask") { options.insert(.question) }
+            if d.bool(forKey: "shipped") { options.insert(.allShipped) }
             YouAsked.configureDemo(appName: "Pennywise", showsNews: d.object(forKey: "news") == nil || d.bool(forKey: "news"), options: options)
         }
         if d.bool(forKey: "nudge") { YouAsked.nudge = .custom(NudgeSettings(everyDays: 7, activeSeconds: 2, skipVisits: 0)) }

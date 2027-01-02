@@ -308,6 +308,41 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(YARequestButton().sublabel.map(w.entry), "Questions, ideas or bugs")
     }
 
+    // MARK: nothing open
+
+    /// "No requests yet" is only said when that's true.
+    func testEmptyStartScreen() {
+        XCTAssertEqual(PopularPart(open: 2, shipped: nil), .list)
+        XCTAssertEqual(PopularPart(open: 0, shipped: 3), .leftOut)
+        XCTAssertEqual(PopularPart(open: 0, shipped: 0), .note("No requests yet. Yours could be the first."))
+        XCTAssertEqual(PopularPart(open: 0, shipped: nil), .loading)
+        XCTAssertEqual(PopularPart(open: 0, shipped: nil, shippedFailed: true), .note("No open requests right now."))
+    }
+
+    func testEmptyTabs() {
+        func asked(_ s: RequestStatus...) -> [FeatureRequest] { s.enumerated().map { FeatureRequest(id: "\($0)", number: $0, title: "T", status: $1) } }
+        for tab in [BoardTab.top, .new] {
+            XCTAssertEqual(EmptyTab(tab, everything: []).title, "No requests yet")
+            XCTAssertEqual(EmptyTab(tab, everything: []).message, "Tell us what you'd like next. Others can vote on it.")
+            XCTAssertEqual(EmptyTab(tab, everything: asked(.shipped, .shipped)).title, "No open requests")
+            XCTAssertEqual(EmptyTab(tab, everything: asked(.shipped, .shipped)).message, "See what's shipped, or ask for something new.")
+            // Somebody asked, but it was turned down: nothing to see on the Shipped tab.
+            XCTAssertEqual(EmptyTab(tab, everything: asked(.declined)).title, "No open requests")
+            XCTAssertEqual(EmptyTab(tab, everything: asked(.declined)).message, "Tell us what you'd like next. Others can vote on it.")
+            XCTAssertEqual(EmptyTab(tab, everything: nil).title, "No open requests")
+        }
+        XCTAssertEqual(EmptyTab(.shipped, everything: nil).title, "Nothing shipped yet")
+    }
+
+    func testDemoAllShipped() async throws {
+        let c = DemoClient(appName: "Penny", options: .allShipped) { _ in }
+        let open = try await c.list(sort: "top", status: "active")
+        let everything = try await c.list(sort: "new", status: "all")
+        XCTAssertTrue(open.isEmpty)
+        XCTAssertEqual(EmptyTab(.top, everything: everything).title, "No open requests")
+        XCTAssertEqual(PopularPart(open: open.count, shipped: everything.count), .leftOut)
+    }
+
     // MARK: the demo
 
     func testDemoAsksAndHearsBack() async throws {

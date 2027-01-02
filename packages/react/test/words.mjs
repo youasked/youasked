@@ -215,6 +215,22 @@ try {
   await check("an empty board");
   await press("tabShipped");
   await check("an empty shipped tab");
+  // Nothing is open, and everything people asked for has shipped.
+  await start(`{list:[],shipped:[T.req("2",{status:"shipped",shippedAt:Date.now()-3*864e5})]}`);
+  await open("{}");
+  await check("the start screen when everything has shipped");
+  let text = await ev(`return document.querySelector(".ya-panel").innerText`);
+  ok(text.includes("recentlyShipped") && !text.includes("emptyPopular") && !text.includes("⟦popular"), "everything has shipped: it doesn't say there are no requests yet", text.slice(0, 300));
+  await press("all");
+  await press("tabTop");
+  await check("an empty board when everything has shipped");
+  text = await ev(`return document.querySelector(".ya-panel").innerText`);
+  ok(text.includes("emptyOpenText") && !text.includes("emptyBoard"), "and nor does the board", text.slice(0, 300));
+  await start(`{list:[],shipped:[]}`);
+  await open("{}");
+  text = await ev(`return document.querySelector(".ya-panel").innerText`);
+  ok(text.includes("emptyPopular"), "an app nobody has asked anything of says so", text.slice(0, 300));
+  await check("the start screen with no requests at all");
   await start(`{detail:{request:T.req("1",{status:"planned",voted:true,mine:true,source:"reddit",sourceUrl:"https://x.test"}),comments:T.talk.slice(0,2).map(c=>({...c,mine:false,team:false})),canDelete:true,attachments:T.pics.slice(0,1)}}`);
   await open(`{requestId:"1"}`);
   await check("one request");

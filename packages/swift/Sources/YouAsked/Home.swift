@@ -196,6 +196,10 @@ struct HomeView: View {
     private var canSend: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).count >= 3 && !sending }
     private var chatting: Bool { !thread.isEmpty }
     private var asking: String? { topic != nil && placeholderOverride != nil ? topic : nil }
+    private var popular: PopularPart {
+        guard let open = top.data?.count else { return .loading }
+        return PopularPart(open: open, shipped: shipped.data?.count, shippedFailed: shipped.error != nil)
+    }
     private var placeholder: String { placeholderOverride ?? model.say.placeholder }
 
     var body: some View {
@@ -294,21 +298,21 @@ struct HomeView: View {
             LockNote(text: model.say.lock)
         }
         if !chatting && !model.only {
-            SectionBlock(title: "Popular right now", action: "See all", onAction: { nav.go(.board(tab: nil)) }) {
-                if let e = top.error {
-                    Text(errorText(e)).ya(13.5, .regular, .muted, line: 19).padding(.top, 2)
-                } else if let d = top.data {
-                    if d.isEmpty {
-                        Text("No requests yet. Yours could be the first.").ya(13.5, .regular, .muted, line: 19)
-                    } else {
+            if top.error != nil || popular != .leftOut {
+                SectionBlock(title: "Popular right now", action: "See all", onAction: { nav.go(.board(tab: nil)) }) {
+                    if let e = top.error {
+                        Text(errorText(e)).ya(13.5, .regular, .muted, line: 19).padding(.top, 2)
+                    } else if case .note(let text) = popular {
+                        Text(text).ya(13.5, .regular, .muted, line: 19)
+                    } else if let d = top.data, popular == .list {
                         VStack(spacing: 8) {
                             ForEach(d.prefix(3)) { r in
                                 RequestRow(client: model.client, request: r, compact: true, onOpen: { openRequest(r.id) })
                             }
                         }
+                    } else {
+                        Skeleton(rows: 2)
                     }
-                } else {
-                    Skeleton(rows: 2)
                 }
             }
             if let s = shipped.data, !s.isEmpty {
