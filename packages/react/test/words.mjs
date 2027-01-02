@@ -303,6 +303,14 @@ try {
   await press("close");
   await sleep(500);
   ok(await ev(`return Boolean(document.querySelector(".ya-ask"))`), "and are still asked afterwards: reading it isn't an answer");
+  // Answering in the sheet and closing it straight away is an answer too.
+  await start(`{config:{unseen:[T.notice("n",{ask:true})]}}`);
+  await open("{}");
+  await press("working");
+  await sleep(150);
+  await press("close");
+  await sleep(600);
+  ok(await ev(`return !document.querySelector(".ya-panel") && !document.querySelector(".ya-ask")`), "they answer and close the sheet at once: they're not asked again");
   await start(`{config:{unseen:[],whatsNew:{total:1,items:[{id:"9",title:"标题9",shipNote:null,shippedAt:Date.now(),mine:true}]}}}`);
   await open("{}");
   await sleep(1200);

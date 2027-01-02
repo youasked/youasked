@@ -137,6 +137,14 @@ await Promise.all([
     await sleep(3000);
     ok(!(await it.text()).includes("Is it working now?"), "and it goes once it's answered");
   }),
+  phone("answers and closes at once", {}, async (it) => {
+    await it.tap("Feature requests");
+    await sleep(900);
+    await it.tap("Working now");
+    await it.tap("Close");
+    await sleep(900);
+    ok(!(await it.text()).includes("Is it working now?"), "answering and closing straight away: they're not asked again", await it.text());
+  }),
   phone("opens the request first", { unseen: [ask], card: true }, async (it) => {
     ok(!(await it.text()).includes("You asked for The total"), "the card on the page doesn't say it's live while they're being asked", await it.text());
     await it.page.evaluate(() => window.openYouAsked({ requestId: "r1" }));

@@ -20,11 +20,28 @@ export function DidItWork({ notice, onDone, onLater }: { notice: Notice; onDone:
   const done = useRef(onDone);
   done.current = step === "later" ? onLater : onDone;
 
+  const open = useRef(true);
+
+  // The thanks stays for a moment. Closing the sheet before that, or before the answer is in, still counts as answered.
   useEffect(() => {
     if (!finished) return;
-    const t = setTimeout(() => done.current(), 2600);
-    return () => clearTimeout(t);
+    let told = false;
+    const tell = () => {
+      if (!told) done.current();
+      told = true;
+    };
+    const t = setTimeout(tell, 2600);
+    return () => {
+      clearTimeout(t);
+      tell();
+    };
   }, [finished]);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
   const answer = async (working: boolean) => {
     if (busy) return;
@@ -32,6 +49,7 @@ export function DidItWork({ notice, onDone, onLater }: { notice: Notice; onDone:
     setError(null);
     try {
       await client.outcome(notice.requestId, working, note.trim() || undefined);
+      if (!open.current) return done.current();
       haptic.success();
       setStep(working ? "thanks" : "again");
     } catch (e) {

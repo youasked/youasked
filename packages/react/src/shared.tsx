@@ -238,17 +238,35 @@ export function DidItWork({ client, notice, onAnswer, onDone }: { client: Client
   const done = useRef(onDone);
   done.current = onDone;
 
+  const open = useRef(true);
+
+  // The thanks stays for a moment. Closing the sheet before that, or before the answer is in, still counts as answered.
   useEffect(() => {
     if (!finished) return;
-    const t = setTimeout(() => done.current(), 2600);
-    return () => clearTimeout(t);
+    let told = false;
+    const tell = () => {
+      if (!told) done.current();
+      told = true;
+    };
+    const t = setTimeout(tell, 2600);
+    return () => {
+      clearTimeout(t);
+      tell();
+    };
   }, [finished]);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
   const answer = async (working: boolean) => {
     setBusy(true);
     setError(null);
     try {
       await client.outcome(notice.requestId, working, note.trim() || undefined);
+      if (!open.current) return done.current();
       setStep(working ? "thanks" : "again");
       onAnswer?.();
     } catch (e) {
