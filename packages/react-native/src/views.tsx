@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, FlatList, Image, Linking, RefreshControl, ScrollView, TextInput, View } from "react-native";
 import { YouAskedError, badgeUrl, type FeatureRequest, type Notice, type RequestComment } from "./client";
 import { useInternal, type Route } from "./context";
+import { DidItWork } from "./DidItWork";
 import { IconChevron, IconClose, IconFrame, IconImage, IconPlus, IconSend, IconSpark } from "./icons";
 import { haptic } from "./platform";
 import {
@@ -185,7 +186,7 @@ type Shot = { uri: string };
 const MAX_SHOTS = 3;
 
 function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, { view: "home" }> }) {
-  const { client, config, appName, appIcon, greeting, markSeen, whatsNew, dismissWhatsNew, captureScreenshot, styles: s, theme } = useInternal();
+  const { client, config, appName, appIcon, greeting, markSeen, answered, askLater, whatsNew, dismissWhatsNew, captureScreenshot, styles: s, theme } = useInternal();
   const top = useLoad(() => client.list("top", "active"), [client]);
   const shipped = useLoad(() => client.list("new", "shipped"), [client]);
   const [text, setText] = useState(route.draft ?? "");
@@ -204,7 +205,9 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
   const sending = thread.some((t) => t.kind === "typing");
 
   useEffect(() => {
-    if (notices.length) markSeen(notices.map((n) => n.id));
+    // A question stays until it's answered.
+    const told = notices.filter((n) => !n.ask);
+    if (told.length) markSeen(told.map((n) => n.id));
   }, [notices, markSeen]);
 
   useEffect(() => {
@@ -305,7 +308,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
   const yours = news?.items.find((i) => i.mine);
   // Shipped notices for things already listed in the "what's new" bubble would just say it twice.
   const listed = new Set(news?.items.map((i) => i.id));
-  const shownNotices = notices.filter((n) => !(n.kind === "shipped" && listed.has(n.requestId)));
+  const shownNotices = notices.filter((n) => !(n.kind === "shipped" && !n.ask && listed.has(n.requestId)) && !(n.ask && !config?.unseen.some((o) => o.id === n.id)));
   const canSend = text.trim().length >= 3 && !sending;
 
   return (
@@ -361,6 +364,10 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
         {shownNotices.map((n) =>
           n.kind === "reply" ? (
             <ReplyBubble key={n.id} notice={n} appName={appName} onOpen={() => openRequest(n.requestId)} />
+          ) : n.ask ? (
+            <Bubble key={n.id} style={s.bubbleAsk}>
+              <DidItWork notice={n} onDone={() => answered(n)} onLater={() => askLater(n)} />
+            </Bubble>
           ) : (
             <Bubble key={n.id} tone="win">
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -621,8 +628,8 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
   const { client, config, markSeen, appName, appIcon, pickImage, styles: s, theme } = useInternal();
   const { data, error, setData } = useLoad(() => client.get(id), [client, id]);
 
-  // Opening a request someone was told about counts as seeing it.
-  const unseenHere = config?.unseen.filter((n) => n.requestId === id).map((n) => n.id).join(",") ?? "";
+  // Opening a request someone was told about counts as seeing it. A question waits for its answer.
+  const unseenHere = config?.unseen.filter((n) => n.requestId === id && !n.ask).map((n) => n.id).join(",") ?? "";
   const loaded = useRef(false);
   loaded.current = Boolean(data);
   useEffect(() => {

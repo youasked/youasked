@@ -56,6 +56,8 @@ export type Notice = {
   reply: string | null;
   /** Images the team sent with the reply. */
   replyAttachments?: Attachment[];
+  /** They reported a problem, so ask whether the fix worked. */
+  ask?: boolean;
 };
 
 export type Config = {
@@ -192,6 +194,8 @@ export function createClient({ appKey, apiUrl, user, signature, getAnon }: Clien
     vote: (id: string) => call<{ voted: boolean; votes: number }>(`/requests/${encodeURIComponent(id)}/vote`, {}),
     comment: (id: string, body: string, attachments: string[] = []) =>
       call<{ comment: RequestComment }>(`/requests/${encodeURIComponent(id)}/comments`, { body, ...(attachments.length ? { attachments } : {}) }).then((d) => d.comment),
+    /** After a fix: whether it's working for them now, with what they see if it isn't. */
+    outcome: (id: string, working: boolean, note?: string) => call<{ ok: true }>(`/requests/${encodeURIComponent(id)}/outcome`, { working, note }),
     mine: () => call<{ requests: FeatureRequest[] }>("/me/requests").then((d) => d.requests),
     seen: (ids: string[]) => call<{ ok: true }>("/notifications/seen", { ids }),
   };

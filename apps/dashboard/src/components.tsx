@@ -1,3 +1,4 @@
+import { appCantAsk, isReactNative } from "./can-ask";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { appApi, uploadReplyImage, type Attachment, type ClientInfo, type Req, type Status } from "./api";
@@ -46,16 +47,12 @@ export function StatusPopover({ current, onPick, onClose }: { current: Status; o
   return narrow ? createPortal(<div className="scrim sheet-scrim status-scrim">{menu}</div>, document.body) : menu;
 }
 
-/** Only the web widget asks "Is it working now?" so far. True when they wrote from an app that can't. */
-export function appCantAsk(r: Req) {
-  const from = r.context?.client;
-  return Boolean(from?.platform && (from.platform !== "web" || from.sdk?.startsWith("react-native")));
-}
+export { appCantAsk };
 
 export type Kind = "broken" | "new";
 
 /** Broken or new? It decides whether the people who wrote are asked "Is it working now?", so somebody has to say. */
-export function KindChoice({ value, guess, missing, cantAsk, onPick }: { value: Kind | null; guess: Kind | null; missing?: boolean; cantAsk?: boolean; onPick: (k: Kind) => void }) {
+export function KindChoice({ value, guess, missing, cantAsk, phone, onPick }: { value: Kind | null; guess: Kind | null; missing?: boolean; cantAsk?: boolean; phone?: boolean; onPick: (k: Kind) => void }) {
   const option = (k: Kind, label: string, hint: string) => (
     <label className="kind-opt" data-on={value === k || undefined}>
       <input type="radio" name="kind" checked={value === k} onChange={() => onPick(k)} />
@@ -69,7 +66,7 @@ export function KindChoice({ value, guess, missing, cantAsk, onPick }: { value: 
     <fieldset className="kind">
       <legend>What was it?</legend>
       <div className="kind-opts">
-        {option("broken", "It was broken", cantAsk ? "The app they wrote from can't ask “Is it working now?” yet, so there they only see that it's live." : "They're asked “Is it working now?” A no comes back to you with what they see.")}
+        {option("broken", "It was broken", cantAsk ? "The app they wrote from can't ask “Is it working now?” yet, so there they only see that it's live." : phone ? "They're asked “Is it working now?” Best once your app's update is out. A no comes back to you with what they see." : "They're asked “Is it working now?” A no comes back to you with what they see.")}
         {option("new", "It's new", "They're told it's live.")}
       </div>
       {missing ? <p className="kind-missing" role="alert">Pick one first, so they're told the right thing.</p> : value !== null && value === guess ? <p className="muted small">Picked for you. Change it if it's wrong.</p> : null}
@@ -101,7 +98,7 @@ export function ShipDialog({ appId, request, onClose, onDone }: { appId: string;
   return (
     <Dialog title={`Mark YA-${request.number} as shipped`} onClose={onClose}>
       <p className="muted">{request.votes > 1 ? `The ${request.votes} people behind` : "Whoever wrote"} “{request.title}” {request.votes > 1 ? "hear" : "hears"} about it in the app.</p>
-      <KindChoice value={kind} guess={guess} missing={missing} cantAsk={cantAsk} onPick={(k) => { setKind(k); setMissing(false); }} />
+      <KindChoice value={kind} guess={guess} missing={missing} cantAsk={cantAsk} phone={isReactNative(request)} onPick={(k) => { setKind(k); setMissing(false); }} />
       <textarea className="input" rows={2} maxLength={500} aria-label="A line for them" placeholder={kind === "broken" ? "Add a line (optional). For example: reload the page, then try again." : "Add a line (optional). For example: it's in Settings, under Appearance."} value={note} onChange={(e) => setNote(e.target.value)} />
       <div className="dialog-actions">
         <Button kind="quiet" onClick={onClose}>Cancel</Button>

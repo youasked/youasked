@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState, Animated, Easing, Pressable, View, useColorScheme, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native";
 import { createClient, type Config, type Notice, type WhatsNew, type YouAskedUser } from "./client";
+import { aboutSame, coveredBy, firstNotice, withoutAsked } from "./ask";
 import { YouAskedContext, registerOpener, useInternal as useInternalStyles, toRoute, type CaptureScreenshot, type PickImage, type InternalContext, type OpenOptions, type Route } from "./context";
 import { createDemoClient } from "./demo";
+import { DidItWork } from "./DidItWork";
 import { IconCheck, IconClose, IconIdea } from "./icons";
 import { getAnonId, getItem, haptic, setItem } from "./platform";
-import { Sheet, useInsets } from "./Sheet";
+import { Sheet, useInsets, useKeyboardPad } from "./Sheet";
 import { makeStyles } from "./styles";
 import { resolveTheme, type Appearance } from "./theme";
 import { Button, T, Tap, useNative, whatsNewHeading } from "./ui";
@@ -69,9 +71,8 @@ export type YouAskedProps = {
 let warnedTestMode = false;
 let saidKeyless = false;
 
-function coveredBy(news: WhatsNew | null, n: Notice): boolean {
-  return n.kind === "shipped" && Boolean(news?.items.some((i) => i.id === n.requestId));
-}
+/** Questions put off with "I haven't updated yet". Forgotten when the app starts again, which is when an update is in. */
+const putOff = new Set<string>();
 
 export function YouAsked({
   appKey = "",
@@ -156,12 +157,13 @@ export function YouAsked({
     (async () => {
       try {
         lastLoad.current = Date.now();
-        const c = await client.config();
+        const loaded = await client.config();
+        const c = { ...loaded, unseen: loaded.unseen.filter((n) => !putOff.has(n.id)) };
         // Only what shipped after the last time they were shown the list, even if the server missed the news.
         const seenAt = whatsNewKey ? Number(await getItem(whatsNewKey)) || 0 : 0;
         if (!alive) return;
         const items = c.whatsNew?.items.filter((i) => i.shippedAt > seenAt) ?? [];
-        const news = c.whatsNew && items.length ? { ...c.whatsNew, items } : null;
+        const news = withoutAsked(c.whatsNew && items.length ? { ...c.whatsNew, items } : null, loaded.unseen);
         setTestMode(false);
         setConfig(c);
         setWhatsNew(news);
@@ -225,6 +227,11 @@ export function YouAsked({
   );
 
   const unseen = config?.unseen ?? [];
+  const answered = (n: Notice) => markSeen(aboutSame(unseen, n));
+  const askLater = (n: Notice) => {
+    putOff.add(n.id);
+    setConfig((c) => (c ? { ...c, unseen: c.unseen.filter((o) => o.id !== n.id) } : c));
+  };
   const value = useMemo<InternalContext>(
     () => ({
       open,
@@ -234,6 +241,8 @@ export function YouAsked({
       client,
       config,
       markSeen,
+      answered,
+      askLater,
       whatsNew,
       dismissWhatsNew,
       theme,
@@ -247,12 +256,12 @@ export function YouAsked({
       captureScreenshot,
       pickImage,
     }),
-    [open, close, route, unseen.length, client, config, markSeen, whatsNew, dismissWhatsNew, theme, styles, disabled, keyless, appName, icon, title, greeting, captureScreenshot, pickImage],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [open, close, route, config?.unseen, client, config, markSeen, whatsNew, dismissWhatsNew, theme, styles, disabled, keyless, appName, icon, title, greeting, captureScreenshot, pickImage],
   );
 
   // "It's live" notices for things already in the what's-new list wait for that list instead of saying it twice.
-  const standing = unseen.filter((n) => !coveredBy(whatsNew, n));
-  const notice = standing.find((n) => n.kind === "shipped") ?? standing.find((n) => n.kind === "reply");
+  const notice = firstNotice(unseen, whatsNew);
 
   return (
     <YouAskedContext.Provider value={value}>
@@ -265,7 +274,10 @@ export function YouAsked({
           {cards && !notice && whatsNewToast && whatsNew && route === null && (
             <WhatsNewToast news={whatsNew} position={position} trigger={trigger} offset={offset} onOpen={() => open()} onDismiss={dismissWhatsNew} />
           )}
-          {cards && notice && route === null && (
+          {cards && notice?.ask && route === null && (
+            <AskToast key={notice.id} notice={notice} position={position} trigger={trigger} offset={offset} onDone={() => answered(notice)} onLater={() => askLater(notice)} />
+          )}
+          {cards && notice && !notice.ask && route === null && (
             <ShippedToast
               key={notice.id}
               notice={notice}
@@ -370,6 +382,22 @@ function ToastShell({
       </View>
       {children}
     </Animated.View>
+  );
+}
+
+/** "Is it working now?" on its own card. It rides up on the keyboard when they write what they see. */
+function AskToast({ notice, position, trigger, offset, onDone, onLater }: { notice: Notice; position: string; trigger: string; offset: number; onDone: () => void; onLater: () => void }) {
+  const { styles: s } = useInternalStyles();
+  const insets = useInsets();
+  const anim = useSlideIn();
+  const frame = useRef<View>(null);
+  const [pad, remeasure] = useKeyboardPad(frame);
+  return (
+    <View ref={frame} collapsable={false} onLayout={remeasure} pointerEvents="box-none" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 51 }}>
+      <Animated.View accessibilityLiveRegion="polite" style={[s.toast, toastPlacement(position, trigger, offset, insets.bottom), pad > 0 && { bottom: pad + 12 }, anim]}>
+        <DidItWork notice={notice} onDone={onDone} onLater={onLater} />
+      </Animated.View>
+    </View>
   );
 }
 

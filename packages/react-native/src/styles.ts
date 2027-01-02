@@ -199,6 +199,15 @@ export function makeStyles(t: Theme) {
     toastNote: { fontSize: 13.5, color: t.muted, marginTop: 6, lineHeight: 19 },
     toastActions: { flexDirection: "row", gap: 8, marginTop: 12 },
 
+    // ---- "Is it working now?"
+    askNote: { minHeight: 76, maxHeight: 132, marginTop: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: Math.max(r - 3, 8), borderWidth: 1, borderColor: t.border, backgroundColor: t.bg, fontSize: 16, lineHeight: 22, color: t.fg },
+    askError: { fontSize: 13.5, lineHeight: 19, marginTop: 8, color: t.red },
+    askLater: { alignSelf: "center", minHeight: 36, justifyContent: "center", paddingHorizontal: 12, marginTop: 6, marginBottom: -6 },
+    askLaterText: { fontSize: 14, fontWeight: "600", color: t.muted },
+    askDone: { flexDirection: "row", alignItems: "center", gap: 8 },
+    askDoneText: { flex: 1, fontSize: 15, lineHeight: 21, fontWeight: "600", color: t.fg },
+    bubbleAsk: { alignSelf: "stretch", maxWidth: "100%", backgroundColor: t.bg, borderWidth: 1, borderColor: t.border, paddingVertical: 14 },
+
     // ---- inline entry points
     askbar: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingLeft: 10, paddingRight: 8, borderRadius: b ?? 999, backgroundColor: t.bg, borderWidth: 1, borderColor: t.border },
     askbarGlyph: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: t.tint },

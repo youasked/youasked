@@ -49,7 +49,7 @@ export function FeatureCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config]);
   if (disabled) return null;
-  const notice = config?.unseen.find((n) => n.kind === "shipped");
+  const notice = config?.unseen.find((n) => n.kind === "shipped" && !n.ask);
   return (
     <View style={[s.card, style]}>
       <View style={s.cardHead}>
