@@ -174,6 +174,8 @@ Connect GitHub once ([how](/docs/github#setup)). From then on, when your agent's
 - **A launcher and a tab bar.** On mobile, pass `offset` to lift the launcher above a tab bar, or `trigger="none"` with a settings row instead.
 - **Nothing on screen.** Usually [test mode](/docs/test-mode) on a non-local address, or `trigger="none"` with no entry point. `npx youasked doctor` checks the rest.
 
+**Built with Lovable?** There is no terminal there, so start with [the prompt and the SQL for a Lovable app](/guides/lovable-feedback-form).
+
 ## What it costs {#pricing}
 
 One live app is free for good, with unlimited users and votes. Plans are flat, with unlimited users and votes, and a 14-day money-back guarantee. See [pricing](/pricing).

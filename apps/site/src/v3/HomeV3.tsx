@@ -87,6 +87,16 @@ const FOOTER: [heading: string, links: [label: string, href: string][]][] = [
       ["REST API", "/docs/api"],
     ],
   ],
+  [
+    "Guides",
+    [
+      ["TestFlight feedback API", "/guides/testflight-feedback-api"],
+      ["In-app feedback in Expo", "/guides/expo-in-app-feedback"],
+      ["Lovable feedback form", "/guides/lovable-feedback-form"],
+      ["Apps built with AI", "/guides/feature-requests-for-vibe-coded-apps"],
+      ["Close the loop with commits", "/guides/close-the-loop-with-commits"],
+    ],
+  ],
   ["Compare", [["All alternatives", "/alternatives"], ...COMPARISONS.map((c): [string, string] => [`vs ${c.name}`, c.href])]],
   [
     "Company",

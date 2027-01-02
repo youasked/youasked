@@ -62,7 +62,7 @@ const FREE_PLANS: FreePlan[] = [
   {
     name: "Sleekplan",
     url: "https://sleekplan.com/pricing",
-    free: "1 admin. Unlimited users and posts, feedback board and changelog",
+    free: "1 admin. Unlimited users and posts, feedback board, changelog and a help center (25 articles)",
     without: "Roadmap, API and webhooks, integrations",
     app: "Web widget",
     paid: "Starter: $13/mo yearly",
@@ -161,7 +161,7 @@ export function AlternativesPage() {
               <b>You build with Claude Code, Codex or Cursor:</b> YouAsked sets itself up with one command, and a commit that says &ldquo;closes YA-12&rdquo; tells everyone who asked. UserJot and Canny have good MCP servers too.
             </li>
             <li>
-              <b>You also want a help center and live chat:</b> Featurebase (50 articles free) or UserJot (10 free).
+              <b>You also want a help center and live chat:</b> Featurebase (50 articles free) or UserJot (10 free). Sleekplan has 25 articles free, with live chat from its Starter plan.
             </li>
             <li>
               <b>Two or more people need to sign in for free:</b> Fider (no limit, up to 250 posts), Canny (5) or UserJot (2). YouAsked&rsquo;s free plan is one person.
