@@ -64,7 +64,7 @@ export function FeatureCard({
   if (off) return null;
   heading ??= say(isPrivate ? "cardTitlePrivate" : "cardTitle", { app: appName });
   description ??= say(isPrivate ? "cardTextPrivate" : "cardText");
-  const notice = config?.unseen.find((n) => n.kind === "shipped");
+  const notice = config?.unseen.find((n) => n.kind === "shipped" && !n.ask);
   return (
     <div {...scope}>
       <section className="ya-card">

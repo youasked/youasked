@@ -276,6 +276,16 @@ try {
   await start(`{config:{private:true,unseen:[T.notice("n",{ask:true})]}}`);
   await press("working");
   await check("thanks for a yes");
+  await start(`{config:{unseen:[T.notice("n",{ask:true})]}}`);
+  await open(`{requestId:"1"}`);
+  ok(await ev(`return Boolean(document.querySelector(".ya-panel")) && !document.querySelector(".ya-ask")`), "they open the request itself first");
+  await press("close");
+  await sleep(500);
+  ok(await ev(`return Boolean(document.querySelector(".ya-ask"))`), "and are still asked afterwards: reading it isn't an answer");
+  await start(`{config:{unseen:[],whatsNew:{total:1,items:[{id:"9",title:"标题9",shipNote:null,shippedAt:Date.now(),mine:true}]}}}`);
+  await open("{}");
+  await sleep(1200);
+  ok(await ev(`const b=document.querySelector(".ya-body"); return b.offsetHeight === b.clientHeight && getComputedStyle(b).overflowX === "hidden"`), "the confetti for something they asked for leaves no sideways scrollbar");
 
   // ---------------------------------------------------------------- Show us
   await start(`{}`);

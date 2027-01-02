@@ -635,8 +635,8 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
   const { client, config, markSeen, appName, appIcon, say } = useInternal();
   const { data, error, setData } = useLoad(() => client.get(id), [client, id]);
 
-  // Opening a request someone was told about counts as seeing it.
-  const unseenHere = config?.unseen.filter((n) => n.requestId === id).map((n) => n.id).join(",") ?? "";
+  // Opening a request someone was told about counts as seeing it. A question waits for its answer.
+  const unseenHere = config?.unseen.filter((n) => n.requestId === id && !n.ask).map((n) => n.id).join(",") ?? "";
   const loaded = useRef(false);
   loaded.current = Boolean(data);
   useEffect(() => {

@@ -135,6 +135,10 @@ export const ASK_SQL = `(n.kind = 'shipped' AND r.status = 'shipped'
       AND NOT EXISTS (SELECT 1 FROM requests q WHERE q.bug = -1 AND (q.id = r.id OR q.id = r.linked_to))))
   AND NOT EXISTS (SELECT 1 FROM outcomes o WHERE o.request_id = r.id AND o.user_id = n.user_id))`;
 
+/** On a notification `n`: an answer from before it went live ("I'm fixing it now"). Once it's live that's old news. It stays in the conversation. */
+export const STALE_REPLY_SQL = `(n.kind = 'reply' AND EXISTS (SELECT 1 FROM notifications s
+  WHERE s.kind = 'shipped' AND s.request_id = n.request_id AND s.user_id = n.user_id AND s.created_at >= n.created_at))`;
+
 /**
  * Saves the answer. "Still stuck" is a message from them, and the request opens again when it's only theirs, so the
  * next fix can be announced to them too. A conversation filed under a bigger request goes back to being its own:

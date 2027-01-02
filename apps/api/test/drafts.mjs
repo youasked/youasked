@@ -180,6 +180,31 @@ ok(nt?.ask === true, "someone who reported a problem is asked if the fix worked"
   ok(res.status === 200 && !(await notices(sam)).some((n) => n.kind === "shipped"), "and a yes settles it", JSON.stringify(res.body));
   ok((await fixApp.api("GET", `/requests/${direct.id}`)).body.fix?.working === 1, "and the team sees that it's working for them");
 }
+{
+  // They never opened the answer, and then the fix came: one card, and none after they've said it works.
+  const cards = await newApp("One card");
+  const zoe = cards.person("zoe-device-0000001");
+  const config = async () => (await zoe("GET", "/config")).body;
+  const late = await ask(zoe, "The legend covers the map");
+  const other = await ask(zoe, "Show the height of a hill");
+  await cards.api("POST", `/requests/${late.id}/comments`, { body: "Sorry! I'm fixing it now." });
+  ok((await config()).unseen.some((n) => n.kind === "reply" && n.requestId === late.id), "before the fix, the answer is the news");
+  await sleep(5);
+  await cards.api("PATCH", `/requests/${late.id}`, { status: "shipped", bug: true });
+  let c = await config();
+  ok(c.unseen.length === 1 && c.unseen[0].ask === true, "once it's live, the old answer is no longer a card: only the question is", JSON.stringify(c.unseen));
+  ok(!c.whatsNew, "and what's new doesn't tell the same story again", JSON.stringify(c.whatsNew));
+  await zoe("POST", `/requests/${late.id}/outcome`, { working: true });
+  c = await config();
+  ok(c.unseen.length === 0 && !c.whatsNew, "after Working now there is nothing left to read", JSON.stringify([c.unseen, c.whatsNew]));
+  ok((await zoe("GET", `/requests/${late.id}`)).body.comments.some((m) => m.body === "Sorry! I'm fixing it now."), "the answer is still in the conversation");
+  await sleep(5);
+  await cards.api("POST", `/requests/${late.id}/comments`, { body: "Glad to hear it." });
+  ok((await config()).unseen.some((n) => n.reply === "Glad to hear it."), "something written after the fix still arrives");
+  await cards.api("PATCH", `/requests/${other.id}`, { status: "shipped" });
+  c = await config();
+  ok(c.whatsNew?.total === 1 && c.whatsNew.items[0].id === other.id, "something new is still listed in what's new", JSON.stringify(c.whatsNew));
+}
 ok((await sam("POST", `/requests/${crash.id}/outcome`, { working: false })).status === 400, "someone who never asked can't answer for them");
 res = await eve("POST", `/requests/${crash.id}/outcome`, { working: false, note: "It still closes on the third zoom" });
 ok(res.status === 200 && !(await notices(eve)).some((n) => n.kind === "shipped"), "Still stuck is saved and the question goes away", JSON.stringify(res.body));

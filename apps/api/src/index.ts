@@ -46,7 +46,7 @@ import { appUserId, cleanText, decodeBase64Url, newId, replierName, safeEqual, s
 import { deliver, handleEmail, inboundProof, inboxAddress, inboxDomain, logAddress, newInboxToken, type SetupMessage } from "./inbox";
 import { checkSender, cleanSenderAddress, setSender } from "./sender";
 import { resumeMail, type Mail } from "./mail";
-import drafts, { ASK_SQL, saveOutcome } from "./drafts";
+import drafts, { ASK_SQL, STALE_REPLY_SQL, saveOutcome } from "./drafts";
 import wake, { wakeAgent, wakeDue } from "./wake";
 import quality, { findSimilar, purgeRequest, unsubscribe } from "./quality";
 import { removeRequests, upsertRequests } from "./semantic";
@@ -1208,7 +1208,7 @@ pub.get("/config", async (c) => {
        FROM notifications n
        JOIN requests r ON r.id = n.request_id
        LEFT JOIN comments cm ON cm.id = n.comment_id
-       WHERE n.user_id = ? AND n.seen_at IS NULL ORDER BY n.created_at DESC LIMIT 8`,
+       WHERE n.user_id = ? AND n.seen_at IS NULL AND NOT ${STALE_REPLY_SQL} ORDER BY n.created_at DESC LIMIT 8`,
     )
       .bind(me.id)
       .all<{ id: string; kind: string; comment_id: string | null; request_id: string; title: string; ship_note: string | null; reply: string | null; ask: number }>();
@@ -1249,6 +1249,9 @@ pub.get("/config", async (c) => {
  */
 async function whatsNewFor(db: D1Database, a: AppRow, me: UserRow) {
   const appId = a.id;
+  // A fix they're asked about ("is it working now?") has its own card, and one they answered for is settled.
+  const notAsked = `NOT EXISTS (SELECT 1 FROM notifications n WHERE n.request_id = r.id AND n.user_id = ?1 AND ${ASK_SQL})
+         AND NOT EXISTS (SELECT 1 FROM outcomes o WHERE o.request_id = r.id AND o.user_id = ?1)`;
   const since = Math.max(me.last_whats_new_at ?? 0, me.created_at);
   const { results } = await db
     .prepare(
@@ -1257,14 +1260,14 @@ async function whatsNewFor(db: D1Database, a: AppRow, me: UserRow) {
        FROM requests r
        LEFT JOIN votes v ON v.request_id = r.id AND v.user_id = ?1
        LEFT JOIN users au ON au.id = r.author_id
-       WHERE r.app_id = ?2 AND r.status = 'shipped' AND r.shipped_at > ?3 AND ${visibleSql(a, "?1")}
+       WHERE r.app_id = ?2 AND r.status = 'shipped' AND r.shipped_at > ?3 AND ${visibleSql(a, "?1")} AND ${notAsked}
        ORDER BY mine DESC, r.shipped_at DESC LIMIT 5`,
     )
     .bind(me.id, appId, since)
     .all<{ id: string; title: string; ship_note: string | null; shipped_at: number; mine: number }>();
   if (!results.length) return null;
   const total = await db
-    .prepare(`SELECT COUNT(*) AS n FROM requests r WHERE r.app_id = ?2 AND r.status = 'shipped' AND r.shipped_at > ?3 AND ${visibleSql(a, "?1")}`)
+    .prepare(`SELECT COUNT(*) AS n FROM requests r WHERE r.app_id = ?2 AND r.status = 'shipped' AND r.shipped_at > ?3 AND ${visibleSql(a, "?1")} AND ${notAsked}`)
     .bind(me.id, appId, since)
     .first<{ n: number }>();
   return {
