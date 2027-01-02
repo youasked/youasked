@@ -638,7 +638,7 @@ const TOOLS: Tool[] = [
       request: requestRef,
       status: { type: "string", enum: ["open", "planned", "in_progress", "shipped", "declined", "closed"] },
       shipNote: { type: "string", maxLength: 500, description: "Shown to users with the shipped message. Write it for them, not for developers." },
-      was_broken: { type: "boolean", description: "Set it to true when this fixes something that was broken. They're then asked if it works now, and a no comes back to you as still stuck. Leave it out for a new feature." },
+      was_broken: { type: "boolean", description: "true when this fixes something that was broken: they're then asked if it works now, and a no comes back to you as still stuck. false when it's something new. Leave it out and we go by what the first look at the message said." },
     },
     required: ["request", "status"],
     // Overwrites the previous status and ship note, and shipped sends notices that can't be recalled.

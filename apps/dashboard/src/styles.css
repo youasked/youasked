@@ -181,6 +181,17 @@ select.input { appearance: none; background-image: url("data:image/svg+xml;utf8,
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; cursor: pointer; }
 .check input { margin-top: 3px; accent-color: var(--accent); }
 .check span > b, .check span > small { display: block; }
+.kind { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8px; }
+.kind legend { padding: 0; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
+.kind-opts { display: grid; gap: 8px; }
+.kind-opt { display: flex; gap: 11px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; box-shadow: 0 0 0 1px var(--line); font-size: 14px; cursor: pointer; }
+.kind-opt[data-on] { box-shadow: 0 0 0 2px var(--accent); }
+.kind-opt input { margin-top: 3px; flex: none; accent-color: var(--accent); }
+.kind-opt b, .kind-opt small { display: block; }
+.kind-opt b { font-weight: 600; }
+.kind-missing { color: var(--danger); font-size: 14px; }
+.kind + .td-label { display: block; margin-top: 18px; }
+.kind + .input { margin-top: 14px; }
 .dialog .input + .check { margin-top: 14px; }
 .inline-error { display: flex; gap: 6px; align-items: flex-start; color: var(--danger); font-size: 13px; margin-top: 8px; }
 .inline-error svg { margin-top: 2px; flex: none; }
@@ -435,6 +446,8 @@ select.input { appearance: none; background-image: url("data:image/svg+xml;utf8,
 .shipped-note p { color: var(--text-2); margin-top: 2px; }
 .shipped-note .links { display: flex; gap: 16px; margin-top: 8px; font-size: 14px; }
 .shipped-note.declined { background: var(--surface-2); }
+.shipped-note.stuck { background: color-mix(in srgb, var(--warn) 13%, transparent); }
+.shipped-note.stuck > svg { color: var(--warn); }
 .shipped-note.declined > svg { color: var(--muted); }
 .thread { margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--line); }
 .thread h2 { font-size: 16px; margin-bottom: 14px; }

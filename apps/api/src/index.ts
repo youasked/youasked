@@ -12,6 +12,8 @@ import {
   loadRequestById,
   mergeRequests,
   needsReply,
+  kindOf,
+  sayKind,
   stuckAfterFix,
   rootOf,
   setDone,
@@ -713,7 +715,7 @@ admin.get("/requests/:id", async (c) => {
     author: author ? { id: author.id, email: author.email, name: author.name, anonymous: Boolean(author.is_anon), appUserId: appUserId(author.external_id), conversations: author.conversations } : null,
     linked: await linkedFor(c.env.DB, c.get("app").id, r),
     // Something that was broken: how many people answered "Working now" since the fix went out.
-    fix: r.status === "shipped" && (r.bug || working) ? { working } : null,
+    fix: r.status === "shipped" && (kindOf(conv) === "broken" || working) ? { working } : null,
     // BCC this on a reply sent from your own mailbox and it's saved here (inbox.ts logTeamReply)
     logAddress: c.get("app").email_inbox ? logAddress(c.env, c.get("app"), r.number) : null,
   });
@@ -725,6 +727,7 @@ function conversationFields(r: RequestRow & LastMessageCols) {
     last: lastMessage(r),
     needsReply: needsReply(r),
     stuck: stuckAfterFix(r),
+    kind: kindOf(r),
     closedAt: r.closed_at ?? null,
     linkedTo: r.linked_to ?? null,
     linkedCount: r.linked_count ?? 0,
@@ -785,7 +788,7 @@ admin.patch("/requests/:id", async (c) => {
   const shipNote = body.shipNote !== undefined ? cleanText(body.shipNote, 500) || null : undefined;
   // Before the notice goes out, so "it's live" already comes with "is it working now?".
   if (typeof body.bug === "boolean") {
-    await c.env.DB.prepare("UPDATE requests SET bug = ?1 WHERE id = ?2 OR id = (SELECT linked_to FROM requests WHERE id = ?2)").bind(body.bug ? 1 : 0, r.id).run();
+    await sayKind(c.env.DB, r.id, body.bug);
   }
   const { notified, root, linked } = await setStatus(c.env.DB, r, status, shipNote, mailOf(c));
   // Picking Closed again after the person wrote back marks it done again.

@@ -37,6 +37,8 @@ export type Req = {
   closedAt?: number | null;
   /** They said the last fix didn't work for them. */
   stuck?: boolean;
+  /** Was it broken, or is it new? What someone said, or else what the agent's first look called it. Null: nobody knows yet. */
+  kind?: "broken" | "new" | null;
   /** The request this conversation is filed under, and how many are filed under this one. */
   linkedTo?: string | null;
   linkedCount?: number;

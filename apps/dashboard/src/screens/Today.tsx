@@ -6,6 +6,7 @@ import { lastVisit, startOfYesterday, whoCame } from "../quiet";
 import { Link } from "../router";
 import { appUrl, useSession } from "../session";
 import { Button, CopyButton, Dialog, ErrorState, Icon, Skeleton, timeAgo, useFail, useInterval, useLoad, useMedia, useToast } from "../ui";
+import { KindChoice, type Kind } from "../components";
 import { BuildDialog, DeleteDialog } from "./Detail";
 
 export type TodayCard = {
@@ -14,7 +15,7 @@ export type TodayCard = {
 };
 type Draft = { id: string; agent: string; kind: "bug" | "question" | "idea" | "other"; cause: string | null; files: string[]; reply: string | null; at: number };
 type Drafted = TodayCard & { draft: Draft };
-type LiveCheck = TodayCard & { sha: string; note: string | null; asks?: boolean };
+type LiveCheck = TodayCard & { sha: string; note: string | null; kind?: Kind | null; asks?: boolean };
 export type TodayData = {
   /** Left out by servers that don't know yet; the page then acts as if everything is set up. */
   setup?: Setup;
@@ -111,7 +112,7 @@ export function Today({ app }: { app: WorkspaceApp }) {
 
   const here = <T extends TodayCard>(xs: T[]) => xs.filter((x) => !held.has(x.id) || leaving === x.id);
   const drafted = here([...d.replies, ...d.decide]).filter((x) => !finished.has(x.draft.id));
-  const firstEver = here(d.waiting).find((x) => x.number === 1);
+  const firstEver = here(d.waiting).find((x) => x.number === 1 && !x.stuck);
   const waiting = here(d.waiting).filter((x) => x !== firstEver);
   const open = drafted.find((x) => x.id === picked) ?? drafted[0] ?? null;
   const fresh = d.setup && !d.setup.asked ? d.setup : null;
@@ -170,7 +171,7 @@ export function Today({ app }: { app: WorkspaceApp }) {
                 <li key={c.id}>
                   <Link to={appUrl(app.id, `/r/${c.id}`)} className="td-row">
                     <Face c={c} />
-                    <span className="grow"><span className="td-top"><b>{first(c)}</b><time>{timeAgo(c.at)}</time></span><span className="td-one">{c.message}</span></span>
+                    <span className="grow"><span className="td-top"><b>{first(c)}</b>{c.stuck && <em className="td-tag" data-warn>Still stuck</em>}<time>{timeAgo(c.at)}</time></span><span className="td-one">{c.message}</span></span>
                     <span className="td-go">Reply</span>
                   </Link>
                 </li>
@@ -429,13 +430,17 @@ function TellDialog({ app, c, onClose, onDone }: { app: WorkspaceApp; c: LiveChe
   // A note that only repeats the title says nothing: better to ask for one.
   const plain = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const [note, setNote] = useState(c.note && plain(c.note) !== plain(c.title) ? c.note : "");
+  const guess: Kind | null = c.stuck || c.asks ? "broken" : (c.kind ?? null);
+  const [kind, setKind] = useState<Kind | null>(guess);
+  const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const fail = useFail();
   const tell = async () => {
+    if (!kind) return setMissing(true);
     setBusy(true);
     try {
-      const out = await appApi<{ notified: number }>(app.id, `/live/${c.id}`, { method: "POST", body: { live: true, note } });
+      const out = await appApi<{ notified: number }>(app.id, `/live/${c.id}`, { method: "POST", body: { live: true, note, bug: kind === "broken" } });
       toast(`${people(out.notified)} told it's live`);
       onDone();
     } catch (e) {
@@ -446,12 +451,13 @@ function TellDialog({ app, c, onClose, onDone }: { app: WorkspaceApp; c: LiveChe
   const everyone = c.people === 1 ? "them" : `all ${c.people}`;
   return (
     <Dialog title={`Tell ${people(c.people)} it's live`} onClose={onClose}>
+      <KindChoice value={kind} guess={guess} missing={missing} onPick={(k) => { setKind(k); setMissing(false); }} />
       <label className="td-label" htmlFor="tell-note">Add a note (optional)</label>
-      <textarea id="tell-note" className="input" rows={2} autoFocus maxLength={500} placeholder="For example: update the app, then look in Settings." value={note} onChange={(e) => setNote(e.target.value)} />
+      <textarea id="tell-note" className="input" rows={2} maxLength={500} placeholder="For example: update the app, then look in Settings." value={note} onChange={(e) => setNote(e.target.value)} />
       <p className="td-label td-seen">What they'll see in {app.name}</p>
       <div className="td-preview">
-        {c.asks ? <><small>We think this is fixed</small><b>Is it working now?</b><p>You told us: “{c.title}”</p></> : <><small>You asked for</small><b>{c.title}</b><p className="td-islive"><Icon name="check" size={14} /> It's live</p></>}
-        {note.trim() && <p>{note.trim()}</p>}
+        {!kind ? <p>Say what it was, and you'll see it here.</p> : kind === "broken" ? <><small>We think this is fixed</small><b>Is it working now?</b><p>You told us: “{c.title}”</p></> : <><small>You asked for</small><b>{c.title}</b><p className="td-islive"><Icon name="check" size={14} /> It's live</p></>}
+        {kind && note.trim() && <p>{note.trim()}</p>}
       </div>
       <p className="muted small">It goes out once and can't be taken back.</p>
       <div className="dialog-actions">

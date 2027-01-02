@@ -181,6 +181,12 @@ export function RequestDetail({ app, requestId }: { app: WorkspaceApp; requestId
               </div>
             </div>
           )}
+          {r.stuck && r.status !== "shipped" && (
+            <div className="shipped-note stuck">
+              <Icon name="warn" size={16} />
+              <div><b>Still stuck after your fix</b><p>Their words are in the conversation below. Mark it shipped again once it's really fixed, and they're asked again.</p></div>
+            </div>
+          )}
           {r.status === "declined" && r.shipNote && (
             <div className="shipped-note declined">
               <Icon name="x" size={16} />

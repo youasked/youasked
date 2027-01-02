@@ -52,21 +52,46 @@ export function appCantAsk(r: Req) {
   return Boolean(from?.platform && (from.platform !== "web" || from.sdk?.startsWith("react-native")));
 }
 
-/**
- * "Mark shipped" asks for an optional note, which goes to everyone who asked. For something that was broken it can also
- * have the app ask them "Is it working now?" (only the web widget asks so far).
- */
+export type Kind = "broken" | "new";
+
+/** Broken or new? It decides whether the people who wrote are asked "Is it working now?", so somebody has to say. */
+export function KindChoice({ value, guess, missing, cantAsk, onPick }: { value: Kind | null; guess: Kind | null; missing?: boolean; cantAsk?: boolean; onPick: (k: Kind) => void }) {
+  const option = (k: Kind, label: string, hint: string) => (
+    <label className="kind-opt" data-on={value === k || undefined}>
+      <input type="radio" name="kind" checked={value === k} onChange={() => onPick(k)} />
+      <span>
+        <b>{label}</b>
+        <small className="muted">{hint}</small>
+      </span>
+    </label>
+  );
+  return (
+    <fieldset className="kind">
+      <legend>What was it?</legend>
+      <div className="kind-opts">
+        {option("broken", "It was broken", cantAsk ? "The app they wrote from can't ask “Is it working now?” yet, so there they only see that it's live." : "They're asked “Is it working now?” A no comes back to you with what they see.")}
+        {option("new", "It's new", "They're told it's live.")}
+      </div>
+      {missing ? <p className="kind-missing" role="alert">Pick one first, so they're told the right thing.</p> : value !== null && value === guess ? <p className="muted small">Picked for you. Change it if it's wrong.</p> : null}
+    </fieldset>
+  );
+}
+
+/** "Mark shipped": broken or new, and an optional note. Both go to everyone who asked. */
 export function ShipDialog({ appId, request, onClose, onDone }: { appId: string; request: Req; onClose: () => void; onDone: (r: Req) => void }) {
   const [note, setNote] = useState(request.shipNote ?? "");
-  // They already told us once that a fix didn't work, so ask again.
-  const [fixed, setFixed] = useState(Boolean(request.stuck));
+  // They already told us once that a fix didn't work, so it's still about that.
+  const guess: Kind | null = request.stuck ? "broken" : (request.kind ?? null);
+  const [kind, setKind] = useState<Kind | null>(guess);
+  const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
   const fail = useFail();
   const cantAsk = appCantAsk(request);
   const ship = async () => {
+    if (!kind) return setMissing(true);
     setBusy(true);
     try {
-      const res = await appApi<{ request: Req }>(appId, `/requests/${request.id}`, { method: "PATCH", body: { status: "shipped", shipNote: note.trim() || null, ...(fixed ? { bug: true } : {}) } });
+      const res = await appApi<{ request: Req }>(appId, `/requests/${request.id}`, { method: "PATCH", body: { status: "shipped", shipNote: note.trim() || null, bug: kind === "broken" } });
       onDone({ ...request, ...res.request });
     } catch (e) {
       fail(e);
@@ -75,15 +100,9 @@ export function ShipDialog({ appId, request, onClose, onDone }: { appId: string;
   };
   return (
     <Dialog title={`Mark YA-${request.number} as shipped`} onClose={onClose}>
-      <p className="muted">Everyone who asked for "{request.title}" is told it's live{request.votes > 1 ? ` (${request.votes} people)` : ""}. Add a line about what they'll find.</p>
-      <textarea className="input" rows={3} autoFocus maxLength={500} placeholder="Optional. For example: it's in Settings, under Appearance." value={note} onChange={(e) => setNote(e.target.value)} />
-      <label className="check">
-        <input type="checkbox" checked={fixed} onChange={(e) => setFixed(e.target.checked)} />
-        <span>
-          <b>It was broken. Ask them “Is it working now?”</b>
-          <small className="muted">{fixed && cantAsk ? "The app they wrote from can't ask yet, so there they only see that it's live." : "If they say no, it comes back to you with what they see."}</small>
-        </span>
-      </label>
+      <p className="muted">{request.votes > 1 ? `The ${request.votes} people behind` : "Whoever wrote"} “{request.title}” {request.votes > 1 ? "hear" : "hears"} about it in the app.</p>
+      <KindChoice value={kind} guess={guess} missing={missing} cantAsk={cantAsk} onPick={(k) => { setKind(k); setMissing(false); }} />
+      <textarea className="input" rows={2} maxLength={500} aria-label="A line for them" placeholder={kind === "broken" ? "Add a line (optional). For example: reload the page, then try again." : "Add a line (optional). For example: it's in Settings, under Appearance."} value={note} onChange={(e) => setNote(e.target.value)} />
       <div className="dialog-actions">
         <Button kind="quiet" onClick={onClose}>Cancel</Button>
         <Button kind="primary" busy={busy} onClick={ship}>

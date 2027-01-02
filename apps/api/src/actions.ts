@@ -14,9 +14,24 @@ export const ref = (r: Pick<RequestRow, "number">) => `YA-${r.number}`;
 export const LAST_MESSAGE_SQL = `(SELECT body FROM comments WHERE request_id = r.id ORDER BY created_at DESC LIMIT 1) AS last_body,
        (SELECT is_team FROM comments WHERE request_id = r.id ORDER BY created_at DESC LIMIT 1) AS last_team,
        (SELECT MAX(created_at) FROM comments WHERE request_id = r.id) AS last_at,
-       (SELECT COUNT(*) FROM requests l WHERE l.linked_to = r.id) AS linked_count`;
+       (SELECT COUNT(*) FROM requests l WHERE l.linked_to = r.id) AS linked_count,
+       (SELECT kind FROM drafts WHERE request_id = r.id AND kind IN ('bug', 'idea') ORDER BY updated_at DESC LIMIT 1) AS draft_kind`;
 
-export type LastMessageCols = { last_body: string | null; last_team: number | null; last_at: number | null; linked_count: number };
+export type LastMessageCols = { last_body: string | null; last_team: number | null; last_at: number | null; linked_count: number; draft_kind?: string | null };
+
+/**
+ * Something that was broken, or something new? What someone said when it shipped comes first (bug: 1 or -1), then what
+ * the agent's first look called it. Null when nobody has said: then the person marking it shipped has to.
+ */
+export function kindOf(r: RequestRow & Partial<LastMessageCols>): "broken" | "new" | null {
+  if (r.bug === 1) return "broken";
+  if (r.bug === -1) return "new";
+  return r.draft_kind === "bug" ? "broken" : r.draft_kind === "idea" ? "new" : null;
+}
+
+/** Writes that down, for this request and the one it's filed under. */
+export const sayKind = (db: D1Database, requestId: string, broken: boolean) =>
+  db.prepare("UPDATE requests SET bug = ?1 WHERE id = ?2 OR id = (SELECT linked_to FROM requests WHERE id = ?2)").bind(broken ? 1 : -1, requestId).run();
 
 export function lastMessage(r: RequestRow & Partial<LastMessageCols>): { body: string; team: boolean; at: number } {
   if (r.last_at) return { body: r.last_body ?? "", team: Boolean(r.last_team), at: r.last_at };

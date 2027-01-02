@@ -32,7 +32,7 @@ Read https://youasked.dev/install and follow it from start to finish.
 - **People.** Visitors are anonymous by default, one id per device. If your app has sign-in, [sign each user's id](/docs/identity) so their requests and votes follow them.
 - **Requests.** Each one gets a number like `YA-12`, votes, comments and a status: open, planned, in progress, shipped or declined.
 - **Shipping.** Mark a request shipped in the dashboard, from Telegram, through the API, or by writing [closes YA-12](/docs/github) in a commit. Everyone who asked or voted is told in your app, by email if you signed their email, and through your [webhook](/docs/webhooks).
-- **Fixing something.** When you mark it shipped, tick **It was broken**. Your web app then asks the people who told you "Is it working now?". A no opens the request again, with what they see. Apps on iOS, Android and React Native only say it's live for now.
+- **Fixing something.** When you mark it shipped, choose **It was broken**. Your web app then asks the people who told you "Is it working now?". A no opens the request again, with what they see. Apps on iOS, Android and React Native only say it's live for now.
 - **Free plan and test mode.** Your first app is live free. An unclaimed app, or one beyond your plan, answers only on localhost and in development builds for its first 25 people. See [test mode](/docs/test-mode).
 
 ## Example apps {#examples}
