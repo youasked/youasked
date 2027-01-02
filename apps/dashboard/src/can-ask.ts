@@ -1,7 +1,7 @@
 import type { Req } from "./api";
 
 /** The first version of each phone package that asks "Is it working now?". The web always does. */
-const ASKS: Record<string, number[]> = { "react-native": [0, 4, 5], android: [0, 4, 3] };
+const ASKS: Record<string, number[]> = { "react-native": [0, 4, 5], android: [0, 4, 3], swift: [0, 4, 3] };
 
 type From = Pick<Req, "context">;
 const sdk = (r: From) => r.context?.client?.sdk?.split("/")[0] ?? "";

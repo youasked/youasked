@@ -1,5 +1,16 @@
 import Foundation
 
+/// Things to try in the demo besides the usual sample requests. See `YouAsked.configureDemo()`.
+public struct DemoOptions: OptionSet, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+
+    /// An app where only your team reads what people write: each person has their own conversations, and no votes.
+    public static let onlyYou = DemoOptions(rawValue: 1 << 0)
+    /// A problem this person reported has been fixed, so they're asked "Is it working now?".
+    public static let question = DemoOptions(rawValue: 1 << 1)
+}
+
 /// A pretend backend for `YouAsked.configureDemo()`: sample requests in memory, a little fake latency, and a
 /// "team" that answers a few seconds after you post or comment. Nothing leaves the device.
 /// Mirrors packages/react-native/src/demo.ts.
@@ -9,6 +20,7 @@ actor DemoClient: YouAskedAPI {
         var comments: [RequestComment] = []
         var attachments: [Attachment] = []
         var early = false
+        var unread = false
     }
 
     private var store: [Stored] = []
@@ -16,14 +28,17 @@ actor DemoClient: YouAskedAPI {
     private var answered = Set<String>()
     private var uploads: [String: Attachment] = [:]
     private let appName: String
+    private let onlyYou: Bool
     private let configValue: Config
     private let onNotice: @Sendable (Notice) -> Void
 
     private static let minute: Double = 60_000
     private static let day: Double = 24 * 60 * 60_000
 
-    init(appName: String, showsNews: Bool = true, onNotice: @escaping @Sendable (Notice) -> Void) {
+    init(appName: String, showsNews: Bool = true, options: DemoOptions = [], onNotice: @escaping @Sendable (Notice) -> Void) {
+        let onlyYou = options.contains(.onlyYou)
         self.appName = appName
+        self.onlyYou = onlyYou
         self.onNotice = onNotice
         let t0 = Date().timeIntervalSince1970 * 1000
         let M = Self.minute, D = Self.day
@@ -36,7 +51,7 @@ actor DemoClient: YouAskedAPI {
         func team(_ id: String, _ body: String, _ ago: Double) -> RequestComment {
             RequestComment(id: id, body: body, team: true, author: nil, mine: false, createdAt: t0 - ago)
         }
-        store = [
+        var samples = [
             seed(12, "Split a bill with my partner", "We share groceries and rent. Would love to tag an expense as 50/50 and see who owes who.", 14, .planned, comments: [
                 RequestComment(id: "c1", body: "Yes! Even just splitting one expense would help.", team: false, author: "Raj", mine: false, createdAt: t0 - 3 * D),
                 team("c2", "On the list for December. Would a simple “who owes who” total be enough to start?", 2 * D),
@@ -50,16 +65,34 @@ actor DemoClient: YouAskedAPI {
             seed(17, "Export expenses to Excel", "For my accountant at tax time.", 2, .open, mine: true, voted: true,
                  comments: [team("c3", "Good one. Would a CSV that opens in Excel work, or do you need .xlsx?", 3 * M)]),
         ]
-        let shippedMine = store.filter { $0.r.status == .shipped }
+        if onlyYou { samples.removeAll { !$0.r.mine } }
+        let shippedMine = samples.filter { $0.r.status == .shipped }
         // One win the person asked for, outside the "what's new" list, so the demo shows the "it's live" card too.
         let live = seed(11, "Pin my favourite categories", "", 9, .shipped, shipNote: "Long-press a category to pin it to the top.", shippedAt: t0 - 60 * M, mine: true, voted: true)
-        store.append(live)
+        samples.append(live)
+        var unseen = showsNews ? [Notice(id: "demo_n1", kind: "shipped", requestId: live.r.id, title: live.r.title, shipNote: live.r.shipNote)] : []
+        if options.contains(.question) {
+            let fixed = seed(10, "The total is wrong after a refund", "", 1, .shipped, shipNote: "Refunds now come off the total.", shippedAt: t0 - 30 * M,
+                             mine: true, voted: true, comments: [team("c4", "Thanks, fixing it now.", 2 * D)])
+            samples.append(fixed)
+            // The team's older reply comes first in the list, to show that the question still goes before it.
+            unseen = [Notice(id: "demo_n2", kind: "reply", requestId: fixed.r.id, title: fixed.r.title, reply: fixed.comments[0].body),
+                      Notice(id: "demo_n3", kind: "shipped", requestId: fixed.r.id, title: fixed.r.title, shipNote: fixed.r.shipNote, ask: true)] + unseen
+        }
+        if onlyYou {
+            for i in samples.indices {
+                samples[i].r.isPrivate = true
+                samples[i].r.votes = 1
+                samples[i].unread = samples[i].r.status == .open && samples[i].comments.last?.team == true
+            }
+        }
+        store = samples
         let items = shippedMine
             .sorted { ($0.r.mine ? 1 : 0, $0.r.shippedAt ?? 0) > ($1.r.mine ? 1 : 0, $1.r.shippedAt ?? 0) }
             .map { WhatsNew.Item(id: $0.r.id, title: $0.r.title, shipNote: $0.r.shipNote, shippedAt: $0.r.shippedAt ?? t0, mine: $0.r.mine) }
         configValue = Config(
-            app: .init(name: appName), watermark: false, identified: true, canCredit: true,
-            unseen: showsNews ? [Notice(id: "demo_n1", kind: "shipped", requestId: live.r.id, title: live.r.title, shipNote: live.r.shipNote)] : [],
+            app: .init(name: appName), watermark: false, identified: true, canCredit: !onlyYou, isPrivate: onlyYou,
+            unseen: unseen,
             whatsNew: showsNews ? WhatsNew(items: items, total: shippedMine.count) : nil,
             nudge: NudgeSettings(everyDays: 7, activeSeconds: 30, skipVisits: 1, message: nil, position: .bottom))
     }
@@ -80,26 +113,32 @@ actor DemoClient: YouAskedAPI {
         Set(s.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init).filter { $0.count > 2 })
     }
 
-    private let teamReplies = [
+    private var teamReplies: [String] { onlyYou ? Self.privateReplies : Self.boardReplies }
+    private static let privateReplies = [
+        "Thanks for telling us. We're looking at it now.",
+        "Good to know. Can you tell us what you do today instead?",
+    ]
+    private static let boardReplies = [
         "Thanks, this is useful. We've added it to the board. Roughly how often would you use it?",
         "Love this one. Can you tell us what you do today instead?",
         "Noted! The more votes it gets, the sooner it moves up.",
     ]
 
-    private func scheduleReply(_ id: String, delay: Double) {
+    private func scheduleReply(_ id: String, delay: Double, saying text: String? = nil) {
         guard !answered.contains(id) else { return }
         answered.insert(id)
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
-            await self?.deliverReply(id)
+            await self?.deliverReply(id, text)
         }
     }
 
-    private func deliverReply(_ id: String) {
+    private func deliverReply(_ id: String, _ text: String?) {
         seq += 1
-        let c = RequestComment(id: "demo_c\(seq)", body: teamReplies[seq % teamReplies.count], team: true, author: nil, mine: false, createdAt: Date().timeIntervalSince1970 * 1000)
+        let c = RequestComment(id: "demo_c\(seq)", body: text ?? teamReplies[seq % teamReplies.count], team: true, author: nil, mine: false, createdAt: Date().timeIntervalSince1970 * 1000)
         guard let i = index(id) else { return }
         store[i].comments.append(c)
+        store[i].unread = true
         seq += 1
         onNotice(Notice(id: "demo_n\(seq)", kind: "reply", requestId: id, title: store[i].r.title, reply: c.body))
     }
@@ -120,6 +159,7 @@ actor DemoClient: YouAskedAPI {
 
     func similar(_ q: String) async throws -> [FeatureRequest] {
         await wait(250)
+        if onlyYou { return [] }
         let words = Self.words(q)
         guard !words.isEmpty else { return [] }
         return store
@@ -137,6 +177,7 @@ actor DemoClient: YouAskedAPI {
     func get(_ id: String) async throws -> RequestDetail {
         await wait()
         guard let i = index(id) else { throw YouAskedError("not_found") }
+        store[i].unread = false
         let s = store[i]
         let othersJoined = s.r.votes > (s.r.mine && s.r.voted ? 1 : 0) || s.comments.contains { !$0.mine }
         return RequestDetail(request: view(s), comments: s.comments, attachments: s.attachments, earlyAccess: s.early,
@@ -153,7 +194,7 @@ actor DemoClient: YouAskedAPI {
         seq += 1
         let atts = (input.attachments ?? []).compactMap { uploads[$0] }
         let r = FeatureRequest(id: "demo_\(seq)", number: 20 + store.count, title: input.title, body: input.body == input.title ? "" : input.body,
-                               status: .open, votes: 1, context: input.context, createdAt: Date().timeIntervalSince1970 * 1000, voted: true, mine: true)
+                               status: .open, votes: 1, context: input.context, createdAt: Date().timeIntervalSince1970 * 1000, voted: true, mine: true, isPrivate: onlyYou)
         store.insert(Stored(r: r, attachments: atts), at: 0)
         scheduleReply(r.id, delay: 5.2)
         return CreatedRequest(request: r, attachments: atts)
@@ -193,9 +234,27 @@ actor DemoClient: YouAskedAPI {
         return store[i].early
     }
 
+    func outcome(_ id: String, working: Bool, note: String?) async throws {
+        await wait(300)
+        guard let i = index(id) else { throw YouAskedError("not_found") }
+        guard !working else { return }
+        seq += 1
+        store[i].comments.append(RequestComment(id: "demo_c\(seq)", body: note ?? "It's still not working for me.", team: false, author: "You", mine: true,
+                                                createdAt: Date().timeIntervalSince1970 * 1000))
+        store[i].r.status = .open
+        scheduleReply(id, delay: 5.2, saying: "Sorry about that. We're looking at it again.")
+    }
+
     func mine() async throws -> [FeatureRequest] {
         await wait()
-        return store.filter { $0.r.mine || $0.r.voted }.map(view)
+        guard onlyYou else { return store.filter { $0.r.mine || $0.r.voted }.map(view) }
+        return store.map { s -> FeatureRequest in
+            var r = view(s)
+            r.last = s.comments.last.map { LastMessage(body: $0.body, team: $0.team, at: $0.createdAt) } ?? r.lastWord
+            r.unread = s.unread
+            return r
+        }
+        .sorted { $0.lastWord.at > $1.lastWord.at }
     }
 
     func seen(_ ids: [String]) async throws {}

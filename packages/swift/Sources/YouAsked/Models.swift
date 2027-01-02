@@ -48,13 +48,26 @@ public struct FeatureRequest: Codable, Sendable, Hashable, Identifiable {
     public var createdAt: Double
     public var voted: Bool
     public var mine: Bool
+    /// Only the person who wrote it and the team can read it.
+    public var isPrivate: Bool
+    /// From `mine()`: the last message in it, and whether the team's reply is still unread.
+    public var last: LastMessage?
+    public var unread: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, number, title, body, status, votes, comments, shipNote, shippedAt, context, creditName, createdAt, voted, mine
+        case isPrivate = "private"
+        case last, unread
+    }
 
     public init(id: String, number: Int, title: String, body: String = "", status: RequestStatus = .open, votes: Int = 0,
                 comments: Int = 0, shipNote: String? = nil, shippedAt: Double? = nil, context: RequestContext? = nil,
-                creditName: String? = nil, createdAt: Double = Date().timeIntervalSince1970 * 1000, voted: Bool = false, mine: Bool = false) {
+                creditName: String? = nil, createdAt: Double = Date().timeIntervalSince1970 * 1000, voted: Bool = false, mine: Bool = false,
+                isPrivate: Bool = false, last: LastMessage? = nil, unread: Bool = false) {
         self.id = id; self.number = number; self.title = title; self.body = body; self.status = status; self.votes = votes
         self.comments = comments; self.shipNote = shipNote; self.shippedAt = shippedAt; self.context = context
         self.creditName = creditName; self.createdAt = createdAt; self.voted = voted; self.mine = mine
+        self.isPrivate = isPrivate; self.last = last; self.unread = unread
     }
 
     public init(from decoder: Decoder) throws {
@@ -73,7 +86,20 @@ public struct FeatureRequest: Codable, Sendable, Hashable, Identifiable {
         createdAt = try c.decodeIfPresent(Double.self, forKey: .createdAt) ?? 0
         voted = try c.decodeIfPresent(Bool.self, forKey: .voted) ?? false
         mine = try c.decodeIfPresent(Bool.self, forKey: .mine) ?? false
+        isPrivate = try c.decodeIfPresent(Bool.self, forKey: .isPrivate) ?? false
+        last = try? c.decodeIfPresent(LastMessage.self, forKey: .last)
+        unread = try c.decodeIfPresent(Bool.self, forKey: .unread) ?? false
     }
+}
+
+/// The last message in one of your own conversations.
+public struct LastMessage: Codable, Sendable, Hashable {
+    public var body: String
+    /// The team wrote it.
+    public var team: Bool
+    /// Milliseconds since 1970.
+    public var at: Double
+    public init(body: String, team: Bool, at: Double) { self.body = body; self.team = team; self.at = at }
 }
 
 public struct Attachment: Codable, Sendable, Hashable {
@@ -137,8 +163,21 @@ public struct Notice: Codable, Sendable, Hashable, Identifiable {
     public var title: String
     public var shipNote: String?
     public var reply: String?
-    public init(id: String, kind: String, requestId: String, title: String, shipNote: String? = nil, reply: String? = nil) {
+    /// They reported a problem, so ask whether the fix worked.
+    public var ask: Bool
+    public init(id: String, kind: String, requestId: String, title: String, shipNote: String? = nil, reply: String? = nil, ask: Bool = false) {
         self.id = id; self.kind = kind; self.requestId = requestId; self.title = title; self.shipNote = shipNote; self.reply = reply
+        self.ask = ask
+    }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        kind = try c.decode(String.self, forKey: .kind)
+        requestId = try c.decode(String.self, forKey: .requestId)
+        title = try c.decode(String.self, forKey: .title)
+        shipNote = try c.decodeIfPresent(String.self, forKey: .shipNote)
+        reply = try c.decodeIfPresent(String.self, forKey: .reply)
+        ask = try c.decodeIfPresent(Bool.self, forKey: .ask) ?? false
     }
 }
 
@@ -181,15 +220,23 @@ public struct Config: Codable, Sendable {
     public var identified: Bool
     /// Identified with a name, so "Credit me when it ships" makes sense.
     public var canCredit: Bool
+    /// Only the team reads what people write: each person sees their own conversations and nobody else's requests.
+    public var isPrivate: Bool
     public var unseen: [Notice]
     public var whatsNew: WhatsNew?
     /// Nil when the nudge is off in the dashboard.
     public var nudge: NudgeSettings?
 
-    public init(app: App, watermark: Bool = false, identified: Bool = false, canCredit: Bool = false, unseen: [Notice] = [],
+    enum CodingKeys: String, CodingKey {
+        case app, watermark, identified, canCredit
+        case isPrivate = "private"
+        case unseen, whatsNew, nudge
+    }
+
+    public init(app: App, watermark: Bool = false, identified: Bool = false, canCredit: Bool = false, isPrivate: Bool = false, unseen: [Notice] = [],
                 whatsNew: WhatsNew? = nil, nudge: NudgeSettings? = nil) {
         self.app = app; self.watermark = watermark; self.identified = identified; self.canCredit = canCredit
-        self.unseen = unseen; self.whatsNew = whatsNew; self.nudge = nudge
+        self.isPrivate = isPrivate; self.unseen = unseen; self.whatsNew = whatsNew; self.nudge = nudge
     }
 
     public init(from decoder: Decoder) throws {
@@ -198,6 +245,7 @@ public struct Config: Codable, Sendable {
         watermark = try c.decodeIfPresent(Bool.self, forKey: .watermark) ?? false
         identified = try c.decodeIfPresent(Bool.self, forKey: .identified) ?? false
         canCredit = try c.decodeIfPresent(Bool.self, forKey: .canCredit) ?? false
+        isPrivate = try c.decodeIfPresent(Bool.self, forKey: .isPrivate) ?? false
         unseen = try c.decodeIfPresent([Notice].self, forKey: .unseen) ?? []
         whatsNew = try? c.decodeIfPresent(WhatsNew.self, forKey: .whatsNew)
         nudge = try? c.decodeIfPresent(NudgeSettings.self, forKey: .nudge)

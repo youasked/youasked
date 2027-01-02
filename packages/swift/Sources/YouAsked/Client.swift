@@ -15,6 +15,8 @@ protocol YouAskedAPI: Sendable {
     func whatsNewSeen() async throws
     func vote(_ id: String) async throws -> VoteResult
     func comment(_ id: String, body: String) async throws -> RequestComment
+    /// After a fix: whether it's working for them now, with what they see if it isn't.
+    func outcome(_ id: String, working: Bool, note: String?) async throws
     func mine() async throws -> [FeatureRequest]
     func seen(_ ids: [String]) async throws
 }
@@ -208,6 +210,11 @@ final class LiveClient: YouAskedAPI, @unchecked Sendable {
         struct Req: Encodable { var body: String }
         struct Res: Decodable { var comment: RequestComment }
         return try await call("/requests/\(Self.encodeComponent(id))/comments", body: Req(body: body), as: Res.self).comment
+    }
+
+    func outcome(_ id: String, working: Bool, note: String?) async throws {
+        struct Req: Encodable { var working: Bool; var note: String? }
+        _ = try await call("/requests/\(Self.encodeComponent(id))/outcome", body: Req(working: working, note: note), as: OK.self)
     }
 
     func mine() async throws -> [FeatureRequest] { try await call("/me/requests", as: Requests.self).requests }

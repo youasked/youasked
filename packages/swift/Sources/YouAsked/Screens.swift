@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Renders the current screen. Shared by the sheet and the embedded board.
 struct Navigator: View {
+    @ObservedObject private var model = YAModel.shared
     @Binding var route: Route
     var onClose: (() -> Void)?
 
@@ -12,7 +13,8 @@ struct Navigator: View {
             case .home(let draft, let focus, let topic, let placeholder):
                 HomeView(draft: draft, focus: focus, topic: topic, placeholder: placeholder, nav: nav)
             case .board(let tab):
-                BoardView(initialTab: tab, nav: nav)
+                // Nobody else's requests to look through: a link to the board opens their own conversations.
+                if model.only { MineView(nav: nav) } else { BoardView(initialTab: tab, nav: nav) }
             case .detail(let id, let from):
                 DetailView(id: id, from: from, nav: nav)
             case .mine:
@@ -82,6 +84,7 @@ struct BoardView: View {
 
 private struct RequestList: View {
     @Environment(\.yaTheme) private var t
+    @ObservedObject private var model = YAModel.shared
     let spec: BoardTabSpec?
     var mine = false
     let nav: Nav
@@ -100,20 +103,24 @@ private struct RequestList: View {
         let isShipped = spec?.key == .shipped
         Group {
             if let e = load.error, load.data == nil {
-                ScrollView { EmptyState(title: mine ? "Couldn't load your requests" : "Couldn't load requests", message: errorText(e)) }
+                ScrollView { EmptyState(title: mine ? model.say.mineFailed : "Couldn't load requests", message: errorText(e)) }
             } else if let data = load.data {
                 ScrollView {
-                    LazyVStack(spacing: 8) {
+                    LazyVStack(spacing: mine && model.only ? 0 : 8) {
                         if data.isEmpty {
                             if mine {
-                                EmptyState(title: "Nothing yet", message: "Requests you post or vote on show up here, with their status.")
+                                EmptyState(title: "Nothing yet", message: model.say.mineEmpty)
                             } else {
                                 EmptyState(title: isShipped ? "Nothing shipped yet" : "No requests yet",
                                            message: isShipped ? "Requests show up here once they're live." : "Tell us what you'd like next. Others can vote on it.")
                             }
                         }
                         ForEach(data) { r in
-                            RequestRow(client: YAModel.shared.client, request: r, onOpen: { nav.go(.detail(id: r.id, from: from)) })
+                            if mine && model.only {
+                                ConversationRow(request: r, appName: model.appName, onOpen: { nav.go(.detail(id: r.id, from: from)) })
+                            } else {
+                                RequestRow(client: YAModel.shared.client, request: r, onOpen: { nav.go(.detail(id: r.id, from: from)) })
+                            }
                         }
                     }
                     .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 18)
@@ -129,9 +136,10 @@ private struct RequestList: View {
 
 struct RequestFooter: View {
     @Environment(\.yaTheme) private var t
+    @ObservedObject private var model = YAModel.shared
     let nav: Nav
     var body: some View {
-        YAButton(label: "Request a feature", icon: AnyView(IconPlus(color: t.accentFg)), fill: true) {
+        YAButton(label: model.say.newRequest, icon: AnyView(IconPlus(color: t.accentFg)), fill: true) {
             nav.go(.home(draft: nil, focus: true, topic: nil, placeholder: nil))
         }
         .padding(.top, 12).padding(.horizontal, 16).padding(.bottom, 12)
@@ -143,10 +151,12 @@ struct RequestFooter: View {
 // MARK: - Yours
 
 struct MineView: View {
+    @ObservedObject private var model = YAModel.shared
     let nav: Nav
     var body: some View {
         VStack(spacing: 0) {
-            YAHeader(title: "Your requests", onBack: { nav.go(.board(tab: nil)) }, onClose: nav.close)
+            YAHeader(title: model.say.mineTitle, onBack: { nav.go(model.only ? .home(draft: nil, focus: false, topic: nil, placeholder: nil) : .board(tab: nil)) },
+                     onClose: nav.close)
             RequestList(spec: nil, mine: true, nav: nav, from: .mine)
             RequestFooter(nav: nav)
         }
@@ -182,6 +192,8 @@ struct DetailView: View {
 
     private var request: FeatureRequest? { detail?.request }
     private var comments: [RequestComment] { detail?.comments ?? [] }
+    /// Only they and the team can read this one, so there's nothing to vote on.
+    private var only: Bool { model.only || request?.isPrivate == true }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -224,9 +236,8 @@ struct DetailView: View {
         detail = d
         early = d.earlyAccess ?? false
         if let r = d.redirect { nav.go(.detail(id: r, from: nil)) }
-        // Opening a request someone was told about counts as seeing it.
-        let here = model.config?.unseen.filter { $0.requestId == id }.map(\.id) ?? []
-        if !here.isEmpty { model.markSeen(here) }
+        // Opening a request someone was told about counts as seeing it. A question waits for its answer.
+        model.markSeen(Ask.told(model.unseen, about: id))
     }
 
     /// A reply that lands while you're reading shows up in the thread.
@@ -256,11 +267,12 @@ struct DetailView: View {
                 .padding(.top, 12)
                 .accessibilityLabel("Screenshot attached to this request")
             }
-            BigVote(client: model.client, request: request) { voted = $0 }
+            if only { LockNote(text: model.say.lock) } else { BigVote(client: model.client, request: request) { voted = $0 } }
             if (request.status == .planned || request.status == .inProgress) && (voted ?? request.voted) {
                 earlyAccessRow
             }
-            if request.mine && request.status != .shipped {
+            // What people write to the team can be a question or a complaint, so it isn't called something they asked for.
+            if request.mine && !only && request.status != .shipped {
                 Text("You asked for this. We'll tell you here when it ships.").ya(13.5, .regular, .muted, line: 19).padding(.top, 10)
             }
             if detail?.canDelete == true { deleteSection(request) }

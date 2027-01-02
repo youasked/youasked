@@ -80,12 +80,18 @@ final class YAModel: ObservableObject {
     @Published var isPresented = false
     @Published var nudgeSettings: NudgeSettings?
     @Published var nudgeVisible = false
+    /// They're writing what they see on the "Is it working now?" card, so the floating button makes room.
+    @Published var answering = false
 
     private var appKey = ""
     private var apiURL = defaultAPIURL
     private var user: YouAskedUser?
     private var signature: String?
+    /// Questions they've answered or put off with "I haven't updated yet". Forgotten when the app starts again,
+    /// which is when an update is in.
+    private var settled = Set<String>()
     var demoShowsNews = true
+    var demoOptions: DemoOptions = []
     private(set) var demo = false
     private var demoName: String?
     private var configured = false
@@ -96,6 +102,9 @@ final class YAModel: ObservableObject {
 
     var appName: String { appNameOverride ?? demoName ?? config?.app.name ?? "us" }
     var unseen: [Notice] { config?.unseen ?? [] }
+    /// Only the team reads what people write.
+    var only: Bool { config?.isPrivate ?? false }
+    var say: Words { Words(only: only, app: appName) }
     var theme: (ColorScheme) -> Theme { { Theme.resolve(self.appearance, scheme: $0) } }
 
     // MARK: configuring
@@ -130,7 +139,7 @@ final class YAModel: ObservableObject {
 
     private func rebuildClient() {
         if demo {
-            client = DemoClient(appName: demoName ?? "Acme", showsNews: demoShowsNews) { [weak self] n in
+            client = DemoClient(appName: demoName ?? "Acme", showsNews: demoShowsNews, options: demoOptions) { [weak self] n in
                 Task { @MainActor in
                     guard let self, var c = self.config else { return }
                     c.unseen.append(n)
@@ -146,10 +155,6 @@ final class YAModel: ObservableObject {
         demo ? nil : "youasked:whats-new:\(appKey):\(user?.id ?? "anon")"
     }
 
-    private static func covered(_ news: WhatsNew?, _ n: Notice) -> Bool {
-        n.kind == "shipped" && (news?.items.contains { $0.id == n.requestId } ?? false)
-    }
-
     /// Loads the config once; later calls do nothing until `reload()`.
     func ensureLoaded() {
         guard configured, config == nil, loadTask == nil, !disabled else { return }
@@ -163,18 +168,20 @@ final class YAModel: ObservableObject {
         let client = self.client
         loadTask = Task { [weak self] in
             do {
-                let c = try await client.config()
+                let loaded = try await client.config()
                 guard let self, !Task.isCancelled else { return }
+                var c = loaded
+                c.unseen.removeAll { self.settled.contains($0.id) }
                 // Only what shipped after the last time they were shown the list, even if the server missed the news.
                 let seenAt = self.whatsNewKey.map { UserDefaults.standard.double(forKey: $0) } ?? 0
                 let items = c.whatsNew?.items.filter { $0.shippedAt > seenAt } ?? []
                 var news: WhatsNew?
-                if var w = c.whatsNew, !items.isEmpty { w.items = items; news = w }
+                if var w = c.whatsNew, !items.isEmpty { w.items = items; news = Ask.withoutAsked(w, loaded.unseen) }
                 self.disabled = false
                 self.config = c
                 self.whatsNew = news
                 // A toast on first load, unless a notice that isn't already part of the list is waiting.
-                self.whatsNewToast = news != nil && !c.unseen.contains { !Self.covered(news, $0) }
+                self.whatsNewToast = news != nil && !c.unseen.contains { !Ask.covered(news, $0) }
                 self.nudgeSettings = NudgeLogic.resolve(server: c.nudge, option: self.nudgeOption)
                 self.beginNudgeVisit()
             } catch let e as YouAskedError where e.code == "test_mode" {
@@ -230,6 +237,23 @@ final class YAModel: ObservableObject {
         Task { try? await client.seen(ids) }
     }
 
+    /// "Is it working now?" about this notice, ready to be shown.
+    func question(_ n: Notice) -> AskModel {
+        AskModel(notice: n, client: client, onDone: { [weak self] in self?.answered(n) }, onLater: { [weak self] in self?.askLater(n) })
+    }
+
+    /// They answered "Is it working now?" (or closed it), so nothing else about that request is news.
+    func answered(_ n: Notice) {
+        settled.insert(n.id)
+        markSeen(Ask.aboutSame(unseen, n))
+    }
+
+    /// "I haven't updated yet": the server keeps the question, and it's asked again when the app next starts.
+    func askLater(_ n: Notice) {
+        settled.insert(n.id)
+        config?.unseen.removeAll { $0.id == n.id }
+    }
+
     func dismissWhatsNew() {
         whatsNew = nil
         whatsNewToast = false
@@ -238,11 +262,8 @@ final class YAModel: ObservableObject {
         Task { try? await client.whatsNewSeen() }
     }
 
-    /// The card to show floating over the app, if any: "it's live" first, then a reply.
-    var toastNotice: Notice? {
-        let standing = unseen.filter { !Self.covered(whatsNew, $0) }
-        return standing.first { $0.kind == "shipped" } ?? standing.first { $0.kind == "reply" }
-    }
+    /// The card to show floating over the app, if any: a question first, then "it's live", then a reply.
+    var toastNotice: Notice? { Ask.first(unseen, news: whatsNew) }
 
     // MARK: nudge
 

@@ -195,7 +195,7 @@ YouAsked.nudge = .custom(NudgeSettings(everyDays: 3, activeSeconds: 20, skipVisi
 
 ## When something ships
 
-When a request someone asked for or voted on ships, they get a card the next time the app opens ("You asked for this. It's live."), with a haptic, and a "what's new" bubble at the top of the sheet. Replies from your team show up the same way. Ship from a commit: `closes YA-12` on your default branch marks request YA-12 shipped and tells everyone who asked.
+When a request someone asked for or voted on ships, they get a card the next time the app opens ("You asked for this. It's live."), with a haptic, and a "what's new" bubble at the top of the sheet. If it was something broken, the card asks "Is it working now?" instead, and a no comes back to you with what they see. Replies from your team show up the same way. Ship from a commit: `closes YA-12` on your default branch marks request YA-12 shipped and tells everyone who asked.
 
 ## Test mode
 
