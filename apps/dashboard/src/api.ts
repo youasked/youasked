@@ -35,6 +35,8 @@ export type Req = {
   /** The person wrote last and the team hasn't marked it done. */
   needsReply?: boolean;
   closedAt?: number | null;
+  /** They said the last fix didn't work for them. */
+  stuck?: boolean;
   /** The request this conversation is filed under, and how many are filed under this one. */
   linkedTo?: string | null;
   linkedCount?: number;

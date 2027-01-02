@@ -301,7 +301,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
   const chatting = thread.length > 0;
   const openRequest = (id: string) => setRoute({ view: "detail", id, from: "home" });
   const asking = route.topic && route.placeholder ? route.topic : null;
-  const placeholder = route.placeholder ?? "Ask for a feature…";
+  const placeholder = route.placeholder ?? "An idea, or what's not working…";
   const yours = news?.items.find((i) => i.mine);
   // Shipped notices for things already listed in the "what's new" bubble would just say it twice.
   const listed = new Set(news?.items.map((i) => i.id));
@@ -313,7 +313,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
       <Header
         leading={<AppAvatar icon={appIcon} />}
         title={appName}
-        subtitle="Ideas, votes and what's new"
+        subtitle="Ideas, problems and what's new"
         onClose={onClose}
       />
       <ScrollView
@@ -326,7 +326,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
       >
         <Bubble>
           <T style={s.bubbleText}>
-            {asking ? `Let's talk about ${asking}. What's missing, or what bugs you?` : (greeting ?? `Hey! What would make ${appName} better for you?`)}
+            {asking ? `Let's talk about ${asking}. What's missing, or what bugs you?` : (greeting ?? `Hey! Got an idea for ${appName}, or something not working? Tell us here.`)}
           </T>
         </Bubble>
         {news && (
@@ -432,7 +432,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
           ) : t.kind === "posted" ? (
             <Bubble key={i}>
               <T style={s.bubbleText}>
-                Got it. <T style={s.bold}>{t.request.title}</T> is on the board, and we'll tell you right here when it ships.
+                Got it. <T style={s.bold}>{t.request.title}</T> is on the board, where others can see it too. We'll tell you right here when there's news.
               </T>
               <Tap onPress={() => openRequest(t.request.id)}>
                 <T style={s.bubbleLink}>View request</T>
@@ -493,7 +493,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
             onContentSizeChange={(e) => setInputH(e.nativeEvent.contentSize.height)}
             placeholder={placeholder}
             placeholderTextColor={theme.muted}
-            accessibilityLabel={asking ? placeholder : "Ask for a feature"}
+            accessibilityLabel={asking ? placeholder : "Tell us an idea or a problem"}
             maxLength={2000}
             textAlignVertical="center"
             selectionColor={theme.accent}

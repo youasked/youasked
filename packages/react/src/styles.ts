@@ -22,7 +22,8 @@ font-family:var(--ya-font,inherit);color:var(--_fg);font-size:15px;line-height:1
 .ya-scope :focus-visible{outline:2px solid var(--_accent);outline-offset:2px}
 .ya-scope :where(svg){display:block;flex:none}
 .ya-inline{display:block}
-.ya-overlay[hidden]{display:none}
+/* A page's own "input{display:block;width:100%}" would bring our hidden file picker back and push the text box out. */
+.ya-scope [hidden],.ya-overlay[hidden]{display:none!important}
 span.ya-inline{display:inline-block}
 
 /* ---------- overlay: bottom sheet on phones */

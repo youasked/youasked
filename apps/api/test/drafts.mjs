@@ -160,6 +160,7 @@ const fixPrompt = (await fixApp.api("POST", `/requests/${crash.id}/build`, {})).
 ok(fixPrompt.bug === true && /^# Fix YA-\d+\n/.test(fixPrompt.prompt) && fixPrompt.prompt.includes(DRAFT.cause) && DRAFT.files.every((f) => fixPrompt.prompt.includes(f)), "the prompt for a bug says fix, with the cause and files the agent found", fixPrompt.prompt);
 ok(!/\b(closes|fixes) YA-\d/i.test(fixPrompt.prompt) && fixPrompt.prompt.includes(`(YA-${crash.number})`), "and names the request in the commit without telling anyone by itself");
 ok(fixPrompt.prompt.split("```user-content").slice(1).some((b) => b.split("```")[0].includes(DRAFT.cause)), "the cause sits in a data block too");
+ok((await fixApp.api("GET", `/requests/${crash.id}`)).body.fix === null, "before a fix is live there's nothing to say about it");
 await fixApp.api("PATCH", `/requests/${crash.id}`, { status: "shipped", shipNote: "Zooming works again." });
 const notices = async (who) => (await who("GET", "/config")).body.unseen;
 let nt = (await notices(eve)).find((n) => n.kind === "shipped");
@@ -171,6 +172,7 @@ ok(nt?.ask === true, "someone who reported a problem is asked if the fix worked"
   ok((await notices(sam)).find((n) => n.requestId === direct.id || n.request?.id === direct.id || n.kind === "shipped")?.ask === true, "a fix made without a draft asks too", JSON.stringify(await notices(sam)));
   res = await sam("POST", `/requests/${direct.id}/outcome`, { working: true });
   ok(res.status === 200 && !(await notices(sam)).some((n) => n.kind === "shipped"), "and a yes settles it", JSON.stringify(res.body));
+  ok((await fixApp.api("GET", `/requests/${direct.id}`)).body.fix?.working === 1, "and the team sees that it's working for them");
 }
 ok((await sam("POST", `/requests/${crash.id}/outcome`, { working: false })).status === 400, "someone who never asked can't answer for them");
 res = await eve("POST", `/requests/${crash.id}/outcome`, { working: false, note: "It still closes on the third zoom" });

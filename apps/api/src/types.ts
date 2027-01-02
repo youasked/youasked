@@ -158,6 +158,8 @@ export type RequestRow = {
   private?: number;
   /** The request this private conversation is filed under. It follows that request's status. */
   linked_to?: string | null;
+  /** 1 when it was broken, rather than something they wanted. Once it's live, they're asked if it works. */
+  bug?: number;
   /** When the person last answered "Still stuck" about a fix. The same time as the message it left. */
   stuck_at?: number | null;
   /** When that fix went out. */

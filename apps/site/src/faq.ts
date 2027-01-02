@@ -47,7 +47,13 @@ const NO_PER_USER: Faq = {
   a: "No. Plans are flat. End users, voters and requests are unlimited on every plan. Team members are capped per plan so the price stays predictable.",
 };
 
+const PROBLEMS: Faq = {
+  q: "Can people tell me what’s broken too?",
+  a: "Yes. They write what went wrong, mark the spot on a screenshot and read your answer in your app. Once it’s fixed, your web app can ask them “Is it working now?”, and a no comes back to you. Other users can see what they wrote unless you turn on Private mode. It doesn’t collect crashes or error logs.",
+};
+
 export const LANDING_FAQ: Faq[] = [
+  PROBLEMS,
   BUILD_IT,
   {
     q: "Can a request make an AI change my code?",

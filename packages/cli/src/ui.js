@@ -117,6 +117,11 @@ export function makePrompter({ yes }) {
         .split(/[\s,]+/)
         .map((n) => options[Number(n) - 1]?.key)
         .filter((k) => k !== undefined);
+      // "y" or a slip of the finger isn't "none": that would leave an app with no button, and nobody would say so.
+      if (!picked.length) {
+        say(`  ${yellow("!")} "${a}" isn't one of the numbers, so this adds the ${green("●")} one: ${options.filter((o) => defaults.includes(o.key)).map((o) => o.label.toLowerCase()).join(", ")}. For none, answer 0.`);
+        return defaults;
+      }
       return /** @type {K[]} */ (picked);
     },
     close() {

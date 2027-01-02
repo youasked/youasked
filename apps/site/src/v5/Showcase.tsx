@@ -116,7 +116,7 @@ export function Showcase() {
 
 /* ------------------------------------------------------------------ pieces */
 
-function SheetHead({ title = "Feature requests", sub = "Ideas, votes and what’s new" }: { title?: string; sub?: string }) {
+function SheetHead({ title = "Feature requests", sub = "Ideas, problems and what’s new" }: { title?: string; sub?: string }) {
   return (
     <div className="sc-head">
       <b>{title}</b>
@@ -177,7 +177,7 @@ function Ask({ t }: { t: number }) {
         </div>
       </div>
       <div className={text ? "sc-input typing" : "sc-input"}>
-        <span className={text ? "" : "sc-placeholder"}>{text || "Ask for a feature…"}</span>
+        <span className={text ? "" : "sc-placeholder"}>{text || "An idea, or what’s not working…"}</span>
         {!voted && text.length < TYPED.length && <i className="sc-caret" />}
         <span className="sc-send" />
       </div>

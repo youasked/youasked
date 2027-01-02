@@ -7,7 +7,7 @@ Feature requests that live inside your app, reach you on your phone, and tell ev
 Paste this into Claude Code, Codex or Cursor:
 
 ```
-Add YouAsked to this app so people can ask for features, vote, and hear when what they asked for ships.
+Add YouAsked to this app so people can ask for features, tell me what's broken, vote, and hear when it's live.
 
 Read https://youasked.dev/install and follow it from start to finish:
 1. Before changing anything, work out the platforms (web, iPhone, Android, Expo or React Native) and how the app is laid out.

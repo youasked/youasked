@@ -23,7 +23,7 @@ On a website without React, the same entry points are [custom elements](/docs/we
 
 | Component | Options (defaults) |
 |---|---|
-| `AskBar` | `placeholder` ("Ask for a feature…") |
+| `AskBar` | `placeholder` ("An idea, or what's not working…") |
 | `FeatureCard` | `heading` ("Shape what's next"), `description` ("Vote on ideas or suggest your own"), `limit` (3) |
 | `RequestButton` | `variant` (`pill`, `icon` or `row`; default `pill`), `label` ("Request a feature"), `sublabel` ("Vote on what we build next", shown by `row`) |
 | `AskAbout` | `topic` (required), `prompt` ("Want more from charts?") |

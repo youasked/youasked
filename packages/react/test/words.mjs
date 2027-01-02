@@ -335,6 +335,16 @@ try {
     ok((await gap()) <= 2, `opens at the newest message at ${w}x${h}, once pictures have loaded`, `${await gap()} px left`);
   }
   ok(await ev(`const b=[...document.querySelectorAll(".ya-bubble")].at(-1); return !!(b.querySelector(".ya-rich").compareDocumentPosition(b.querySelector(".ya-pics")) & 4)`), "words come before pictures");
+  // A page with the plain "every input is a wide block" rule most small sites have.
+  await size(375, 740);
+  await ev(`const s=document.createElement("style"); s.id="theirs"; s.textContent="input,textarea{display:block;width:100%;padding:12px;margin-top:6px}"; document.head.append(s)`);
+  await start(convo);
+  await open(`{requestId:"1"}`);
+  await sleep(400);
+  const bar = await ev(`const b=document.querySelector(".ya-replybar"); return {file:b.querySelector("input[type=file]").getClientRects().length, text:Math.round(b.querySelector("textarea").getBoundingClientRect().width)}`);
+  ok(bar.file === 0 && bar.text > 180, "the page's own input styles don't push the text box out of a reply", JSON.stringify(bar));
+  await shot("their-input-styles");
+  await ev(`document.getElementById("theirs").remove()`);
   // One picture keeps its own shape: no empty strip under a wide one, and a tall one stops before it fills the screen.
   for (const [name, w, h] of [["wide", 1600, 900], ["very wide", 1200, 200], ["square", 600, 600], ["tall", 390, 844]]) {
     for (const width of [375, 1280]) {

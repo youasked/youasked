@@ -696,6 +696,7 @@ admin.get("/requests/:id", async (c) => {
     .all();
   const files = await attachmentsFor(c.env.DB, [r.id], new URL(c.req.url).origin);
   const conv = (await c.env.DB.prepare(`SELECT r.*, ${LAST_MESSAGE_SQL} FROM requests r WHERE r.id = ?`).bind(r.id).first<RequestRow & LastMessageCols>())!;
+  const working = (await c.env.DB.prepare("SELECT COUNT(*) AS n FROM outcomes WHERE request_id = ? AND answer = 'working'").bind(r.id).first<{ n: number }>())?.n ?? 0;
   const author = await c.env.DB.prepare(
     `SELECT u.id, u.email, u.name, u.is_anon, u.external_id,
             (SELECT COUNT(*) FROM requests x WHERE x.author_id = u.id AND x.status != 'merged') AS conversations
@@ -711,6 +712,8 @@ admin.get("/requests/:id", async (c) => {
     earlyAccess: early,
     author: author ? { id: author.id, email: author.email, name: author.name, anonymous: Boolean(author.is_anon), appUserId: appUserId(author.external_id), conversations: author.conversations } : null,
     linked: await linkedFor(c.env.DB, c.get("app").id, r),
+    // Something that was broken: how many people answered "Working now" since the fix went out.
+    fix: r.status === "shipped" && (r.bug || working) ? { working } : null,
     // BCC this on a reply sent from your own mailbox and it's saved here (inbox.ts logTeamReply)
     logAddress: c.get("app").email_inbox ? logAddress(c.env, c.get("app"), r.number) : null,
   });

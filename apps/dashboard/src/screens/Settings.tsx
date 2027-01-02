@@ -112,8 +112,8 @@ export function Settings({ app }: { app: WorkspaceApp }) {
           </Row>
 
           <h2 className="group">Who can ask</h2>
-          <Row title="Require signed users" hint="Only people your app signs in can ask and vote. Your server signs each user with the secret key.">
-            <Switch label="Require signed users" checked={d.requireSignature} onChange={(v) => patch({ requireSignature: v }, v ? "Only signed users can ask now" : "Anyone can ask now")} />
+          <Row title="Check signed-in people" hint="No sign-in in your app? Leave this on, it changes nothing: everyone can still ask and vote. If your app says who someone is, your server has to sign it, so nobody can pretend to be someone else.">
+            <Switch label="Check signed-in people" checked={d.requireSignature} onChange={(v) => patch({ requireSignature: v }, v ? "Signed-in people are checked now" : "Signed-in people aren't checked now")} />
           </Row>
           <Row title="Allowed origins" hint="Websites that may use your publishable key, one per line. Leave empty to allow any website." stack>
             <textarea className="input mono" rows={3} placeholder={"https://acme.app\nhttps://staging.acme.app"} aria-label="Allowed origins" value={origins} onChange={(e) => setOrigins(e.target.value)} />

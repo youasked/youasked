@@ -75,13 +75,14 @@ function snapshot(dir) {
 /**
  * Runs `youasked …`. stdin stays open and silent when `open` is set, as some agents leave it. `tap` plays the person in
  * the browser: it gets the link the command would open, and what it returns goes back to the command.
- * @param {{ open?: boolean, env?: Record<string, string>, tap?: (link: URL) => Record<string, string> }} [o]
+ * @param {{ open?: boolean, input?: string, env?: Record<string, string>, tap?: (link: URL) => Record<string, string> }} [o]
  */
-function run(cwd, args, { open = false, env: more = {}, tap } = {}) {
+function run(cwd, args, { open = false, input, env: more = {}, tap } = {}) {
   calls = [];
   return new Promise((resolve) => {
     const env = { ...process.env, XDG_CONFIG_HOME: path.join(root, "home"), CI: "", SSH_CONNECTION: "", DISPLAY: ":0", YOUASKED_NO_BROWSER: "1", YOUASKED_API_URL: api, NO_COLOR: "1", ...more };
-    const p = spawn(process.execPath, [BIN, ...args], { cwd, env, stdio: [open ? "pipe" : "ignore", "pipe", "pipe"] });
+    const p = spawn(process.execPath, [BIN, ...args], { cwd, env, stdio: [open || input ? "pipe" : "ignore", "pipe", "pipe"] });
+    if (input) p.stdin?.end(input);
     let out = "";
     /** @type {Response | undefined} */
     let landed;
@@ -124,6 +125,22 @@ const next = (extra = {}, deps = {}) => ({
   "app/layout.tsx": LAYOUT,
   "app/globals.css": "",
   ...extra,
+});
+
+test("an answer that isn't a number keeps the button, and says so", async () => {
+  const expo = () => ({ "package.json": { name: "stretchy", dependencies: { expo: "58.0.0", "react-native": "0.88.2" } }, "tsconfig.json": "{}", "App.tsx": "export default function App() {\n  return <Home />;\n}\n" });
+  const wrapper = (/** @type {string} */ dir) => fs.readFileSync(path.join(dir, "components/FeatureRequests.tsx"), "utf8");
+  for (const [name, answer, trigger, says] of [
+    ["expo-y", "y", "floating", /"y" isn't one of the numbers, so this adds the ● one: floating launcher/],
+    ["expo-none", "0", "none", /There's no button in the corner, as you chose/],
+  ]) {
+    const dir = project(name, expo());
+    const { code, out } = await run(dir, ["init", "--no-install"], { input: `Stretchy\n${answer}\ny\n` });
+    assert.equal(code, 0, out);
+    assert.match(out, says);
+    assert.ok(wrapper(dir).includes(`trigger="${trigger}"`), wrapper(dir));
+    assert.equal(/tap the round button/.test(out), trigger === "floating", out);
+  }
 });
 
 test("a dry run sends nothing and changes nothing, and says what it would do", async () => {

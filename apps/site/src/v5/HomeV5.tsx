@@ -54,7 +54,7 @@ function Hero() {
           inside your app
         </h1>
         <p className="h5-lede">
-          <span>Your users post ideas and vote.</span> <span>When you ship one, your app tells them.</span>
+          <span>Your users post ideas, vote, and tell you what’s broken.</span> <span>When it’s live or fixed, your app tells them.</span>
         </p>
         <div className="h5-cta">
           <a className="pill pill-primary" href={START_URL}>

@@ -27,7 +27,7 @@ Errors are JSON with an `error` code, and sometimes a `message` you can show:
 | 400 | `bad_user_header` | `x-youasked-user` isn't base64url JSON. |
 | 400 | `bad_user_id` | The user id is missing, empty, longer than 200 characters, or not a string or number. |
 | 401 | `bad_signature` | `x-youasked-sig` doesn't match the user id (or id and email). |
-| 401 | `signature_required` | The app requires signed users and no signature was sent. |
+| 401 | `signature_required` | A user id came without its signature. People without an id (anonymous) never get this. |
 | 401 | `identity_required` | The route needs a person (signed in or anonymous device id) and none was sent. |
 | 404 | `not_found` | Unknown id, or not visible to this person. |
 | 422 | `looks_like_spam` | The text was judged spam. Has a `message`. |
@@ -60,7 +60,7 @@ How the API treats a user:
 
 - A valid signature over the id: accepted. If the signature also covers the email, the email is kept; otherwise it is dropped.
 - A signature that doesn't match: `401 bad_signature`.
-- No signature: accepted as unsigned, unless **Require signed users** is on for the app (`requireSignature`), which gives `401 signature_required`. Turn it on once your server signs every user.
+- A user id without a signature: `401 signature_required`. That's **Check signed-in people** in Settings (`requireSignature`), which is on for a new app. Turn it off to accept unsigned ids. Anonymous people are never refused.
 - `x-youasked-user` wins over `x-youasked-anon`.
 
 Development clients without an `Origin` header (React Native, iOS and Android debug builds) also send `x-youasked-dev: 1`, which test mode allows.
@@ -146,7 +146,7 @@ No test mode applies here. The [MCP server](/mcp) and the CLI use these routes t
 | Field | Type | Notes |
 |---|---|---|
 | `name` | string | Up to 60. Empty gives `400 name_required`. |
-| `requireSignature` | boolean | Refuse unsigned users (`401 signature_required`). |
+| `requireSignature` | boolean | Refuse a user id without a signature (`401 signature_required`). On for a new app. Anonymous people can always write in. |
 | `allowedOrigins` | string[] or null | Up to 20 exact origins like `https://acme.app`. `null` allows any website. An empty array blocks every browser origin. |
 | `moderation` | `"off"` or `"approve"` | Hold new requests as `pending` until you approve them. |
 | `slug`, `publicBoard`, `description` | string, boolean, string | The [public board](/docs/public-board). Slugs are 3 to 40 of `a-z 0-9 -`. Errors: `bad_slug`, `slug_reserved`, `slug_required`, `409 slug_taken`. |
@@ -162,7 +162,7 @@ No test mode applies here. The [MCP server](/mcp) and the CLI use these routes t
 |---|---|
 | `GET /v1/admin/requests` | Every request except merged ones, up to 500, with author, voters count, last message and `needsReply`. `status=all` includes merged; `status=<one>` filters. |
 | `GET /v1/admin/requests/:id` | One request with comments, voters (up to 200), early-access list, author and linked conversations. |
-| `PATCH /v1/admin/requests/:id` | `{ status?, title?, body?, shipNote?, private? }`. Setting `status` to `shipped` tells everyone who asked, once. Returns `{ request, notified, told }`. |
+| `PATCH /v1/admin/requests/:id` | `{ status?, title?, body?, shipNote?, private?, bug? }`. Setting `status` to `shipped` tells everyone who asked, once. Add `bug: true` for something that was broken: web apps then ask them "Is it working now?". Returns `{ request, notified, told }`. |
 | `DELETE /v1/admin/requests/:id` | Delete a request with its votes, comments and uploads. |
 | `POST /v1/admin/requests/:id/comments` | Reply as your team. JSON `{ body?, attachments?, everyone?, as? }`, or multipart with up to 4 `images`. The person is told in the app, by email if their email was signed, and by a [webhook](/docs/webhooks). |
 | `PATCH /v1/admin/requests/:id/comments/:commentId` | Edit a team reply: `{ body }`. Nobody is told again. |

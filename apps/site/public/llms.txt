@@ -83,6 +83,6 @@ Each page covers setup, where the button goes, signing people in, and the questi
 ## Who it is not for, and limits
 - The free plan covers one live app and one team member. More apps, removing the "Feedback by YouAsked" line, AI-written build prompts and the email inbox need a paid plan (14-day money-back guarantee).
 - Plain upvotes only: no revenue weighting, no prioritisation scoring.
-- Not a support desk, bug tracker or analytics tool. Private mode turns the widget into private conversations with the team, but there is no ticketing, SLA or knowledge base.
+- People can report problems as well as ideas, and web apps can ask them "Is it working now?" after a fix. It doesn't collect crashes, error logs or analytics. Private mode turns the widget into private conversations with the team, but there is no ticketing, SLA or knowledge base.
 - The message from you (your name, photo and intro) is on the web SDKs only. The occasional prompt to ask is on web, iOS and Android, not React Native. Every SDK has the same requests, voting, comments, replies and ship notices.
 - The server is source-available (FSL-1.1-MIT), not OSI open source. Self-hosting is for your own apps, not a competing hosted service.

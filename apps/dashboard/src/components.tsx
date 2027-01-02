@@ -46,15 +46,27 @@ export function StatusPopover({ current, onPick, onClose }: { current: Status; o
   return narrow ? createPortal(<div className="scrim sheet-scrim status-scrim">{menu}</div>, document.body) : menu;
 }
 
-/** "Mark shipped" asks for an optional note, which goes to everyone who asked. */
+/** Only the web widget asks "Is it working now?" so far. True when they wrote from an app that can't. */
+export function appCantAsk(r: Req) {
+  const from = r.context?.client;
+  return Boolean(from?.platform && (from.platform !== "web" || from.sdk?.startsWith("react-native")));
+}
+
+/**
+ * "Mark shipped" asks for an optional note, which goes to everyone who asked. For something that was broken it can also
+ * have the app ask them "Is it working now?" (only the web widget asks so far).
+ */
 export function ShipDialog({ appId, request, onClose, onDone }: { appId: string; request: Req; onClose: () => void; onDone: (r: Req) => void }) {
   const [note, setNote] = useState(request.shipNote ?? "");
+  // They already told us once that a fix didn't work, so ask again.
+  const [fixed, setFixed] = useState(Boolean(request.stuck));
   const [busy, setBusy] = useState(false);
   const fail = useFail();
+  const cantAsk = appCantAsk(request);
   const ship = async () => {
     setBusy(true);
     try {
-      const res = await appApi<{ request: Req }>(appId, `/requests/${request.id}`, { method: "PATCH", body: { status: "shipped", shipNote: note.trim() || null } });
+      const res = await appApi<{ request: Req }>(appId, `/requests/${request.id}`, { method: "PATCH", body: { status: "shipped", shipNote: note.trim() || null, ...(fixed ? { bug: true } : {}) } });
       onDone({ ...request, ...res.request });
     } catch (e) {
       fail(e);
@@ -65,6 +77,13 @@ export function ShipDialog({ appId, request, onClose, onDone }: { appId: string;
     <Dialog title={`Mark YA-${request.number} as shipped`} onClose={onClose}>
       <p className="muted">Everyone who asked for "{request.title}" is told it's live{request.votes > 1 ? ` (${request.votes} people)` : ""}. Add a line about what they'll find.</p>
       <textarea className="input" rows={3} autoFocus maxLength={500} placeholder="Optional. For example: it's in Settings, under Appearance." value={note} onChange={(e) => setNote(e.target.value)} />
+      <label className="check">
+        <input type="checkbox" checked={fixed} onChange={(e) => setFixed(e.target.checked)} />
+        <span>
+          <b>It was broken. Ask them “Is it working now?”</b>
+          <small className="muted">{fixed && cantAsk ? "The app they wrote from can't ask yet, so there they only see that it's live." : "If they say no, it comes back to you with what they see."}</small>
+        </span>
+      </label>
       <div className="dialog-actions">
         <Button kind="quiet" onClick={onClose}>Cancel</Button>
         <Button kind="primary" busy={busy} onClick={ship}>

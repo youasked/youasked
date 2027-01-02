@@ -11,7 +11,7 @@ import { AppAvatar, Badge, Button, RequestRow, Skeleton, T, Tap, useLoad } from 
 type Common = { style?: StyleProp<ViewStyle> };
 
 /** A chat-style input bar. Tapping it opens the composer. Good at the top of a home screen or under an empty state. */
-export function AskBar({ placeholder = "Ask for a feature…", style }: Common & { placeholder?: string }) {
+export function AskBar({ placeholder = "An idea, or what's not working…", style }: Common & { placeholder?: string }) {
   const { open, appIcon, unseenCount, styles: s, theme, disabled } = useInternal();
   if (disabled) return null;
   return (

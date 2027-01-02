@@ -12,7 +12,7 @@ export const MCP_CMD = "claude mcp add --transport http youasked https://api.you
 /** The npm package, for people who would rather use a key. ASCII placeholder: a "…" in a header is an unreadable crash. */
 export const MCP_LOCAL_CMD = "claude mcp add youasked -e YOUASKED_SECRET_KEY=ya_sec_your_key -- npx -y @youasked/mcp";
 
-export const AGENT_PROMPT = `Add YouAsked to this app so people can ask for features, vote, and hear when what they asked for ships.
+export const AGENT_PROMPT = `Add YouAsked to this app so people can ask for features, tell me what's broken, vote, and hear when it's live.
 
 Read ${SITE}/install and follow it from start to finish:
 1. Before changing anything, work out the platforms (web, iPhone, Android, Expo or React Native) and how the app is laid out.

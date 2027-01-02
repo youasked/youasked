@@ -85,6 +85,8 @@ export async function init({ flags, cwd }) {
   /** @type {string[]} */
   const manual = [];
   let signed = false;
+  let corner = true; // does this put a button in the corner?
+  let entryless = false; // or nothing at all to tap?
   let packaged = false; // is the Swift package in the Xcode project?
 
   try {
@@ -285,7 +287,8 @@ export async function init({ flags, cwd }) {
         ["floating"],
       );
       next("Code");
-      const floating = entries.includes("floating");
+      const floating = (corner = entries.includes("floating"));
+      entryless = !entries.length;
       addExpoProvider(project, { ...how, floating, look });
       const rnSnippets = {
         settings: { import: "RequestButton", jsx: '<RequestButton variant="row" />', what: "settings row" },
@@ -319,6 +322,8 @@ export async function init({ flags, cwd }) {
         ],
         ["floating"],
       );
+      corner = entries.includes("floating");
+      entryless = !entries.length;
       say(`  ${entries.length ? "Adding: " + entries.map((e) => ({ floating: "floating launcher", askbar: "ask bar", card: "feature card", settings: "settings row", page: "embedded page" })[e]).join(", ") : "No entry points. Just the provider, so you can use useYouAsked().open()."}`);
       // Packed into an app, there's no server of its own to sign anybody on.
       const nextish = !project.open && (project.kind === "next-app" || project.kind === "next-pages");
@@ -398,7 +403,9 @@ export async function init({ flags, cwd }) {
     let count = 0;
     const then = (/** @type {string} */ what) => say(`  ${++count}. ${what}`);
     then(
-      project.kind === "expo"
+      !corner
+        ? `Start the app. There's no button in the corner, as you chose, so ${entryless ? `open it from your own code: ${cyan("useYouAsked().open()")}` : "open it from where you put the piece above"}. Ask for something (it counts as your vote).`
+        : project.kind === "expo"
         ? `Start the app (${cyan("npx expo start")}) and tap the round button in the corner. Ask for something (it counts as your vote). Expo Go and development builds are its test mode.`
         : native
           ? "Run a debug build (it's in test mode) and tap the bubble in the corner. Add a request (it counts as your vote)."
