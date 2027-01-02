@@ -116,6 +116,7 @@ final class YAModel: ObservableObject {
         self.demoName = demo ? (appName ?? "Acme") : nil
         if let appName { appNameOverride = appName }
         configured = true
+        config = nil  // the settings of another app say nothing about this one
         rebuildClient()
         if observer == nil {
             observer = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in

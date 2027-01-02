@@ -69,6 +69,7 @@ Each page covers setup, where the button goes, signing people in, and the questi
 ## What it does
 - Entry points: `<AskBar />`, `<FeatureCard />`, `<RequestButton variant="pill|icon|row" />`, a floating launcher (`trigger="floating"`), `<FeatureBoard />` for a whole page, and `useYouAsked().open({ view: "new", draft })` from any button.
 - A chat-style sheet: users write a request or a problem and get the answer in the same conversation. The developer chooses who can read it. Only them (new apps start here): each person sees only their own conversations. Everyone: people also see similar requests to vote on instead, and can vote and comment on any request on the board.
+- What the widget sends: what people write, with their votes and any pictures they add, the page they were on (websites only, without anything after ? or #), their device or browser and app version, a random ID for that device, and any ID, name or email the app passes. Where everyone can read, the text is also checked against existing requests as they type and isn't kept. Only the team sees the page and the device. More: https://youasked.dev/privacy
 - The team gets each request in Telegram (with buttons), Slack or Discord, and replies reach the requester in the app.
 - Requests have numbers (YA-12). "closes YA-12" in a commit or merged pull request marks it shipped and tells everyone who asked.
 - Agents can set an app up, and list, read, reply to and ship its requests, through the MCP server.

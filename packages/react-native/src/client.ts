@@ -17,7 +17,8 @@ export type FeatureRequest = {
   shipNote: string | null;
   shippedAt: number | null;
   /** Where it was asked from: the page path and/or a topic like "charts". */
-  context: { path?: string; topic?: string } | null;
+  /** The topic the app gave it. The page it was written on is for the app's team, so the server never sends it here. */
+  context: { topic?: string } | null;
   /** First name of the person who asked, when they opted in to being thanked and it has shipped. */
   creditName: string | null;
   createdAt: number;
@@ -170,7 +171,9 @@ export function createClient({ appKey, apiUrl, user, signature, getAnon }: Clien
         method: method ?? (body === undefined && !raw ? "GET" : "POST"),
         headers: h,
         body: (raw ?? (body === undefined ? undefined : JSON.stringify(body))) as never,
-      });
+        // In a browser (Expo web), send the site's name along and not the whole page address. Phones send neither.
+        referrerPolicy: "strict-origin",
+      } as RequestInit);
     } catch {
       throw new YouAskedError("network");
     }
@@ -186,8 +189,8 @@ export function createClient({ appKey, apiUrl, user, signature, getAnon }: Clien
     config: () => call<Config>("/config"),
     list: (sort: "top" | "new", status: "active" | "shipped" | "all") =>
       call<{ requests: FeatureRequest[] }>(`/requests?sort=${sort}&status=${status}`).then((d) => d.requests),
-    similar: (q: string) =>
-      call<{ requests: FeatureRequest[] }>(`/requests/similar?q=${encodeURIComponent(q)}`).then((d) => d.requests),
+    /** What someone is typing goes in the body, never in the address: addresses end up in logs. */
+    similar: (q: string) => call<{ requests: FeatureRequest[] }>("/requests/similar", { q }).then((d) => d.requests),
     get: (id: string) => call<RequestDetail>(`/requests/${encodeURIComponent(id)}`),
     create: (input: NewRequest) =>
       call<{ request: FeatureRequest; attachments?: Attachment[] }>("/requests", input).then((d) => ({

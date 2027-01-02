@@ -103,13 +103,55 @@ final class ClientTests: XCTestCase {
         do { _ = try await stubbed().mine(); XCTFail("should throw") } catch { XCTAssertEqual((error as? YouAskedError)?.code, "http_500") }
     }
 
-    func testDecodesListAndSendsQuery() async throws {
+    func testDecodesListAndSendsTheTextInTheBody() async throws {
         Stub.status = 200
         Stub.body = #"{"requests":[{"id":"a","number":3,"title":"T","body":"","status":"in_progress","votes":2,"comments":0,"shipNote":null,"shippedAt":null,"context":null,"creditName":null,"createdAt":1700000000000,"voted":true,"mine":false}]}"#
         let rows = try await stubbed().similar("dark mode & more")
         XCTAssertEqual(rows.first?.status, .inProgress)
         XCTAssertEqual(rows.first?.voted, true)
-        XCTAssertEqual(Stub.seen?.url?.query, "q=dark%20mode%20%26%20more")
+        XCTAssertEqual(Stub.seen?.httpMethod, "POST")
+        XCTAssertEqual(Stub.seen?.url?.absoluteString, "https://api.youasked.dev/v1/requests/similar")
+        XCTAssertEqual(try sentBody() as? [String: String], ["q": "dark mode & more"])
+    }
+
+    /// Addresses end up in logs. Nothing a person writes may be in one.
+    func testNothingWrittenGoesInAnAddress() async throws {
+        Stub.status = 200; Stub.body = "{}"
+        let c = stubbed(), words = "marmalade"
+        let calls: [() async throws -> Void] = [
+            { _ = try await c.similar(words) },
+            { _ = try await c.create(NewRequest(title: words, body: words, context: RequestContext(topic: words))) },
+            { _ = try await c.comment("r1", body: words) },
+            { try await c.outcome("r1", working: false, note: words) },
+        ]
+        for (i, call) in calls.enumerated() {
+            Stub.seen = nil
+            try? await call()  // the answer is empty on purpose, only what was sent matters
+            let url = try XCTUnwrap(Stub.seen?.url, "call \(i)")
+            XCTAssertFalse(url.absoluteString.contains(words), url.absoluteString)
+            XCTAssertNil(url.query, url.absoluteString)
+            XCTAssertTrue(try sentBody().description.contains(words), "call \(i)")
+        }
+    }
+
+    /// Looking things up while somebody writes sends their words before they press Send.
+    func testWhenTextMayBeLookedUp() {
+        let open = Config(app: .init(name: "Penny")), onlyYou = Config(app: .init(name: "Penny"), isPrivate: true)
+        XCTAssertNil(Similar.query("dark mode", config: onlyYou))
+        XCTAssertNil(Similar.query("dark mode", config: nil))  // the settings haven't arrived
+        XCTAssertEqual(Similar.query(" dark mode\n", config: open), "dark mode")
+        XCTAssertEqual(Similar.query("dark", config: open), "dark")
+        XCTAssertNil(Similar.query("dar ", config: open))
+    }
+
+    /// Settings from another app don't count as having arrived.
+    @MainActor func testSettingsStartOverForAnotherApp() async throws {
+        let m = YAModel.shared
+        m.configure(appKey: "", apiURL: defaultAPIURL, demo: true, appName: "Penny")
+        for _ in 0..<300 where m.config == nil { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertNotNil(Similar.query("dark mode", config: m.config))
+        m.configure(appKey: "", apiURL: defaultAPIURL, demo: true, appName: "Otter")
+        XCTAssertNil(Similar.query("dark mode", config: m.config))
     }
 
     func testCreateBodyOmitsNils() async throws {

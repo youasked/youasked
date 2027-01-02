@@ -57,8 +57,16 @@ export async function overLimit(db: D1Database, key: string, limit: number): Pro
     .prepare("INSERT INTO rate_limits (key, bucket, n) VALUES (?1, ?2, 1) ON CONFLICT (key, bucket) DO UPDATE SET n = n + 1 RETURNING n")
     .bind(key, bucket)
     .first<{ n: number }>();
-  if (Math.random() < 0.02) await db.prepare("DELETE FROM rate_limits WHERE bucket < ?").bind(bucket - 2).run();
   return (row?.n ?? 1) > limit;
+}
+
+/** Counts older than two hours, with the network addresses in them. Runs every ten minutes. The daily email caps count days, not hours. */
+export async function forgetCounts(db: D1Database): Promise<void> {
+  const t = Date.now();
+  await db
+    .prepare("DELETE FROM rate_limits WHERE (key NOT LIKE 'mail:%' AND bucket < ?1) OR (key LIKE 'mail:%' AND bucket < ?2)")
+    .bind(Math.floor(t / 3_600_000) - 2, Math.floor(t / 86_400_000) - 2)
+    .run();
 }
 
 /**
@@ -70,6 +78,17 @@ export async function limitIp(db: D1Database, headers: Headers, scope: string, p
   if (await overLimit(db, `${scope}:${ip}`, perHour)) {
     throw new HTTPException(429, { res: new Response(JSON.stringify({ error: "slow_down" }), { status: 429, headers: { "content-type": "application/json" } }) });
   }
+}
+
+const here = { hour: 0, calls: new Map<string, number>() };
+
+/** Like overLimit, but only counted in this server's memory, for calls that mustn't leave a row behind. */
+export function tooManyHere(key: string, perHour: number): boolean {
+  const hour = Math.floor(Date.now() / 3_600_000);
+  if (here.hour !== hour || here.calls.size > 5000) { here.hour = hour; here.calls.clear(); }
+  const n = (here.calls.get(key) ?? 0) + 1;
+  here.calls.set(key, n);
+  return n > perHour;
 }
 
 const LIMITS = { request: { ip: 30, device: 8 }, comment: { ip: 90, device: 25 } } as const;

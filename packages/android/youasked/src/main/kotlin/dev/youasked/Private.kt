@@ -21,6 +21,12 @@ import androidx.compose.ui.unit.dp
 // "Only you": an app where only the team reads what people write. Each person has their own conversations, like a
 // support chat inside the app, and nobody sees anyone else's requests or votes.
 
+/**
+ * Whether what someone is typing may be looked up among other people's requests. Not where only the team reads what
+ * people write, and not before the settings are in, because until then we don't know which kind of app this is.
+ */
+internal fun canLookUp(config: Config?): Boolean = config != null && !config.isPrivate
+
 // ---------------------------------------------------------------- words
 
 /** Everything that reads differently when only the team can see it. */

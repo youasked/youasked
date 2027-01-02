@@ -12,7 +12,8 @@ export type FeatureRequest = {
   shipNote: string | null;
   shippedAt: number | null;
   /** Where it was asked from: the page path and/or a topic like "charts". */
-  context: { path?: string; topic?: string } | null;
+  /** The topic the app gave it. The page it was written on is for the app's team, so the server never sends it here. */
+  context: { topic?: string } | null;
   /** Set when the team found this ask elsewhere ("reddit" or "appstore") and added it. */
   source?: string;
   sourceUrl?: string | null;
@@ -172,6 +173,8 @@ export function createClient({ appKey, apiUrl, user, signature, appVersion }: Cl
       method: method ?? (body === undefined && !raw ? "GET" : "POST"),
       headers: raw ? { ...headers(false), "content-type": raw.type } : headers(body !== undefined),
       body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
+      // Some sites tell browsers to send the whole page address along. We only want the site's name.
+      referrerPolicy: "strict-origin",
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new YouAskedError((data as { error?: string }).error ?? `http_${res.status}`, (data as { message?: string }).message);
@@ -182,8 +185,8 @@ export function createClient({ appKey, apiUrl, user, signature, appVersion }: Cl
     config: () => call<Config>("/config"),
     list: (sort: "top" | "new", status: "active" | "shipped" | "all") =>
       call<{ requests: FeatureRequest[] }>(`/requests?sort=${sort}&status=${status}`).then((d) => d.requests),
-    similar: (q: string) =>
-      call<{ requests: FeatureRequest[] }>(`/requests/similar?q=${encodeURIComponent(q)}`).then((d) => d.requests),
+    /** What someone is typing goes in the body, never in the address: addresses end up in logs. */
+    similar: (q: string) => call<{ requests: FeatureRequest[] }>("/requests/similar", { q }).then((d) => d.requests),
     get: (id: string) => call<RequestDetail>(`/requests/${encodeURIComponent(id)}`),
     create: (input: NewRequest) =>
       call<{ request: FeatureRequest; attachments?: Attachment[] }>("/requests", input).then((d) => ({

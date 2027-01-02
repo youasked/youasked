@@ -71,7 +71,7 @@ Development clients without an `Origin` header (React Native, iOS and Android de
 |---|---|
 | `GET /v1/config` | Bootstrap: app name, `mode` (`test` or `live`), nudge and persona settings, unseen replies and ship notices (up to 8), and what's new. |
 | `GET /v1/requests` | Up to 100 requests. `status`: `active` (default: open, planned, in progress), `all`, or one status. `sort`: `top` (default) or `new`. |
-| `GET /v1/requests/similar?q=` | Up to 4 existing requests like `q`, to catch duplicates while someone types. |
+| `POST /v1/requests/similar` | `{ "q": "…" }`: up to 4 existing requests like it, to catch duplicates while someone types. The text isn't stored or logged, and in private mode the answer is always empty. `GET` with `?q=` still works for older widgets; don't use it for new code, because addresses end up in logs. |
 | `GET /v1/requests/:id` | One request with its comments (up to 200), attachments and `canDelete`. A merged request answers `{ "redirect": "<id>" }`. |
 | `POST /v1/requests` | Create a request. Needs a person. Returns 201. |
 | `DELETE /v1/requests/:id` | The author takes back their request, while it is open and nobody else has voted or replied. `403 cant_delete` otherwise. |
@@ -90,7 +90,7 @@ Development clients without an `Origin` header (React Native, iOS and Android de
 | `title` | string | Required. 3 to 120 characters, or `400 title_too_short`. |
 | `body` | string | Optional, up to 2000. |
 | `attachments` | string[] | Up to 3 ids from `POST /v1/uploads`. |
-| `context` | object | `{ path?, topic?, meta? }`. `path` starts with `/` (query and hash are dropped); `topic` up to 60; `meta` up to 6 string or number values. |
+| `context` | object | `{ path?, topic?, meta? }`. `path` is the page, starts with `/` (everything from `?` or `#` is dropped) and is only ever shown to your team; `topic` up to 60; `meta` up to 6 string or number values. |
 | `credit` | boolean | "Credit me when it ships". Honoured for signed-in people with a name. |
 | `private` | boolean | A private conversation. Always true in [private mode](/docs/private-mode). |
 
@@ -111,7 +111,7 @@ A request object looks like this:
   "comments": 4,
   "shipNote": null,
   "shippedAt": null,
-  "context": { "path": "/settings", "topic": "appearance" },
+  "context": { "topic": "appearance" },
   "creditName": null,
   "createdAt": 1795504623000,
   "voted": true,

@@ -32,7 +32,7 @@ const ask = { id: "n2", kind: "shipped", requestId: "r1", title: "The total is w
 const reply = { id: "n1", kind: "reply", requestId: "r1", title: ask.title, shipNote: null, reply: "Thanks, fixing it now." };
 
 /** One phone: a page with the pretend API. `refuse` makes the first answer fail. */
-async function phone(name, { unseen = [reply, ask], whatsNew = null, scheme = "light", refuse = false, card = false, entries = false, own = null, only = own !== null, shipped = [], h = 844, w = 390 } = {}, steps) {
+async function phone(name, { unseen = [reply, ask], whatsNew = null, scheme = "light", refuse = false, card = false, entries = false, own = null, only = own !== null, slow = 0, shipped = [], h = 844, w = 390 } = {}, steps) {
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -41,10 +41,13 @@ async function phone(name, { unseen = [reply, ask], whatsNew = null, scheme = "l
     (given) => {
       const sent = (window.sent = []);
       let refuse = given.refuse;
+      const asked = (window.asked = []);
       const real = window.fetch;
       window.fetch = async (url, init = {}) => {
         if (!String(url).startsWith("https://api.test")) return real(url, init);
         const path = String(url).slice("https://api.test/v1".length);
+        asked.push([init.method ?? "GET", path, init.body ?? "", init.referrerPolicy]);
+        if (path === "/config" && given.slow) await new Promise((r) => setTimeout(r, given.slow));
         if (init.method === "POST") sent.push([path, JSON.parse(init.body ?? "{}")]);
         if (path.endsWith("/outcome") && refuse) {
           refuse = false;
@@ -54,7 +57,7 @@ async function phone(name, { unseen = [reply, ask], whatsNew = null, scheme = "l
         return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
       };
     },
-    { unseen, whatsNew, refuse, own, only, shipped },
+    { unseen, whatsNew, refuse, own, only, shipped, slow },
   );
   await page.goto(`http://127.0.0.1:${server.address().port}/?scheme=${scheme}${card ? "&card" : ""}${entries ? "&entries" : ""}`, { waitUntil: "load" });
   await sleep(1100);
@@ -87,7 +90,32 @@ const talks = [
 const SHARED = /Popular right now|No requests yet|Vote|vote|Request a feature|others can see|what others asked|Shape what's next/;
 const outcomes = async (it) => (await it.sent()).filter(([p]) => p.endsWith("/outcome"));
 
+/** Opens the sheet and writes something without sending it, then gives every call the app made. */
+const typing = async (it, wait = 800) => {
+  await it.page.evaluate(() => window.openYouAsked({ view: "home" }));
+  await sleep(700);
+  await it.page.type("textarea", "blood test");
+  await sleep(wait);
+  return it.page.evaluate(() => window.asked);
+};
+const quiet = { unseen: [], h: 700 };
+
 await Promise.all([
+  phone("typing, everyone reads", quiet, async (it) => {
+    const all = await typing(it), looked = all.filter(([, p]) => p.includes("similar"));
+    ok(looked.length === 1 && looked[0][0] === "POST" && looked[0][1] === "/requests/similar" && looked[0][2] === '{"q":"blood test"}', "typed text is looked up, in the body and not in the address", JSON.stringify(all));
+    ok(all.every((c) => c[3] === "strict-origin"), "and on the web the browser doesn't add the page's address", JSON.stringify(all));
+  }),
+  phone("typing, only you", { ...quiet, only: true }, async (it) => {
+    const all = await typing(it);
+    ok(all.length > 1 && !JSON.stringify(all).includes("blood"), "with only you, nothing is looked up and nothing is sent while typing", JSON.stringify(all));
+  }),
+  phone("typing, before the settings are here", { ...quiet, slow: 4000 }, async (it) => {
+    const all = await typing(it, 500);
+    ok(!JSON.stringify(all).includes("blood"), "before we know who can read it, nothing is sent", JSON.stringify(all));
+    await sleep(2800);
+    ok((await it.page.evaluate(() => window.asked)).some(([, p]) => p === "/requests/similar"), "and once we know everyone can, it's looked up");
+  }),
   phone("works", {}, async (it) => {
     const t = await it.text();
     ok(t.includes("Is it working now?") && t.includes("The total is wrong") && t.includes("Fixed in version 2.1."), "they're asked, with their own words and the note", t);

@@ -6,7 +6,7 @@ const Mail = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 export function PrivacyPage() {
   return (
     <>
-      <PageHead path="/privacy" eyebrow="Legal" title="Privacy policy" lede="Last updated 1 January 2027" />
+      <PageHead path="/privacy" eyebrow="Legal" title="Privacy policy" lede="Last updated 2 January 2027" />
       <div className="wrap narrow-doc">
         <Prose>
           <p>
@@ -24,13 +24,22 @@ export function PrivacyPage() {
           </p>
 
           <h2>What apps send about their users</h2>
-          <p>YouAsked is used inside other developers&rsquo; apps. When someone uses the widget, the app can send us:</p>
+          <p>YouAsked is used inside other developers&rsquo; apps. When someone opens a page or screen with the widget on it, even if they never touch it, it sends us:</p>
           <ul>
-            <li>a signed user ID (or an anonymous device ID);</li>
-            <li>email and name, only if the app chooses to pass them;</li>
-            <li>the text of requests and comments, votes, and screenshots people attach;</li>
-            <li>the page or topic they were on when they asked.</li>
+            <li>a random ID made for that phone or browser, and the app&rsquo;s own ID for them if the app passes one;</li>
+            <li>their email and name, only if the app chooses to pass them;</li>
+            <li>the app&rsquo;s version, and the kind of phone or browser with its version. We keep these only with something they write;</li>
+            <li>their network address and language setting, as any website gets. We use the address to stop abuse and delete it within a few hours, and we don&rsquo;t use the language.</li>
           </ul>
+          <p>When they use it, it also sends us:</p>
+          <ul>
+            <li>the text of their requests and comments, their votes, and the pictures they add;</li>
+            <li>on a website, the page they were on, without anything after a ? or # in its address. In any app, the topic the app gave it, if there is one.</li>
+          </ul>
+          <p>
+            Some apps let everyone read each other&rsquo;s requests. There, the widget checks what someone is writing against existing requests while they type, so they can join one instead. We use that text for the answer and then it&rsquo;s gone: we don&rsquo;t store it or write it to a log. Where only the app&rsquo;s team can read, nothing they write is sent before they press Send.
+          </p>
+          <p>Only the app&rsquo;s team can see the page, the phone or browser, and the email. Other people using the app never do.</p>
           <p>
             The developer of the app decides what to send and is the controller of that data. We process it on their behalf. If you use an app that uses YouAsked and want your data removed, ask that app&rsquo;s developer, or write to us and we will pass it on.
           </p>
@@ -49,6 +58,9 @@ export function PrivacyPage() {
           <ul>
             <li>
               <b>Cloudflare:</b> hosting, database, file storage, Workers AI and email sending.
+            </li>
+            <li>
+              <b>jsDelivr:</b> delivers the widget&rsquo;s file to websites that add it with our script tag. Their visitors&rsquo; browsers fetch it from there.
             </li>
             <li>
               <b>Stripe:</b> billing. We never see full card numbers.

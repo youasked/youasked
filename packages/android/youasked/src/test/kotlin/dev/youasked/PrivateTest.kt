@@ -1,5 +1,6 @@
 package dev.youasked
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -73,5 +74,12 @@ class PrivateTest {
         assertEquals(5L, lastIn(r).at)
         assertEquals(9L, lastIn(r.copy(last = LastMessage("Which phone?", team = true, at = 9))).at)
         assertTrue(r.isPrivate)
+    }
+
+    @Test
+    fun typingIsOnlyLookedUpOnceWeKnowTheAppIsOpen() {
+        assertFalse(canLookUp(null))
+        assertFalse(canLookUp(Parse.config(JSONObject("""{"private":true}"""))))
+        assertTrue(canLookUp(Parse.config(JSONObject("{}"))))
     }
 }

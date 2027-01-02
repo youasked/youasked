@@ -370,9 +370,10 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
         if (thread.isNotEmpty()) { delay(60); scroll.animateScrollTo(scroll.maxValue) }
     }
 
-    LaunchedEffect(client, text, only) {
+    val lookUp = canLookUp(config)
+    LaunchedEffect(client, text, lookUp) {
         val q = text.trim()
-        if (q.length < 4 || only) { similar = emptyList(); return@LaunchedEffect }
+        if (q.length < 4 || !lookUp) { similar = emptyList(); return@LaunchedEffect }
         delay(350)
         similar = runCatching { client.similar(q).take(3) }.getOrDefault(emptyList())
     }

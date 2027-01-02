@@ -11,7 +11,7 @@ const base = { app: { name: "应用" }, watermark: true, identified: true, canCr
 const pics = [{ id: "a", url: picture(300) }, { id: "b", url: picture(500) }, { id: "c", url: picture(400) }];
 const talk = Array.from({ length: 9 }, (_, i) => ({ id: `c${i}`, body: `消息${i}`.repeat(12), team: i % 2 === 0, author: null, mine: i % 2 === 1, createdAt: now - 60_000 * (90 - i * 10) }));
 
-export const state = { config: { ...base }, list: [req("1"), req("2", { status: "planned", mine: true })], mine: [] as unknown[], shipped: null as unknown[] | null, detail: {} as Record<string, unknown>, fail: "" as string, off: false, down: "" as string, calls: 0 };
+export const state = { config: { ...base }, list: [req("1"), req("2", { status: "planned", mine: true })], mine: [] as unknown[], shipped: null as unknown[] | null, detail: {} as Record<string, unknown>, fail: "" as string, off: false, real: false, down: "" as string, calls: 0 };
 const answer = (path: string, method: string): unknown => {
   state.calls++;
   if (state.down && path.startsWith(state.down)) throw new TypeError("Failed to fetch");
@@ -29,7 +29,7 @@ const answer = (path: string, method: string): unknown => {
 const realFetch = window.fetch;
 window.fetch = async (input, init) => {
   const url = String(input);
-  if (!url.includes("/v1/")) return realFetch(input, init);
+  if (state.real || !url.includes("/v1/")) return realFetch(input, init);
   const out = answer(url.split("/v1")[1], init?.method ?? "GET") as { status?: number; body?: unknown };
   return out && typeof out.status === "number" && "body" in out ? Response.json(out.body, { status: out.status }) : Response.json(out);
 };
@@ -61,10 +61,10 @@ const T = {
   pics,
   picture,
   open: openYouAsked,
-  start(set: { config?: object; list?: unknown[]; mine?: unknown[]; shipped?: unknown[]; detail?: object; fail?: string; off?: boolean; down?: string }, p: Partial<YouAskedProps>) {
+  start(set: { config?: object; list?: unknown[]; mine?: unknown[]; shipped?: unknown[]; detail?: object; fail?: string; off?: boolean; real?: boolean; down?: string }, p: Partial<YouAskedProps>) {
     root?.unmount();
     localStorage.clear();
-    Object.assign(state, { list: [req("1"), req("2", { status: "planned", mine: true })], mine: [], shipped: null, detail: {}, fail: "", off: false, down: "", calls: 0 }, set, { config: { ...base, ...set.config } });
+    Object.assign(state, { list: [req("1"), req("2", { status: "planned", mine: true })], mine: [], shipped: null, detail: {}, fail: "", off: false, real: false, down: "", calls: 0 }, set, { config: { ...base, ...set.config } });
     props = p;
     root = createRoot(document.getElementById("app")!);
     draw();

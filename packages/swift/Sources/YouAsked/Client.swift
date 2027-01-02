@@ -6,6 +6,7 @@ public let defaultAPIURL = URL(string: "https://api.youasked.dev")!
 protocol YouAskedAPI: Sendable {
     func config() async throws -> Config
     func list(sort: String, status: String) async throws -> [FeatureRequest]
+    /// Requests like the text somebody is writing. Ask `Similar.query` first whether it may be looked up at all.
     func similar(_ q: String) async throws -> [FeatureRequest]
     func get(_ id: String) async throws -> RequestDetail
     func create(_ input: NewRequest) async throws -> CreatedRequest
@@ -33,6 +34,7 @@ enum Base64URL {
 }
 
 /// The real HTTP client. Mirrors packages/react-native/src/client.ts.
+/// Addresses end up in logs, so what people write only ever goes in the body. An address holds ids and our own words.
 final class LiveClient: YouAskedAPI, @unchecked Sendable {
     let appKey: String
     let base: String
@@ -176,7 +178,8 @@ final class LiveClient: YouAskedAPI, @unchecked Sendable {
     }
 
     func similar(_ q: String) async throws -> [FeatureRequest] {
-        try await call("/requests/similar?q=\(Self.encodeComponent(q))", as: Requests.self).requests
+        struct Req: Encodable { var q: String }
+        return try await call("/requests/similar", body: Req(q: q), as: Requests.self).requests
     }
 
     func get(_ id: String) async throws -> RequestDetail { try await call("/requests/\(Self.encodeComponent(id))") }

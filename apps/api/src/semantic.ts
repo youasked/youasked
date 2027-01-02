@@ -26,6 +26,9 @@ export function blend(text: number, semantic: number | undefined): number | null
 /** A pair is stored once, smaller id first. */
 export const pairOf = (x: string, y: string): [string, string] => (x < y ? [x, y] : [y, x]);
 
+/** An error without its sentence, which can repeat what someone typed: "AiError 3040". */
+const why = (err: unknown) => (err instanceof Error ? `${err.name} ${/^\D{0,20}(\d{3,5})\b/.exec(err.message)?.[1] ?? ""}`.trim() : typeof err);
+
 async function embed(env: Env, texts: string[]): Promise<number[][] | null> {
   if (!env.AI || !texts.length) return null;
   try {
@@ -34,13 +37,12 @@ async function embed(env: Env, texts: string[]): Promise<number[][] | null> {
     })) as { data?: number[][] };
     return out.data && out.data.length === texts.length ? out.data : null;
   } catch (err) {
-    console.error("[semantic] embed failed", err);
+    console.error("[semantic] embed failed", why(err));
     return null;
   }
 }
 
-// The widget asks as people type (debounced), so keep recent query vectors and cap embeds per person.
-const queryCache = new Map<string, number[]>();
+// The widget asks as people type (debounced), so cap embeds per person. What they typed isn't kept, not even in memory.
 const spent = new Map<string, number[]>();
 const PER_MINUTE = 20;
 
@@ -58,16 +60,8 @@ function allowEmbed(who: string): boolean {
 }
 
 async function embedQuery(env: Env, q: string, who: string): Promise<number[] | null> {
-  const key = q.toLowerCase();
-  const hit = queryCache.get(key);
-  if (hit) return hit;
   if (!allowEmbed(who)) return null;
-  const v = (await embed(env, [q]))?.[0] ?? null;
-  if (v) {
-    queryCache.set(key, v);
-    if (queryCache.size > 300) queryCache.delete(queryCache.keys().next().value as string);
-  }
-  return v;
+  return (await embed(env, [q]))?.[0] ?? null;
 }
 
 /** Requests whose meaning is close to `q`, best first. */
@@ -79,7 +73,7 @@ export async function searchByMeaning(env: Env, appId: string, q: string, who: s
     const res = await env.VECTORIZE!.query(v, { topK, namespace: appId, returnValues: false, returnMetadata: "none" });
     return res.matches.map((m) => ({ id: m.id, score: m.score }));
   } catch (err) {
-    console.error("[semantic] query failed", err);
+    console.error("[semantic] query failed", why(err));
     return [];
   }
 }

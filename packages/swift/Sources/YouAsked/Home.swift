@@ -227,7 +227,7 @@ struct HomeView: View {
         }
         .onAppear(perform: appeared)
         .task { await focusIfNeeded() }
-        .task(id: text) { await lookupSimilar() }
+        .task(id: Similar.query(text, config: model.config)) { await lookupSimilar() }
         .onValueChange(of: model.config?.unseen.map(\.id) ?? []) { _ in absorbArrivals() }
         .onValueChange(of: model.only) { _ in reloadLists() }
     }
@@ -503,8 +503,7 @@ struct HomeView: View {
     }
 
     private func lookupSimilar() async {
-        let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if q.count < 4 || model.only { similar = []; return }
+        guard let q = Similar.query(text, config: model.config) else { similar = []; return }
         try? await Task.sleep(nanoseconds: 350_000_000)
         guard !Task.isCancelled else { return }
         if let r = try? await model.client.similar(q), !Task.isCancelled { similar = Array(r.prefix(3)) }

@@ -92,7 +92,7 @@ export function ReplyBar({
         <ul className="ya-shots ya-reply-shots" aria-label={say("toSend")}>
           {picked.map((p, i) => (
             <li key={p.id} className="ya-shot ya-reply-shot">
-              <img src={p.url} alt={say("imageN", { n: i + 1 })} />
+              <img src={p.url} alt={say("imageN", { n: i + 1 })} referrerPolicy="no-referrer" />
               <button type="button" className="ya-shot-x" aria-label={say("removeImage", { n: i + 1 })} onClick={() => remove(p.id)} disabled={sending}>
                 <IconClose />
               </button>

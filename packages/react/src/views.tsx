@@ -210,7 +210,8 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
 
   useEffect(() => {
     const q = text.trim();
-    if (q.length < 4 || isPrivate) {
+    // Not before we know who can read it: with "Only you" nothing is looked up.
+    if (q.length < 4 || !ready || isPrivate) {
       setSimilar([]);
       return;
     }
@@ -225,7 +226,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
       alive = false;
       clearTimeout(t);
     };
-  }, [client, text, isPrivate]);
+  }, [client, text, ready, isPrivate]);
 
   const point = async () => {
     setShotError(null);
@@ -738,7 +739,7 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
                 {opening}
                 {data?.attachments?.map((a) => (
                   <a key={a.id} href={a.url} target="_blank" rel="noopener noreferrer" className="ya-bubble-imglink">
-                    <img className="ya-bubble-img" src={a.url} alt={say("yourScreenshot")} loading="lazy" />
+                    <img className="ya-bubble-img" src={a.url} alt={say("yourScreenshot")} loading="lazy" referrerPolicy="no-referrer" />
                   </a>
                 ))}
               </div>
@@ -811,7 +812,7 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
               <div className="ya-attachments">
                 {data.attachments.map((a) => (
                   <a key={a.id} href={a.url} target="_blank" rel="noopener noreferrer">
-                    <img src={a.url} alt={say("screenshotOfRequest")} loading="lazy" />
+                    <img src={a.url} alt={say("screenshotOfRequest")} loading="lazy" referrerPolicy="no-referrer" />
                   </a>
                 ))}
               </div>
@@ -967,7 +968,7 @@ export function Pictures({ files, who }: { files?: { id: string; url: string }[]
     <div className="ya-pics" data-n={Math.min(files.length, 4)}>
       {files.map((f, i) => (
         <a key={f.id} href={f.url} target="_blank" rel="noopener noreferrer" className="ya-pic" aria-label={say("openFull", { image: who, n: i + 1 })}>
-          <img src={f.url} alt={`${who} ${i + 1}`} loading="lazy" />
+          <img src={f.url} alt={`${who} ${i + 1}`} loading="lazy" referrerPolicy="no-referrer" />
         </a>
       ))}
     </div>

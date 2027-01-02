@@ -53,7 +53,7 @@ import drafts, { ASK_SQL, STALE_REPLY_SQL, saveOutcome } from "./drafts";
 import wake, { wakeAgent, wakeDue } from "./wake";
 import quality, { findSimilar, purgeRequest, unsubscribe } from "./quality";
 import { removeRequests, upsertRequests } from "./semantic";
-import { guardContent, limitIp, overLimit, reject } from "./spam";
+import { forgetCounts, guardContent, limitIp, overLimit, reject, tooManyHere } from "./spam";
 import publicBoards, { publicSettings, publicUrl, shareFields } from "./public";
 import { botTokenFor, loadIntegrations, notifyTeam, sealBotToken, sealTelegramTokens, tg } from "./notify";
 import {
@@ -158,14 +158,10 @@ function creditName(r: RequestRow & { author_name?: string | null }): string | n
   return r.author_name.split(/\s+/)[0] || null;
 }
 
-/** What end users may see of the context: where it was asked. Labels, email headers and the device are the team's. */
+/** What end users may see of the context: the topic the app gave it. The page, labels, email headers and the device are the team's. */
 function publicContext(raw: string | null): RequestContext | null {
-  const ctx = parseContext(raw);
-  if (!ctx) return null;
-  const out: RequestContext = {};
-  if (ctx.path) out.path = ctx.path;
-  if (ctx.topic) out.topic = ctx.topic;
-  return Object.keys(out).length ? out : null;
+  const topic = parseContext(raw)?.topic;
+  return topic ? { topic } : null;
 }
 
 function publicRequest(r: RequestRow & { voted?: number; author_name?: string | null }, me: UserRow | null, team = false) {
@@ -320,8 +316,13 @@ async function upsertUser(
  * Identity comes from headers:
  * - x-youasked-user: base64url JSON {id, email?, name?}, plus x-youasked-sig = hex HMAC-SHA256(secret key, id)
  * - x-youasked-anon: a random device id the widget keeps in localStorage
+ * `onlyLook` finds the person without saving anything about them: for a search while they type.
  */
-async function resolveUser(db: D1Database, app: AppRow, headers: Headers): Promise<UserRow | null> {
+async function resolveUser(db: D1Database, app: AppRow, headers: Headers, onlyLook = false): Promise<UserRow | null> {
+  const person = (externalId: string, isAnon: boolean, email: string | null, name: string | null) =>
+    onlyLook
+      ? db.prepare("SELECT * FROM users WHERE app_id = ? AND external_id = ?").bind(app.id, externalId).first<UserRow>()
+      : upsertUser(db, app.id, externalId, isAnon, email, name, `newuser:${app.id}:${headers.get("cf-connecting-ip") ?? "unknown"}`);
   const rawUser = headers.get("x-youasked-user");
   if (rawUser) {
     let parsed: { id?: unknown; email?: unknown; name?: unknown };
@@ -345,11 +346,11 @@ async function resolveUser(db: D1Database, app: AppRow, headers: Headers): Promi
       fail(401, "signature_required");
     }
     const name = cleanText(parsed.name, 120) || null;
-    return upsertUser(db, app.id, `u:${id}`, false, email, name, `newuser:${app.id}:${headers.get("cf-connecting-ip") ?? "unknown"}`);
+    return person(`u:${id}`, false, email, name);
   }
   const anon = headers.get("x-youasked-anon");
   if (anon && /^[A-Za-z0-9-]{8,64}$/.test(anon)) {
-    return upsertUser(db, app.id, `a:${anon}`, true, null, null, `newuser:${app.id}:${headers.get("cf-connecting-ip") ?? "unknown"}`);
+    return person(`a:${anon}`, true, null, null);
   }
   return null;
 }
@@ -1186,12 +1187,14 @@ pub.use("*", async (c, next) => {
   const live = row.always_live ? true : (await entitlements(c.env, row)).live;
   const testModeMessage = `This app is in test mode. It works on localhost and in dev builds until it's claimed in a workspace or on a paid plan: ${dashboardBase(c.env)}`;
   if (!live && !isDevClient(c.req.raw.headers)) fail(402, "test_mode", { message: testModeMessage });
-  if (live && !row.live_at && !isDevClient(c.req.raw.headers)) {
+  // A search while someone types leaves nothing behind: not the text, not who it was.
+  const onlyLook = c.req.path.endsWith("/requests/similar");
+  if (live && !row.live_at && !onlyLook && !isDevClient(c.req.raw.headers)) {
     c.executionCtx.waitUntil(c.env.DB.prepare("UPDATE apps SET live_at = ? WHERE id = ? AND live_at IS NULL").bind(Date.now(), row.id).run().catch(() => {}));
   }
   c.set("app", row);
   c.set("mode", live ? "live" : "test");
-  const user = await resolveUser(c.env.DB, row, c.req.raw.headers);
+  const user = await resolveUser(c.env.DB, row, c.req.raw.headers, onlyLook);
   if (!live && user) {
     const earlier = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE app_id = ? AND created_at < ?")
       .bind(row.id, user.created_at)
@@ -1310,18 +1313,23 @@ pub.get("/requests", async (c) => {
   return c.json({ requests: results.map((r) => publicRequest(r, me)) });
 });
 
-pub.get("/requests/similar", async (c) => {
-  const q = cleanText(c.req.query("q"), 200);
-  if (q.length < 3) return c.json({ requests: [] });
-  // Each lookup can run an embedding; typing is debounced, so this is plenty for a person.
-  await limitIp(c.env.DB, c.req.raw.headers, "similar", 300);
-  const me = c.get("user");
+/** Existing requests like what someone is typing. The text is used for this answer and then forgotten: no row, no log line, no cache. */
+async function likeThis(c: Ctx, typed: unknown) {
+  c.header("cache-control", "no-store");
   const a = c.get("app");
-  // In private mode there's nothing of anyone else's to suggest.
-  if (a.private_mode) return c.json({ requests: [] });
+  const q = cleanText(typed, 200);
+  // With "Only you" there's nothing of anyone else's to suggest, so there's no search at all.
+  if (a.private_mode || q.length < 3) return c.json({ requests: [] });
+  // Each lookup can run an embedding; typing is debounced, so this is plenty for a person.
+  if (tooManyHere(`similar:${c.req.header("cf-connecting-ip") ?? "unknown"}`, 300)) fail(429, "slow_down");
+  const me = c.get("user");
   const scored = await findSimilar(c.env, a.id, q, me?.id ?? "", undefined, me?.id ?? c.req.header("cf-connecting-ip") ?? "anon");
   return c.json({ requests: scored.filter((x) => visibleTo(a, x.r, me)).slice(0, 4).map((x) => publicRequest(x.r, me)) });
-});
+}
+
+pub.post("/requests/similar", async (c) => likeThis(c, (await c.req.json<{ q?: unknown } | null>().catch(() => null))?.q));
+// Widgets from before 2 January 2027 put the text in the address. They have to keep working, and wrangler.jsonc keeps addresses out of our logs.
+pub.get("/requests/similar", (c) => likeThis(c, c.req.query("q")));
 
 /**
  * Someone can take back a request they wrote while it's still only theirs: open or awaiting
@@ -1632,7 +1640,7 @@ async function sweepUploads(env: Env): Promise<void> {
 
 async function tick(env: Env, at: Date) {
   const daily = at.getUTCHours() === 2 && at.getUTCMinutes() >= 30 && at.getUTCMinutes() < 40;
-  await Promise.all([sweepDeliveries(env, daily), sealTelegramTokens(env), wakeDue(env), resumeMail(env), ...(daily ? [runListening(env), sweepUploads(env), forgetAddresses(env)] : [])]);
+  await Promise.all([sweepDeliveries(env, daily), sealTelegramTokens(env), wakeDue(env), resumeMail(env), forgetCounts(env.DB), ...(daily ? [runListening(env), sweepUploads(env), forgetAddresses(env)] : [])]);
 }
 
 /**

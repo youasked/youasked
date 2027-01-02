@@ -11,10 +11,14 @@ import java.net.URLEncoder
 
 internal const val DEFAULT_API_URL: String = "https://api.youasked.dev"
 
-/** The HTTP contract of the YouAsked API (see packages/react-native/src/client.ts). */
+/**
+ * The HTTP contract of the YouAsked API. What a person typed only ever travels in the body, never in the address,
+ * because addresses end up in logs.
+ */
 internal interface Client {
     suspend fun config(): Config
     suspend fun list(sort: String, status: String): List<FeatureRequest>
+    /** Requests like what someone is typing. Only for apps where people can see each other's requests, see [canLookUp]. */
     suspend fun similar(q: String): List<FeatureRequest>
     suspend fun get(id: String): RequestDetail
     suspend fun create(input: NewRequest): Pair<FeatureRequest, List<Attachment>>
@@ -162,7 +166,7 @@ internal class HttpClient(
     override suspend fun list(sort: String, status: String): List<FeatureRequest> =
         Parse.requests(call("/requests?sort=$sort&status=$status").optJSONArray("requests"))
     override suspend fun similar(q: String): List<FeatureRequest> =
-        Parse.requests(call("/requests/similar?q=${enc(q)}").optJSONArray("requests"))
+        Parse.requests(call("/requests/similar", JSONObject().put("q", q)).optJSONArray("requests"))
     override suspend fun get(id: String): RequestDetail = Parse.detail(call("/requests/${enc(id)}"))
     override suspend fun create(input: NewRequest): Pair<FeatureRequest, List<Attachment>> {
         val body = JSONObject()

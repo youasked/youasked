@@ -58,7 +58,7 @@ Prefer a container to a modifier? `YouAskedHostView { ContentView() }` does the 
 ## What's in it
 
 - A native `.sheet` with detents on iOS 16+ (drag down to close), a keyboard-aware composer and safe areas handled for you.
-- A chat-style home: greeting, "you asked, it's live" notices, popular requests, recently shipped, and a "Sounds like one of these. Vote instead?" tray that suggests existing requests before someone posts a duplicate.
+- A chat-style home: greeting, "you asked, it's live" notices, popular requests, recently shipped, and a "Sounds like one of these. Vote instead?" tray that suggests existing requests before someone posts a duplicate. In an "Only you" app there is no such tray, and people see their own conversations instead of popular requests.
 - A board with Top, New and Shipped, where people upvote, comment and read the team's replies. Pull to refresh, and a Yours list.
 - Light and dark from the phone's setting, themable with one struct.
 - Dynamic Type (capped at 1.3x so layouts hold) and VoiceOver labels.
@@ -210,6 +210,18 @@ YouAsked.captureScreenshot = {
     UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
 }
 ```
+
+The picture is sent with the request, so answer **Photos or Videos** in App Store Connect if you use this.
+
+## What it sends
+
+- What people write, when they press Send. If everyone can read requests in your app, the text is also looked up while they write, to show requests like it. In an "Only you" app, and until your app's settings have loaded, nothing is looked up.
+- A random id, one per install. If you call `identify`, also your own id for the person, with the email and name you pass.
+- The app's version and build, the iOS version and the phone model (`iPhone16,2`), with every call. iOS itself adds your app's name and the phone's languages.
+
+What people write goes in the body of a call, never in its web address. Nothing is used for tracking.
+
+The package's privacy manifest lists **Other User Content**, **User ID** and **Other Diagnostic Data**. It leaves out **Photos or Videos**, **Name** and **Email Address**, because those are only sent if your app passes them. Add them to your own answers if it does.
 
 ## Try the example
 

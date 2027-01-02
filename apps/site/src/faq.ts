@@ -61,7 +61,7 @@ export const LANDING_FAQ: Faq[] = [
   },
   {
     q: "What do you get about my users?",
-    a: "Only what you pass. Sign a user ID on your server and that’s all that leaves your app. Email and name are optional, and anonymous visitors work too.",
+    a: "What people write, with their votes and any pictures they add, the page they were on, their device or browser and app version, a random ID for that device, and any ID, name or email you pass. If everyone can read the requests, what they write is also checked against existing ones as they type. With Only you, nothing they write is sent before they press Send. Only you can see the page and the device. Nobody has to sign in.",
   },
   {
     q: "Which platforms does it support?",

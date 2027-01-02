@@ -21,8 +21,12 @@ public enum RequestStatus: String, Codable, Sendable, Hashable {
     }
 }
 
+/// What a request is about.
 public struct RequestContext: Codable, Sendable, Hashable {
+    /// Always nil now: this package doesn't send which screen somebody was on, and the server doesn't return it.
+    /// Kept so that code using it still compiles.
     public var path: String?
+    /// The topic the app opened the composer with, like "charts".
     public var topic: String?
     public init(path: String? = nil, topic: String? = nil) {
         self.path = path

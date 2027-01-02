@@ -246,7 +246,8 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
 
   useEffect(() => {
     const q = text.trim();
-    if (q.length < 4 || only) {
+    // Not before we know who can read it: with "Only you" nothing is looked up.
+    if (q.length < 4 || !config || only) {
       setSimilar([]);
       return;
     }
@@ -261,7 +262,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
       alive = false;
       clearTimeout(t);
     };
-  }, [client, text, only]);
+  }, [client, text, Boolean(config), only]);
 
   const addShot = async () => {
     setShotError(null);

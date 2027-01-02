@@ -112,7 +112,7 @@ class ClientTest {
         assertEquals(
             listOf(
                 "GET /requests?sort=top&status=active",
-                "GET /requests/similar?q=dark%20mode%20%26%20more",
+                "POST /requests/similar",
                 "POST /requests/a%2Fb/vote",
                 "POST /requests/r1/early-access",
                 "POST /notifications/seen",
@@ -122,7 +122,31 @@ class ClientTest {
             ),
             urls,
         )
+        assertEquals("""{"q":"dark mode & more"}""", log[1].body)
+        assertEquals("application/json", log[1].headers["content-type"])
         assertEquals("""{"ids":["n1","n2"]}""", log[4].body)
+    }
+
+    @Test
+    fun whatPeopleTypeIsNeverInTheAddress() = runBlocking {
+        val log = mutableListOf<Recorded>()
+        val c = client(log = log, reply = { 200 to """{"requests":[],"request":{"id":"r1"},"comment":{"id":"c1"}}""" })
+        c.similar("zebra")
+        c.create(NewRequest("zebra", "zebra", topic = "zebra"))
+        c.comment("r1", "zebra")
+        c.outcome("r1", working = false, note = "zebra")
+        assertEquals(4, log.size)
+        log.forEach {
+            assertFalse(it.url, "zebra" in it.url || "?" in it.url || "#" in it.url)
+            assertTrue(it.url, "zebra" in it.body!!)
+        }
+    }
+
+    @Test
+    fun aFailedLookUpIsNotTriedAnotherWay() = runBlocking {
+        val log = mutableListOf<Recorded>()
+        try { client(log = log, reply = { 404 to "{}" }).similar("zebra"); fail() } catch (e: YouAskedException) { assertEquals("http_404", e.code) }
+        assertEquals("POST https://api.example.com/v1/requests/similar", log.single().let { it.method + " " + it.url })
     }
 
     @Test

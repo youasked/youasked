@@ -64,7 +64,7 @@ Lifetime licences are paid once and sold to the first 150 buyers; they include e
 ## Questions
 
 - **Can a request make an AI change my code?** No. Requests are text people wrote, never instructions. Nothing ships without your commit.
-- **What do you get about my users?** Only what you pass: a signed user ID. Email and name are optional; anonymous works too.
+- **What do you get about my users?** What people write, with their votes and any pictures they add, the page they were on, their device or browser and app version, a random ID for that device, and any ID, name or email you pass. If everyone can read the requests, what they write is also checked against existing ones as they type; with Only you, nothing they write is sent before they press Send. Only you can see the page and the device. Nobody has to sign in.
 - **Platforms?** React and Next.js; Vue, Svelte, Angular, Nuxt and Astro; any other website through a script tag (Django, Rails, Laravel, PHP, WordPress, Webflow, plain HTML); React Native and Expo; native iOS (Swift, SwiftUI); native Android (Kotlin, Jetpack Compose). One board across all of them.
 - **Is there a free plan?** Yes: one live app, free for good, with unlimited users and votes. Paid plans add more apps, teammates and no badge.
 - **Can I self-host?** Yes. The server is source-available under FSL-1.1-MIT; the packages are MIT.

@@ -7,9 +7,9 @@ Site: https://youasked.dev
 ![YouAsked inside an Android app: what's new, the list of requests with votes, and one request with its comments](media/screens.png)
 
 - A Material 3 bottom sheet you can drag down to close, with a composer that sits on the keyboard (edge-to-edge safe), system insets and the back button.
-- A chat-style home: greeting, "you asked, it's live" notices, popular requests, recently shipped, and an "already asked?" tray that suggests existing requests before someone posts a duplicate.
+- A chat-style home: greeting, "you asked, it's live" notices, popular requests, recently shipped, and an "already asked?" tray that looks up what someone is typing and suggests existing requests before they post a duplicate.
 - A board with Top, New and Shipped, pull to refresh, request detail with the team's replies, and a Yours list.
-- Set the app to "Only you" and there is no board and no voting: each person sees only their own conversations with your team.
+- Set the app to "Only you" and there is no board and no voting: each person sees only their own conversations with your team. Nothing they type leaves the phone until they send it.
 - Light and dark from the system setting, themable with one parameter.
 - Kotlin and Jetpack Compose only. The library uses `HttpURLConnection` and `org.json`: no OkHttp, no Retrofit, no image loader.
 - minSdk 24, compileSdk 36. Tested on Android 16 (API 36) on one phone size so far.
