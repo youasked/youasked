@@ -12,6 +12,7 @@ export function d1() {
     const st = db.prepare(sql.replace(/\?(\d*)/g, (_, n) => { const at = n ? Number(n) : top + 1; top = Math.max(top, at); order.push(at - 1); return "?"; }));
     const answers = /^\s*(select|with)\b|\breturning\b/i.test(sql);
     const bind = (...given: any[]) => {
+      if (given.length > 100) throw new Error("D1_ERROR: too many SQL variables"); // D1's own limit
       const v = order.map((i) => given[i]);
       const run = async () => ({ meta: { changes: Number(st.run(...v).changes) } });
       return {

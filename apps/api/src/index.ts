@@ -246,12 +246,14 @@ function cleanContext(raw: unknown, trusted = false): RequestContext | null {
   return Object.keys(out).length ? out : null;
 }
 
+// Lists of ids go in as one JSON value: D1 refuses a query with more than 100 values, and an app passes 100 requests sooner or later.
+// The + keeps SQLite on the request_id index; without it, it reads every app's pictures.
 async function attachmentsFor(db: D1Database, requestIds: string[], origin: string): Promise<Map<string, { id: string; url: string }[]>> {
   const out = new Map<string, { id: string; url: string }[]>();
   if (!requestIds.length) return out;
   const { results } = await db
-    .prepare(`SELECT id, request_id FROM uploads WHERE comment_id IS NULL AND request_id IN (${requestIds.map(() => "?").join(",")}) ORDER BY created_at`)
-    .bind(...requestIds)
+    .prepare(`SELECT id, request_id FROM uploads WHERE +comment_id IS NULL AND request_id IN (SELECT value FROM json_each(?)) ORDER BY created_at`)
+    .bind(JSON.stringify(requestIds))
     .all<{ id: string; request_id: string }>();
   for (const u of results) out.set(u.request_id, [...(out.get(u.request_id) ?? []), { id: u.id, url: uploadUrl(origin, u.id) }]);
   return out;
@@ -262,8 +264,8 @@ async function commentFilesFor(db: D1Database, commentIds: string[], origin: str
   const out = new Map<string, { id: string; url: string }[]>();
   if (!commentIds.length) return out;
   const { results } = await db
-    .prepare(`SELECT id, comment_id FROM uploads WHERE comment_id IN (${commentIds.map(() => "?").join(",")}) ORDER BY created_at, id`)
-    .bind(...commentIds)
+    .prepare(`SELECT id, comment_id FROM uploads WHERE comment_id IN (SELECT value FROM json_each(?)) ORDER BY created_at, id`)
+    .bind(JSON.stringify(commentIds))
     .all<{ id: string; comment_id: string }>();
   for (const u of results) out.set(u.comment_id, [...(out.get(u.comment_id) ?? []), { id: u.id, url: uploadUrl(origin, u.id) }]);
   return out;

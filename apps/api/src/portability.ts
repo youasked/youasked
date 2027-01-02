@@ -228,8 +228,8 @@ export async function importRequests(
   }
   // Embed in the background so duplicates of imported requests are caught too.
   const { results: rows } = await db
-    .prepare(`SELECT * FROM requests WHERE id IN (${ids.slice(0, 500).map(() => "?").join(",")})`)
-    .bind(...ids.slice(0, 500))
+    .prepare(`SELECT * FROM requests WHERE id IN (SELECT value FROM json_each(?))`)
+    .bind(JSON.stringify(ids.slice(0, 500))) // one value: D1 allows 100 in a query
     .all<RequestRow>();
   await upsertRequests(env, rows);
   return { imported: fresh.length, skipped };
