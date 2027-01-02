@@ -21,7 +21,7 @@ Or in Xcode: File > Add Package Dependencies, then paste `https://github.com/you
 Or in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/youasked/youasked", from: "0.4.2"),
+.package(url: "https://github.com/youasked/youasked", from: "0.4.3"),
 // and on your target:
 .product(name: "YouAsked", package: "youasked"),
 ```

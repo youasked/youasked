@@ -1,6 +1,6 @@
 {
   "name": "@youasked/mcp",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "mcpName": "dev.youasked/youasked",
   "description": "Feature request MCP server. Claude Code, Cursor or Codex reads what your users ask for in your app, replies to them, and marks requests shipped. For YouAsked.",
   "license": "MIT",

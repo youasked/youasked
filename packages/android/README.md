@@ -32,7 +32,7 @@ Then the dependency (versions are the tags at https://github.com/youasked/youask
 
 ```kotlin
 dependencies {
-    implementation("com.github.youasked:youasked:0.4.2")
+    implementation("com.github.youasked:youasked:0.4.3")
 }
 ```
 

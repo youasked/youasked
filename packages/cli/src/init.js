@@ -244,7 +244,7 @@ export async function init({ flags, cwd }) {
       if (!packaged) manual.push(packageSteps(cwd));
       if (!packaged) say(`  ${dim("That's for you or Xcode. It's in the list at the end.")}`);
     } else if (native) {
-      say(`  Add ${cyan('maven("https://jitpack.io")')} to your repositories, then ${cyan('implementation("com.github.youasked:youasked:0.4.2")')}.`);
+      say(`  Add ${cyan('maven("https://jitpack.io")')} to your repositories, then ${cyan('implementation("com.github.youasked:youasked:0.4.3")')}.`);
     } else if (flags["no-install"]) {
       say(`  ${dim("Skipped (--no-install).")} Install it yourself: ${cyan(installLine(project))}`);
     } else if (hasDependency(project, project.sdk)) {

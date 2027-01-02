@@ -25,7 +25,7 @@ https://github.com/youasked/youasked
 Add the `YouAsked` library to your app target. Or, in `Package.swift`:
 
 ```swift title="Package.swift"
-.package(url: "https://github.com/youasked/youasked", from: "0.4.2"),
+.package(url: "https://github.com/youasked/youasked", from: "0.4.3"),
 // and on your target:
 .product(name: "YouAsked", package: "youasked"),
 ```

@@ -82,7 +82,7 @@ final class LiveClient: YouAskedAPI, @unchecked Sendable {
     }
 
     /// Bump with each release.
-    static let sdkVersion = "0.4.2"
+    static let sdkVersion = "0.4.3"
 
     /// The app's version and build, iOS version and device model ("iPhone16,2"), for the app's team only.
     static let clientInfo: String = {

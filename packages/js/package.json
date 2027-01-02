@@ -1,6 +1,6 @@
 {
   "name": "@youasked/js",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "description": "Feature request widget for any website: plain HTML, Vue, Svelte, Angular, Nuxt, Astro, Webflow, WordPress. Users ask for features and vote, and everyone who asked is told when it ships.",
   "license": "MIT",
   "type": "module",

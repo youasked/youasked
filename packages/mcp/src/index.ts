@@ -17,7 +17,7 @@ if (!/^ya_sec_[\w-]+$/.test(secretKey) || secretKey === "ya_sec_your_key") {
 const api = createApi(secretKey, process.env.YOUASKED_API_URL || DEFAULT_API);
 
 const server = new McpServer(
-  { name: "youasked", version: "0.4.1" },
+  { name: "youasked", version: "0.4.2" },
   {
     instructions:
       "YouAsked is how the people who use the person's apps reach them, and how they answer. The person works through you and doesn't open the website, so do the looking yourself. " +

@@ -66,7 +66,7 @@ import { YouAsked } from "@youasked/react-native";
   ios: {
     name: "SwiftUI",
     installer: true,
-    code: (key) => `1. Add the Swift package https://github.com/youasked/youasked, from 0.4.2, product YouAsked.
+    code: (key) => `1. Add the Swift package https://github.com/youasked/youasked, from 0.4.3, product YouAsked.
 2. In the App struct:
 import YouAsked
 init() {
@@ -80,7 +80,7 @@ ContentView()
     name: "Jetpack Compose",
     installer: false,
     code: (key, app) => `1. settings.gradle.kts, in dependencyResolutionManagement's repositories: maven("https://jitpack.io")
-2. app/build.gradle.kts: implementation("com.github.youasked:youasked:0.4.2")
+2. app/build.gradle.kts: implementation("com.github.youasked:youasked:0.4.3")
 3. In Application.onCreate:
 YouAsked.configure(this, appKey = "${key}")
 4. Around the app's content in setContent:
