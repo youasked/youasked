@@ -78,6 +78,29 @@ class LogicTest {
         assertEquals(120, splitMessage(long).first.length)
     }
 
+    /** "No requests yet" only when nothing was ever asked for, as far as we can tell. */
+    @Test
+    fun nothingOpenIsNotTheSameAsNoRequests() {
+        assertEquals("No open requests", nothingOpen(shipped = true).first)
+        assertEquals("See what's shipped, or ask for something new.", nothingOpen(shipped = true).second)
+        assertEquals("No requests yet" to "Tell us what you'd like next. Others can vote on it.", nothingOpen(shipped = false))
+        assertEquals("No open requests", nothingOpen(shipped = null).first)
+    }
+
+    @Test
+    fun popularIsLeftOutWhenEverythingHasShipped() {
+        val one = listOf(FeatureRequest("r1", 1, "Dark mode", "", Status.Open, 1, 0, null, null, null, null, 5, voted = false, mine = false))
+        val none = emptyList<FeatureRequest>()
+        assertEquals(Popular.LeftOut, popular(open = none, shipped = one, shippedFailed = false))
+        assertEquals(Popular.Nothing, popular(open = none, shipped = none, shippedFailed = false))
+        // Open requests show right away, whatever the other list does.
+        for (shipped in listOf(one, none, null)) assertEquals(Popular.Rows, popular(open = one, shipped = shipped, shippedFailed = false))
+        // Until both are in, or if one never comes, don't claim anything.
+        assertEquals(Popular.Loading, popular(open = null, shipped = one, shippedFailed = false))
+        assertEquals(Popular.Loading, popular(open = none, shipped = null, shippedFailed = false))
+        assertEquals(Popular.Nothing, popular(open = none, shipped = null, shippedFailed = true))
+    }
+
     @Test
     fun routesFromOpenOptions() {
         assertEquals(Route.Detail("r1"), toRoute(OpenOptions(requestId = "r1")))

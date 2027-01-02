@@ -232,6 +232,7 @@ const b3 = await shared.api("POST", `/requests/${target.id}/build`);
 calls = await mock();
 ok(b3.body.issueUrl === b2.body.issueUrl && calls.filter((c) => c.kind === "github").length === 1, "second build reuses the issue (idempotent)");
 const gcall = calls.find((c) => c.kind === "github");
+ok(b2a.body.prompt.includes("Page or screen: /settings") && gcall?.payload.body.includes(target.title) && !gcall.payload.body.includes("/settings"), "the page is in the team's prompt, and not in the issue, which anyone may be able to read", gcall?.payload.body);
 ok(gcall?.payload.labels?.includes("youasked") && gcall.payload.title.startsWith("YA-"), "issue has the youasked label and a YA- title", JSON.stringify(gcall?.payload));
 await reset();
 const rb = await ask(shared, "Build button with issue", "details here");

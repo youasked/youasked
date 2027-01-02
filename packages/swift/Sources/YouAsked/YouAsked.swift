@@ -21,9 +21,12 @@ public enum YouAsked {
 
     /// Runs entirely on the device with sample requests and a pretend team, no key and no network.
     /// Posting, voting and commenting work, and the team writes back a few seconds later.
-    /// - Parameter showsNews: Set false to start without the "it's live" card and "what's new" list.
-    public static func configureDemo(appName: String = "Acme", showsNews: Bool = true) {
+    /// - Parameters:
+    ///   - showsNews: Set false to start without the "it's live" card and "what's new" list.
+    ///   - options: Other things to try, such as an app where only your team reads what people write.
+    public static func configureDemo(appName: String = "Acme", showsNews: Bool = true, options: DemoOptions = []) {
         YAModel.shared.demoShowsNews = showsNews
+        YAModel.shared.demoOptions = options
         YAModel.shared.configure(appKey: "", apiURL: defaultAPIURL, demo: true, appName: appName)
     }
 

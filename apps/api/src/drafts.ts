@@ -4,13 +4,13 @@
 // a likely cause and a reply. Nothing here reaches a user until someone on the team sends it: the agent's endpoints
 // only ever write a draft, and sending is its own step.
 import { Hono } from "hono";
-import { LAST_MESSAGE_SQL, addTeamComment, lastMessage, loadRequestById, needsReply, recount, ref, setStatus, type LastMessageCols } from "./actions";
+import { COUNT_COMMENT, LAST_MESSAGE_SQL, addTeamComment, kindOf, lastMessage, loadRequestById, needsReply, onlyTeam, recount, ref, sayKind, setStatus, type LastMessageCols } from "./actions";
 import { fail, requireApp, type AppEnv } from "./app-auth";
 import { clientLine } from "./client-info";
 import { cleanText, newId, replierName } from "./lib";
 import type { Mail } from "./mail";
 import { notifyTeam } from "./notify";
-import { setupOf } from "./setup";
+import { openedSince, setupOf } from "./setup";
 import { parseContext, type Env, type RequestRow } from "./types";
 
 const MIN = 60_000;
@@ -131,8 +131,13 @@ export async function askIfLive(db: D1Database, r: RequestRow, sha: string, note
 /** On a notification `n` of request `r`: a problem (not an idea) that this person hasn't answered for yet. */
 export const ASK_SQL = `(n.kind = 'shipped' AND r.status = 'shipped'
   AND (EXISTS (SELECT 1 FROM requests q WHERE q.bug = 1 AND (q.id = r.id OR q.id = r.linked_to))
-    OR EXISTS (SELECT 1 FROM drafts d WHERE d.kind = 'bug' AND (d.request_id = r.id OR d.request_id = r.linked_to)))
+    OR (EXISTS (SELECT 1 FROM drafts d WHERE d.kind = 'bug' AND (d.request_id = r.id OR d.request_id = r.linked_to))
+      AND NOT EXISTS (SELECT 1 FROM requests q WHERE q.bug = -1 AND (q.id = r.id OR q.id = r.linked_to))))
   AND NOT EXISTS (SELECT 1 FROM outcomes o WHERE o.request_id = r.id AND o.user_id = n.user_id))`;
+
+/** On a notification `n`: an answer from before it went live ("I'm fixing it now"). Once it's live that's old news. It stays in the conversation. */
+export const STALE_REPLY_SQL = `(n.kind = 'reply' AND EXISTS (SELECT 1 FROM notifications s
+  WHERE s.kind = 'shipped' AND s.request_id = n.request_id AND s.user_id = n.user_id AND s.created_at >= n.created_at))`;
 
 /**
  * Saves the answer. "Still stuck" is a message from them, and the request opens again when it's only theirs, so the
@@ -152,8 +157,8 @@ export async function saveOutcome(db: D1Database, r: RequestRow, userId: string,
   await db.batch([
     answer,
     seen,
-    db.prepare("INSERT INTO comments (id, request_id, user_id, is_team, body, created_at) VALUES (?, ?, ?, 0, ?, ?)").bind(newId("cmt"), r.id, userId, said, t),
-    db.prepare("UPDATE requests SET comment_count = comment_count + 1, updated_at = ?1, closed_at = NULL, stuck_at = ?1, stuck_fix_at = ?3, stuck_fix_note = ?4 WHERE id = ?2").bind(t, r.id, r.shipped_at, r.ship_note),
+    db.prepare(`INSERT INTO comments (id, request_id, user_id, is_team, body, created_at, private) VALUES (?1, ?2, ?3, 0, ?4, ?5, ${onlyTeam("?2")})`).bind(newId("cmt"), r.id, userId, said, t),
+    db.prepare(`UPDATE requests SET ${COUNT_COMMENT}, updated_at = ?1, closed_at = NULL, stuck_at = ?1, stuck_fix_at = ?3, stuck_fix_note = ?4 WHERE id = ?2`).bind(t, r.id, r.shipped_at, r.ship_note),
     ...(own
       ? [
           db.prepare("UPDATE requests SET status = 'open', shipped_at = NULL, ship_note = NULL, linked_to = NULL WHERE id = ?").bind(r.id),
@@ -168,7 +173,7 @@ export async function saveOutcome(db: D1Database, r: RequestRow, userId: string,
 }
 
 const drafts = new Hono<AppEnv>();
-for (const p of ["/agent/*", "/today", "/setup", "/brief", "/drafts/*", "/live/*"]) drafts.use(p, requireApp);
+for (const p of ["/agent/*", "/today", "/setup", "/opened", "/brief", "/drafts/*", "/live/*"]) drafts.use(p, requireApp);
 
 // ---------------------------------------------------------------- the agent's side
 
@@ -319,6 +324,13 @@ drafts.get("/today", async (c) => {
 /** For the install page, which watches for the widget to load. */
 drafts.get("/setup", async (c) => c.json(await setupOf(c.env.DB, c.get("app").id)));
 
+/** For a quiet day: did anybody come? Asked for once when the page opens, not with every refresh of Today. */
+drafts.get("/opened", async (c) => {
+  const t = Date.now();
+  const since = Number(c.req.query("since"));
+  return c.json(await openedSince(c.env.DB, c.get("app").id, since > t - 8 * DAY && since <= t ? since : t - DAY));
+});
+
 /** The same picture in words, for the person's coding agent: "anything I should know?" */
 drafts.get("/brief", async (c) => {
   const app = c.get("app");
@@ -368,11 +380,10 @@ async function today(db: D1Database, app: { id: string }) {
     waiting(db, app.id),
     db.prepare("SELECT * FROM drafts WHERE app_id = ? AND state IN ('ready','working','dismissed','failed') ORDER BY updated_at DESC LIMIT 500").bind(app.id).all<DraftRow>(),
     db
-      .prepare(`SELECT x.*, k.sha AS live_sha, k.note AS live_note, k.created_at AS live_at,
-                EXISTS (SELECT 1 FROM drafts d WHERE d.kind = 'bug' AND d.request_id = k.request_id) AS live_bug FROM live_checks k JOIN (${CONV_SQL} WHERE r.app_id = ?1) x ON x.id = k.request_id
+      .prepare(`SELECT x.*, k.sha AS live_sha, k.note AS live_note, k.created_at AS live_at FROM live_checks k JOIN (${CONV_SQL} WHERE r.app_id = ?1) x ON x.id = k.request_id
                 WHERE k.app_id = ?1 AND k.state = 'waiting' AND x.status IN ('open','planned','in_progress') ORDER BY k.created_at DESC LIMIT 50`)
       .bind(app.id)
-      .all<Conv & { live_sha: string; live_note: string | null; live_at: number; live_bug: number }>(),
+      .all<Conv & { live_sha: string; live_note: string | null; live_at: number }>(),
     db.prepare("SELECT COUNT(*) AS n FROM comments c JOIN requests r ON r.id = c.request_id WHERE r.app_id = ? AND c.is_team = 1 AND c.created_at > ?").bind(app.id, t - 7 * DAY).first<{ n: number }>(),
     db.prepare("SELECT COUNT(*) AS n FROM outcomes WHERE app_id = ? AND answer = 'working' AND created_at > ?").bind(app.id, t - 7 * DAY).first<{ n: number }>(),
     db.prepare("SELECT agent_seen_at, agent_name FROM apps WHERE id = ?").bind(app.id).first<{ agent_seen_at: number | null; agent_name: string | null }>(),
@@ -394,7 +405,7 @@ async function today(db: D1Database, app: { id: string }) {
   return {
     agent: { name: seen ? (AGENTS[agentRow?.agent_name ?? ""] ?? "Your agent") : null, seenAt: seen, online: Boolean(seen && seen > t - AGENT_ONLINE_MS) },
     replies,
-    live: live.results.map((r) => ({ ...card(r), sha: r.live_sha.slice(0, 7), note: r.live_note, at: r.live_at, asks: Boolean(r.live_bug) })),
+    live: live.results.map((r) => ({ ...card(r), sha: r.live_sha.slice(0, 7), note: r.live_note, at: r.live_at, kind: kindOf(r), asks: kindOf(r) === "broken" })),
     decide,
     working,
     // People waiting with no draft yet: the newest few, and how many there are.
@@ -429,15 +440,15 @@ drafts.post("/drafts/:id/dismiss", async (c) => {
 
 /** "Is this live?" Yes tells everyone who asked, once. No drops it until another commit names the request. */
 drafts.post("/live/:id", async (c) => {
-  const input = await c.req.json<{ live?: boolean; note?: string }>().catch(() => ({}) as { live?: boolean; note?: string });
+  const input = await c.req.json<{ live?: boolean; note?: string; bug?: boolean }>().catch(() => ({}) as { live?: boolean; note?: string; bug?: boolean });
   if (typeof input.live !== "boolean") fail(400, "live_required");
   const app = c.get("app");
-  const out = await answerLive(c.env, app.id, c.req.param("id"), input.live, { env: c.env, waitUntil: (p) => c.executionCtx.waitUntil(p) }, input.note);
+  const out = await answerLive(c.env, app.id, c.req.param("id"), input.live, { env: c.env, waitUntil: (p) => c.executionCtx.waitUntil(p) }, input.note, typeof input.bug === "boolean" ? input.bug : undefined);
   if (!out) fail(409, "already_done");
   return c.json({ ok: true, notified: out.notified });
 });
 
-export async function answerLive(env: Env, appId: string, requestId: string, live: boolean, mail: Mail, note?: string): Promise<{ notified: number } | null> {
+export async function answerLive(env: Env, appId: string, requestId: string, live: boolean, mail: Mail, note?: string, bug?: boolean): Promise<{ notified: number } | null> {
   const k = await env.DB
     .prepare("UPDATE live_checks SET state = ? WHERE request_id = ? AND app_id = ? AND state = 'waiting' RETURNING note")
     .bind(live ? "yes" : "no", requestId, appId)
@@ -446,6 +457,8 @@ export async function answerLive(env: Env, appId: string, requestId: string, liv
   if (!live) return { notified: 0 };
   const r = await loadRequestById(env.DB, appId, requestId);
   if (!r) return null;
+  // Before the notice goes out, so "it's live" already comes with "is it working now?".
+  if (bug !== undefined) await sayKind(env.DB, r.id, bug);
   const { notified } = await setStatus(env.DB, r, "shipped", note === undefined ? (r.ship_note ?? k.note) : cleanText(note, 500) || null, mail);
   return { notified };
 }

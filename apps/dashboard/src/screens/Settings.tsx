@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, appApi, download, type AppInfo, type WorkspaceApp } from "../api";
+import { ReadersChoice } from "../components";
 import { Link } from "../router";
 import { appUrl, useSession } from "../session";
 import { Button, CopyButton, Dialog, ErrorState, Icon, PageHead, Skeleton, Switch, useFail, useLoad, useToast } from "../ui";
@@ -69,21 +70,13 @@ export function Settings({ app }: { app: WorkspaceApp }) {
               <Button disabled={!name.trim() || name.trim() === d.name} onClick={() => patch({ name: name.trim() }, "Name saved")}>Save</Button>
             </div>
           </Row>
-          <Row
-            title="Private mode"
-            hint={
-              d.privateMode
-                ? "On. Each person only sees their own conversations with you, like a support chat. No public board, votes or share pages. If you turn it off, conversations from now on are public; the ones written while it was on stay private."
-                : "Each person only sees their own conversations with you, like a support chat inside your app. No public board or votes. You reply to each person, and can link people asking for the same thing so they're all told when it ships."
-            }
-          >
-            <Switch
-              label="Private mode"
-              checked={Boolean(d.privateMode)}
-              onChange={(v) => patch({ privateMode: v }, v ? "Private mode is on. Your inbox is now conversations." : "Private mode is off. New requests are public again.")}
+          <div className="setting-choice">
+            <ReadersChoice
+              onlyYou={Boolean(d.privateMode)}
+              onPick={(v) => patch({ privateMode: v }, v ? "Only you can read what people write" : "Everyone can read what people write from now on")}
             />
-          </Row>
-          <Row title="Approve requests before they're public" hint={d.privateMode ? "Not needed while private mode is on: nobody else sees what people send." : "New requests wait in your inbox until you approve them. Good against spam."}>
+          </div>
+          <Row title="Approve requests before they're public" hint={d.privateMode ? "Not needed while only you can read what people write." : "New requests wait in your inbox until you approve them. Good against spam."}>
             <Switch label="Approve requests before they're public" checked={d.moderation === "approve"} onChange={(v) => patch({ moderation: v ? "approve" : "off" }, v ? "New requests now wait for approval" : "New requests go public straight away")} />
           </Row>
           <Row
@@ -112,8 +105,8 @@ export function Settings({ app }: { app: WorkspaceApp }) {
           </Row>
 
           <h2 className="group">Who can ask</h2>
-          <Row title="Require signed users" hint="Only people your app signs in can ask and vote. Your server signs each user with the secret key.">
-            <Switch label="Require signed users" checked={d.requireSignature} onChange={(v) => patch({ requireSignature: v }, v ? "Only signed users can ask now" : "Anyone can ask now")} />
+          <Row title="Check signed-in people" hint="No sign-in in your app? Leave this on, it changes nothing: everyone can still ask and vote. If your app says who someone is, your server has to sign it, so nobody can pretend to be someone else.">
+            <Switch label="Check signed-in people" checked={d.requireSignature} onChange={(v) => patch({ requireSignature: v }, v ? "Signed-in people are checked now" : "Signed-in people aren't checked now")} />
           </Row>
           <Row title="Allowed origins" hint="Websites that may use your publishable key, one per line. Leave empty to allow any website." stack>
             <textarea className="input mono" rows={3} placeholder={"https://acme.app\nhttps://staging.acme.app"} aria-label="Allowed origins" value={origins} onChange={(e) => setOrigins(e.target.value)} />

@@ -86,6 +86,11 @@ export function makeStyles(t: Theme) {
     shippedTitle: { flex: 1, fontSize: 14.5, fontWeight: "500", color: t.fg },
     shippedWhen: { fontSize: 12.5, color: t.muted },
     shippedDot: { width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: mix(t.green, t.bg, 0.16) },
+    convoTitle: { fontSize: 14.5, fontWeight: "600", lineHeight: 19, color: t.fg },
+    convoLast: { fontSize: 13.5, lineHeight: 18, color: t.muted },
+    convoUnread: { color: t.fg, fontWeight: "600" },
+    lockNote: { flexDirection: "row", alignItems: "center", gap: 7, marginTop: 14 },
+    lockText: { flex: 1, fontSize: 13, lineHeight: 18, color: t.muted },
     note: { fontSize: 13.5, color: t.muted, marginTop: 10, lineHeight: 19 },
     deleteRow: { marginTop: 10 },
     deleteActions: { flexDirection: "row", gap: 16, marginTop: 6 },
@@ -198,6 +203,15 @@ export function makeStyles(t: Theme) {
     liveText: { fontSize: 14, fontWeight: "700", color: t.green },
     toastNote: { fontSize: 13.5, color: t.muted, marginTop: 6, lineHeight: 19 },
     toastActions: { flexDirection: "row", gap: 8, marginTop: 12 },
+
+    // ---- "Is it working now?"
+    askNote: { minHeight: 76, maxHeight: 132, marginTop: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: Math.max(r - 3, 8), borderWidth: 1, borderColor: t.border, backgroundColor: t.bg, fontSize: 16, lineHeight: 22, color: t.fg },
+    askError: { fontSize: 13.5, lineHeight: 19, marginTop: 8, color: t.red },
+    askLater: { alignSelf: "center", minHeight: 36, justifyContent: "center", paddingHorizontal: 12, marginTop: 6, marginBottom: -6 },
+    askLaterText: { fontSize: 14, fontWeight: "600", color: t.muted },
+    askDone: { flexDirection: "row", alignItems: "center", gap: 8 },
+    askDoneText: { flex: 1, fontSize: 15, lineHeight: 21, fontWeight: "600", color: t.fg },
+    bubbleAsk: { alignSelf: "stretch", maxWidth: "100%", backgroundColor: t.bg, borderWidth: 1, borderColor: t.border, paddingVertical: 14 },
 
     // ---- inline entry points
     askbar: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingLeft: 10, paddingRight: 8, borderRadius: b ?? 999, backgroundColor: t.bg, borderWidth: 1, borderColor: t.border },

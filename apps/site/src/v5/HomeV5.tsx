@@ -54,7 +54,7 @@ function Hero() {
           inside your app
         </h1>
         <p className="h5-lede">
-          <span>Your users post ideas and vote.</span> <span>When you ship one, your app tells them.</span>
+          <span>Your users post ideas, vote, and tell you what’s broken.</span> <span>When it’s live or fixed, your app tells them.</span>
         </p>
         <div className="h5-cta">
           <a className="pill pill-primary" href={START_URL}>
@@ -125,7 +125,7 @@ function Try() {
       <div className="v3-wrap t5-in">
         <div className="t5-copy">
           <h2>Try it. It’s the real thing.</h2>
-          <p>This is the actual YouAsked sheet, the one the people who use your app would see, running here in demo mode. Nothing you do in it is saved.</p>
+          <p>This is the actual YouAsked sheet, the one the people who use your app would see, running here in demo mode. Nothing you do in it is saved. Here everyone can read and vote. In a new app only you can read what people write, unless you pick Everyone.</p>
           <ul className="t5-list">
             <li>
               <b>It asks for you</b>

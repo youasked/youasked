@@ -23,6 +23,8 @@ DEV=$!; echo $DEV >> $LEFT
 n=0; until curl -s localhost:18733/ > /dev/null; do sleep 1; n=$((n+1)); [ $n -gt 60 ] && { cat /tmp/ya-dev.log; exit 1; }; done
 node test/scenario.mjs
 node test/private.mjs
+node test/readers.mjs
+node test/leaves.mjs
 node test/closed.mjs
 node test/private-message.mjs
 node test/persona.mjs

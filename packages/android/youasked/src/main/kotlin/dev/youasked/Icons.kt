@@ -109,6 +109,21 @@ internal fun IconChat(color: Color, size: Dp = 13.dp) {
     }
 }
 
+/** A small padlock, next to the promise that only the team reads it. */
+@Composable
+internal fun IconLock(color: Color, size: Dp = 14.dp) {
+    Canvas(Modifier.size(size)) {
+        val u = this.size.minDimension / 24f
+        val shackle = Path().apply {
+            moveTo(7f * u, 12f * u); lineTo(7f * u, 8.5f * u)
+            cubicTo(7f * u, 1.8f * u, 17f * u, 1.8f * u, 17f * u, 8.5f * u)
+            lineTo(17f * u, 12f * u)
+        }
+        drawPath(shackle, color, style = Stroke(2.6f * u))
+        drawRoundRect(color, Offset(3f * u, 11f * u), Size(18f * u, 11.5f * u), CornerRadius(3.2f * u))
+    }
+}
+
 @Composable
 internal fun IconFrame(color: Color, size: Dp = 16.dp) {
     Canvas(Modifier.size(size)) {

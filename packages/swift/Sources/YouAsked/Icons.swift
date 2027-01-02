@@ -145,6 +145,27 @@ struct IconChat: View {
     }
 }
 
+/// A small padlock, next to the promise that only the team reads it.
+struct IconLock: View {
+    var color: Color
+    var size: CGFloat = 14
+    var body: some View {
+        Canvas { ctx, sz in
+            let u = size / 24
+            let ox = (sz.width - size) / 2, oy = (sz.height - size) / 2
+            ctx.fill(Path(roundedRect: CGRect(x: ox + 4 * u, y: oy + 10.5 * u, width: 16 * u, height: 11.5 * u), cornerRadius: 3 * u), with: .color(color))
+            var shackle = Path()
+            shackle.move(to: CGPoint(x: ox + 7.5 * u, y: oy + 11 * u))
+            shackle.addLine(to: CGPoint(x: ox + 7.5 * u, y: oy + 7 * u))
+            shackle.addArc(center: CGPoint(x: ox + 12 * u, y: oy + 7 * u), radius: 4.5 * u, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+            shackle.addLine(to: CGPoint(x: ox + 16.5 * u, y: oy + 11 * u))
+            ctx.stroke(shackle, with: .color(color), style: StrokeStyle(lineWidth: max(1.4, 2.4 * u), lineCap: .butt))
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
 struct IconFrame: View {
     var color: Color
     var size: CGFloat = 16

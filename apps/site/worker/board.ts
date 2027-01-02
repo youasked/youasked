@@ -163,7 +163,7 @@ export function boardPage(site: string, app: BoardApp, tab: Tab, data: { request
   let items: Req[] = [];
   if (tab === "top") {
     items = data.requests ?? [];
-    content = list(slug, items, "No requests yet. Be the first to ask from inside the app.");
+    content = list(slug, items, c.shipped ? "No open requests. What's shipped is in the changelog." : "No requests yet. Be the first to ask from inside the app.");
   } else if (tab === "roadmap") {
     const r = data.roadmap!;
     items = [...r.planned, ...r.inProgress, ...r.shipped];

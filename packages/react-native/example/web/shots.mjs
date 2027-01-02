@@ -62,7 +62,7 @@ for (const scheme of ["light", "dark"]) {
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
   await page.goto(`http://localhost:${port}/?scheme=light&open=sheet`, { waitUntil: "networkidle0" });
   await new Promise((r) => setTimeout(r, 1800));
-  const visible = async () => page.evaluate(() => Boolean([...document.querySelectorAll("*")].find((e) => e.textContent === "Ideas, votes and what's new")));
+  const visible = async () => page.evaluate(() => Boolean([...document.querySelectorAll("*")].find((e) => e.textContent === "Ideas, problems and what's new")));
   console.log("sheet open before drag:", await visible());
   // Small drag first: should snap back.
   await page.mouse.move(195, 120);

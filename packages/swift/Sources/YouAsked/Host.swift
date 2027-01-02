@@ -59,7 +59,10 @@ struct YouAskedHost: ViewModifier {
     @ViewBuilder private var overlays: some View {
         if !model.disabled && !model.isPresented {
             ZStack {
-                if let n = model.toastNotice, options.cards {
+                if let n = model.toastNotice, n.ask, options.cards {
+                    AskToast(notice: n, options: options)
+                        .id(n.id)
+                } else if let n = model.toastNotice, options.cards {
                     CardPlacement(options: options, top: false) {
                         ShippedToast(notice: n, onOpen: {
                             model.markSeen([n.id])
@@ -73,11 +76,11 @@ struct YouAskedHost: ViewModifier {
                     }
                 } else if model.nudgeVisible, let s = model.nudgeSettings {
                     CardPlacement(options: options, top: s.position == .top) {
-                        NudgeToast(settings: s, appName: model.appName, onOpen: { model.open() }, onDismiss: { model.nudgeDismissed() })
+                        NudgeToast(settings: s, say: model.say, onOpen: { model.open() }, onDismiss: { model.nudgeDismissed() })
                     }
                 }
-                if options.trigger == .floating {
-                    Launcher(options: options, badge: !model.unseen.isEmpty) { model.open() }
+                if options.trigger == .floating && !model.answering {
+                    Launcher(options: options, say: model.say, badge: !model.unseen.isEmpty) { model.open() }
                 }
             }
             .animation(.spring(response: 0.42, dampingFraction: 0.75), value: model.toastNotice?.id)
@@ -151,9 +154,11 @@ private struct SheetStyle: ViewModifier {
 private struct CardPlacement<Content: View>: View {
     var options: HostOptions
     var top: Bool
+    /// Right above the keyboard, while they're writing in the card.
+    var low = false
     @ViewBuilder var content: () -> Content
     var body: some View {
-        let lift: CGFloat = options.trigger == .floating ? 68 : 0
+        let lift: CGFloat = low ? 12 - options.offset : options.trigger == .floating ? 68 : 0
         VStack {
             if !top { Spacer(minLength: 0) }
             HStack {
@@ -172,6 +177,7 @@ private struct CardPlacement<Content: View>: View {
 struct Launcher: View {
     @Environment(\.yaTheme) private var t
     var options: HostOptions
+    var say: Words
     var badge: Bool
     var action: () -> Void
     @State private var shown = false
@@ -195,8 +201,8 @@ struct Launcher: View {
                     .shadow(color: .black.opacity(0.3), radius: 14, y: 8)
                 }
                 .buttonStyle(TapStyle())
-                .accessibilityLabel(options.label?.isEmpty == false ? options.label! : "Feature requests")
-                .accessibilityHint(badge ? "You have something new" : "Opens feature requests")
+                .accessibilityLabel(options.label?.isEmpty == false ? options.label! : say.launcher)
+                .accessibilityHint(badge ? "You have something new" : say.launcherHint)
                 if options.position == .bottomLeading { Spacer(minLength: 0) }
             }
             .padding(.horizontal, 20)
@@ -223,13 +229,41 @@ private struct ToastShell<Content: View>: View {
             }
             content()
         }
-        .padding(16).padding(.bottom, -2)
-        .background(
-            RoundedRectangle(cornerRadius: t.radius + 6, style: .continuous).fill(t.bg)
-                .overlay(RoundedRectangle(cornerRadius: t.radius + 6, style: .continuous).stroke(t.border, lineWidth: 1))
-                .shadow(color: .black.opacity(0.25), radius: 24, y: 12)
-        )
-        .accessibilityElement(children: .contain)
+        .modifier(CardSurface())
+    }
+}
+
+private struct CardSurface: ViewModifier {
+    @Environment(\.yaTheme) private var t
+    func body(content: Content) -> some View {
+        content
+            .padding(16).padding(.bottom, -2)
+            .background(
+                RoundedRectangle(cornerRadius: t.radius + 6, style: .continuous).fill(t.bg)
+                    .overlay(RoundedRectangle(cornerRadius: t.radius + 6, style: .continuous).stroke(t.border, lineWidth: 1))
+                    .shadow(color: .black.opacity(0.25), radius: 24, y: 12)
+            )
+            .accessibilityElement(children: .contain)
+    }
+}
+
+/// "Is it working now?" on its own card. It sits right above the keyboard while they write what they see.
+private struct AskToast: View {
+    let options: HostOptions
+    @StateObject private var ask: AskModel
+
+    init(notice: Notice, options: HostOptions) {
+        self.options = options
+        _ask = StateObject(wrappedValue: YAModel.shared.question(notice))
+    }
+
+    var body: some View {
+        CardPlacement(options: options, top: false, low: ask.typing) {
+            DidItWork(ask: ask).modifier(CardSurface())
+        }
+        .animation(.easeOut(duration: 0.2), value: ask.typing)
+        .onValueChange(of: ask.typing) { YAModel.shared.answering = $0 }
+        .onDisappear { YAModel.shared.answering = false }
     }
 }
 
@@ -299,23 +333,23 @@ struct WhatsNewToast: View {
 struct NudgeToast: View {
     @Environment(\.yaTheme) private var t
     var settings: NudgeSettings
-    var appName: String
+    var say: Words
     var onOpen: () -> Void
     var onDismiss: () -> Void
     var body: some View {
-        ToastShell(kicker: "Help shape \(appName)", onDismiss: onDismiss) {
+        ToastShell(kicker: "Help shape \(say.app)", onDismiss: onDismiss) {
             HStack(alignment: .center, spacing: 12) {
                 IconIdea(color: t.accent, size: 20, ink: t.bg)
                     .frame(width: 36, height: 36)
                     .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(t.tint))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(settings.message ?? "Got an idea for \(appName)?").ya(17, .heavy, style: .headline, tracking: -0.2, line: 22)
-                    Text("Ask for a feature or vote on what others want.").ya(13.5, .regular, .muted, line: 19)
+                    Text(settings.message ?? "Got an idea for \(say.app)?").ya(17, .heavy, style: .headline, tracking: -0.2, line: 22)
+                    Text(say.nudge).ya(13.5, .regular, .muted, line: 19)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.top, 6)
-            ToastActions(primary: "Share an idea", secondary: "Not now", onPrimary: onOpen, onSecondary: onDismiss)
+            ToastActions(primary: say.nudgeOpen, secondary: "Not now", onPrimary: onOpen, onSecondary: onDismiss)
         }
     }
 }

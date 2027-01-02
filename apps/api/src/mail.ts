@@ -258,9 +258,10 @@ export async function emailReply(env: Env, r: RequestRow, body: string, commentI
   if (ctx?.via === "email") return emailReplyAsEmail(env, r, { subject: ctx.subject ?? r.title }, body, commentId, images, author);
   const { results } = await env.DB.prepare(
     `SELECT DISTINCT u.id, u.email, u.name FROM users u
-     WHERE ${WAITING} AND (u.id = ?1 OR u.id IN (SELECT user_id FROM comments WHERE request_id = ?2 AND is_team = 0 AND user_id IS NOT NULL)) LIMIT ${BATCH}`,
+     WHERE ${WAITING} AND (u.id = ?1 OR (u.id IN (SELECT user_id FROM comments WHERE request_id = ?2 AND is_team = 0 AND user_id IS NOT NULL)
+       AND NOT EXISTS (SELECT 1 FROM comments p WHERE p.id = ?4 AND p.private = 1))) LIMIT ${BATCH}`,
   )
-    .bind(r.author_id, r.id, `reply:${commentId}`)
+    .bind(r.author_id, r.id, `reply:${commentId}`, commentId)
     .all<Person>();
   if (!results.length) return void (await jobDone(env.DB, r.id, `reply:${commentId}`));
   const a = await env.DB.prepare("SELECT name, email_inbox, email_token, app_url, persona FROM apps WHERE id = ?")

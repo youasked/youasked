@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
+<!-- What the package always sends: what people write, a random id (one per install), your own id for the person if your app
+     passes one, and the app version, iOS version and phone model. In all apps but "Only you" ones, what people write is also looked up while
+     they write it, to show requests like it.
+     Not listed, because it depends on your app. Add these to your own app's privacy answers if you use them:
+     - Photos or Videos: only if you set YouAsked.captureScreenshot. Without it there is no way to attach a picture.
+     - Name and Email Address: only if you pass them to YouAsked.identify. -->
 <dict>
 	<key>NSPrivacyTracking</key>
 	<false/>

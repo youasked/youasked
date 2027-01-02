@@ -10,7 +10,7 @@ public struct YAAskBar: View {
     let placeholder: String
     public init(placeholder: String = "Ask for a feature…") { self.placeholder = placeholder }
     public var body: some View {
-        Themed { Inner(placeholder: placeholder) }
+        Themed { Inner(placeholder: model.say.entry(placeholder)) }
     }
     private struct Inner: View {
         @ObservedObject private var model = YAModel.shared
@@ -41,7 +41,8 @@ public struct YAAskBar: View {
     }
 }
 
-/// A card with the top requests and vote buttons, for a dashboard or home tab.
+/// A card with the top requests and vote buttons, for a dashboard or home tab. Where only the team reads what people
+/// write, it shows the person their own conversations instead.
 public struct YAFeatureCard: View {
     let heading: String, description: String, limit: Int
     public init(heading: String = "Shape what's next", description: String = "Vote on ideas or suggest your own", limit: Int = 3) {
@@ -62,12 +63,12 @@ public struct YAFeatureCard: View {
                             .frame(width: 36, height: 36)
                             .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(t.tint))
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(heading).ya(16, .bold, style: .headline, tracking: -0.1)
-                            Text(description).ya(13, .regular, .muted, style: .footnote)
+                            Text(model.say.entry(heading)).ya(16, .bold, style: .headline, tracking: -0.1)
+                            Text(model.say.entry(description)).ya(13, .regular, .muted, style: .footnote)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    if let notice = model.config?.unseen.first(where: { $0.kind == "shipped" }) {
+                    if let notice = model.config?.unseen.first(where: { $0.kind == "shipped" && !$0.ask }) {
                         Tap(action: { model.markSeen([notice.id]); model.open(requestId: notice.requestId) }) {
                             HStack(spacing: 10) {
                                 GreenDot()
@@ -80,7 +81,13 @@ public struct YAFeatureCard: View {
                         }
                     }
                     if let rows {
-                        if !rows.isEmpty {
+                        if !rows.isEmpty && model.only {
+                            VStack(spacing: 0) {
+                                ForEach(Array(rows.prefix(limit).enumerated()), id: \.element.id) { i, r in
+                                    ConversationRow(request: r, appName: model.appName, divider: i < min(rows.count, limit) - 1, onOpen: { model.open(requestId: r.id) })
+                                }
+                            }
+                        } else if !rows.isEmpty {
                             VStack(spacing: 8) {
                                 ForEach(rows.prefix(limit)) { r in
                                     RequestRow(client: model.client, request: r, compact: true, onOpen: { model.open(requestId: r.id) })
@@ -91,7 +98,7 @@ public struct YAFeatureCard: View {
                         Skeleton(rows: 2)
                     }
                     HStack(spacing: 8) {
-                        YAButton(label: "Suggest an idea", small: true, fill: true) { model.open(view: .new) }
+                        YAButton(label: model.say.cardOpen, small: true, fill: true) { model.open(view: .new) }
                         if let rows, rows.count > limit {
                             YAButton(label: "See all \(rows.count)", small: true, ghost: true, fill: true) { model.open(view: .board) }
                         }
@@ -99,10 +106,10 @@ public struct YAFeatureCard: View {
                 }
                 .padding(16)
                 .background(RoundedRectangle(cornerRadius: t.radius + 6, style: .continuous).fill(t.bg))
-                .task {
+                .task(id: model.only) {
                     model.ensureLoaded()
-                    rows = try? await model.client.list(sort: "top", status: "active")
-                    if rows == nil { rows = [] }
+                    let found = model.only ? try? await model.client.mine() : try? await model.client.list(sort: "top", status: "active")
+                    if !Task.isCancelled { rows = found ?? [] }
                 }
             }
         }
@@ -123,12 +130,14 @@ public struct YARequestButton: View {
     public init(_ variant: Variant = .pill, label: String = "Request a feature", sublabel: String? = "Vote on what we build next") {
         self.variant = variant; self.label = label; self.sublabel = sublabel
     }
-    public var body: some View { Themed { Inner(variant: variant, label: label, sublabel: sublabel) } }
+    public var body: some View { Themed { Inner(variant: variant, given: label, givenSub: sublabel) } }
 
     private struct Inner: View {
         @ObservedObject private var model = YAModel.shared
         @Environment(\.yaTheme) private var t
-        let variant: Variant, label: String, sublabel: String?
+        let variant: Variant, given: String, givenSub: String?
+        private var label: String { model.say.entry(given) }
+        private var sublabel: String? { givenSub.map(model.say.entry) }
         var body: some View {
             if !model.disabled {
                 Group {

@@ -9,7 +9,7 @@ struct Nav {
 
 // MARK: - Bubbles
 
-enum BubbleTone { case `in`, out, win, error }
+enum BubbleTone { case `in`, out, win, error, ask }
 
 struct Bubble<Content: View>: View {
     @Environment(\.yaTheme) private var t
@@ -26,6 +26,7 @@ struct Bubble<Content: View>: View {
             case .out: return t.accent
             case .win: return t.greenTint
             case .error: return t.redTint
+            case .ask: return t.bg
             }
         }()
         let shape = CornerShape(20, bl: tone == .out ? 20 : 6, br: tone == .out ? 6 : 20)
@@ -33,6 +34,7 @@ struct Bubble<Content: View>: View {
             .padding(.vertical, 10).padding(.horizontal, 14)
             .frame(maxWidth: stretch ? .infinity : nil, alignment: .leading)
             .background(shape.fill(fill))
+            .overlay(shape.stroke(tone == .ask ? t.border : Color.clear, lineWidth: 1))
             .scaleEffect(shown ? 1 : 0.92)
             .opacity(shown ? 1 : 0)
             .onAppear { withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { shown = true } }
@@ -160,6 +162,7 @@ struct HomeView: View {
 
     @StateObject private var top: Loader<[FeatureRequest]>
     @StateObject private var shipped: Loader<[FeatureRequest]>
+    @StateObject private var own: Loader<[FeatureRequest]>
     @State private var text: String
     @State private var thread: [ThreadItem] = []
     @State private var similar: [FeatureRequest] = []
@@ -171,13 +174,18 @@ struct HomeView: View {
     @State private var focused = false
     @State private var seq = 0
     @State private var arrivedIDs = Set<String>()
+    /// The "Is it working now?" bubble they're writing in, kept in view above the keyboard.
+    @State private var writingAbout: String?
+    @State private var writes = 0
 
     init(draft: String?, focus: Bool, topic: String?, placeholder: String?, nav: Nav) {
         let m = YAModel.shared
         let client = m.client
         self.draft = draft; self.focusOnAppear = focus; self.topic = topic; self.placeholderOverride = placeholder; self.nav = nav
-        _top = StateObject(wrappedValue: Loader { try await client.list(sort: "top", status: "active") })
-        _shipped = StateObject(wrappedValue: Loader { try await client.list(sort: "new", status: "shipped") })
+        // Only the team reads what people write: their own conversations take the place of everyone's requests.
+        _top = StateObject(wrappedValue: Loader { m.only ? [] : try await client.list(sort: "top", status: "active") })
+        _shipped = StateObject(wrappedValue: Loader { m.only ? [] : try await client.list(sort: "new", status: "shipped") })
+        _own = StateObject(wrappedValue: Loader { m.only ? try await client.mine() : [] })
         _text = State(initialValue: draft ?? "")
         _notices = State(initialValue: m.config?.unseen ?? [])
         // What shipped since the last visit is shown once: read it now, then tell the server it's been seen.
@@ -188,11 +196,15 @@ struct HomeView: View {
     private var canSend: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).count >= 3 && !sending }
     private var chatting: Bool { !thread.isEmpty }
     private var asking: String? { topic != nil && placeholderOverride != nil ? topic : nil }
-    private var placeholder: String { placeholderOverride ?? "Ask for a feature…" }
+    private var popular: PopularPart {
+        guard let open = top.data?.count else { return .loading }
+        return PopularPart(open: open, shipped: shipped.data?.count, shippedFailed: shipped.error != nil)
+    }
+    private var placeholder: String { placeholderOverride ?? model.say.placeholder }
 
     var body: some View {
         VStack(spacing: 0) {
-            YAHeader(title: model.appName, subtitle: "Ideas, votes and what's new", onClose: nav.close,
+            YAHeader(title: model.appName, subtitle: model.say.subtitle, onClose: nav.close,
                      leading: { AppAvatar(icon: model.appIcon) }, trailing: { EmptyView() })
             ScrollViewReader { proxy in
                 ScrollView {
@@ -206,20 +218,25 @@ struct HomeView: View {
                 .onValueChange(of: thread.count) { _ in
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { withAnimation { proxy.scrollTo("bottom", anchor: .bottom) } }
                 }
+                .onValueChange(of: writes) { _ in
+                    guard let id = writingAbout else { return }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { withAnimation { proxy.scrollTo(id, anchor: .bottom) } }
+                }
             }
             composerArea
         }
         .onAppear(perform: appeared)
         .task { await focusIfNeeded() }
-        .task(id: text) { await lookupSimilar() }
+        .task(id: Similar.query(text, config: model.config)) { await lookupSimilar() }
         .onValueChange(of: model.config?.unseen.map(\.id) ?? []) { _ in absorbArrivals() }
+        .onValueChange(of: model.only) { _ in reloadLists() }
     }
 
     // MARK: pieces
 
     @ViewBuilder private var chat: some View {
         Bubble {
-            Text(asking.map { "Let's talk about \($0). What's missing, or what bugs you?" } ?? model.greeting ?? "Hey! What would make \(model.appName) better for you?")
+            Text(asking.map { "Let's talk about \($0). What's missing, or what bugs you?" } ?? model.greeting ?? model.say.greeting)
                 .ya(15, line: 21)
         }
         if let news {
@@ -250,8 +267,10 @@ struct HomeView: View {
             }
             .overlay(alignment: .topTrailing) { if yours != nil { Confetti().padding(.top, 14).padding(.trailing, 18) } }
         }
-        ForEach(notices.filter { n in !(n.kind == "shipped" && (news?.items.contains { $0.id == n.requestId } ?? false)) }) { n in
-            if n.kind == "reply" {
+        ForEach(Ask.onHome(notices, news: news, unseen: model.unseen)) { n in
+            if n.ask {
+                AskBubble(notice: n) { writingAbout = n.id; writes += 1 }
+            } else if n.kind == "reply" {
                 ReplyBubble(notice: n, appName: model.appName) { openRequest(n.requestId) }
             } else {
                 Bubble(tone: .win) {
@@ -265,22 +284,35 @@ struct HomeView: View {
             }
         }
 
-        if !chatting {
-            SectionBlock(title: "Popular right now", action: "See all", onAction: { nav.go(.board(tab: nil)) }) {
-                if let e = top.error {
-                    Text(errorText(e)).ya(13.5, .regular, .muted, line: 19).padding(.top, 2)
-                } else if let d = top.data {
-                    if d.isEmpty {
-                        Text("No requests yet. Yours could be the first.").ya(13.5, .regular, .muted, line: 19)
-                    } else {
+        if !chatting && model.only {
+            if let mine = own.data, !mine.isEmpty {
+                SectionBlock(title: "Your conversations", action: mine.count > 4 ? "See all" : nil, onAction: { nav.go(.mine) }) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(mine.prefix(4).enumerated()), id: \.element.id) { i, r in
+                            ConversationRow(request: r, appName: model.appName, divider: i < min(mine.count, 4) - 1, onOpen: { openRequest(r.id) })
+                        }
+                    }
+                }
+            }
+            if let e = own.error { Text(errorText(e)).ya(13.5, .regular, .muted, line: 19).padding(.top, 10) }
+            LockNote(text: model.say.lock)
+        }
+        if !chatting && !model.only {
+            if top.error != nil || popular != .leftOut {
+                SectionBlock(title: "Popular right now", action: "See all", onAction: { nav.go(.board(tab: nil)) }) {
+                    if let e = top.error {
+                        Text(errorText(e)).ya(13.5, .regular, .muted, line: 19).padding(.top, 2)
+                    } else if case .note(let text) = popular {
+                        Text(text).ya(13.5, .regular, .muted, line: 19)
+                    } else if let d = top.data, popular == .list {
                         VStack(spacing: 8) {
                             ForEach(d.prefix(3)) { r in
                                 RequestRow(client: model.client, request: r, compact: true, onOpen: { openRequest(r.id) })
                             }
                         }
+                    } else {
+                        Skeleton(rows: 2)
                     }
-                } else {
-                    Skeleton(rows: 2)
                 }
             }
             if let s = shipped.data, !s.isEmpty {
@@ -319,14 +351,18 @@ struct HomeView: View {
                 ReplyBubble(notice: notice, appName: model.appName) { openRequest(notice.requestId) }
             case .posted(_, let request):
                 Bubble {
-                    rich(("Got it. ", false), (request.title, true), (" is on the board, and we'll tell you right here when it ships.", false)).ya(15, line: 21)
-                    BubbleLink(label: "View request") { openRequest(request.id) }
+                    if model.only {
+                        Text(model.say.sent).ya(15, line: 21)
+                    } else {
+                        rich(("Got it. ", false), (request.title, true), (" is on the board, and we'll tell you right here when it ships.", false)).ya(15, line: 21)
+                    }
+                    BubbleLink(label: model.say.openSent) { openRequest(request.id) }
                 }
             case .error(_, let text):
                 Bubble(tone: .error) { Text(text).ya(15, line: 21).accessibilityAddTraits(.isStaticText) }
             }
         }
-        if chatting && !sending {
+        if chatting && !sending && !model.only {
             HStack {
                 Spacer()
                 Tap(action: { nav.go(.board(tab: nil)) }) {
@@ -373,7 +409,7 @@ struct HomeView: View {
                 }
                 .padding(.bottom, 8)
             }
-            Composer(text: $text, placeholder: placeholder, label: asking != nil ? placeholder : "Ask for a feature", sendLabel: "Send",
+            Composer(text: $text, placeholder: placeholder, label: asking != nil ? placeholder : model.say.composerLabel, sendLabel: "Send",
                      maxLength: 2000, canSend: canSend, focused: $focused, onSend: send)
             if model.captureScreenshot != nil || (model.config?.canCredit == true && !text.trimmingCharacters(in: .whitespaces).isEmpty) {
                 HStack(spacing: 8) {
@@ -427,7 +463,7 @@ struct HomeView: View {
     private func openRequest(_ id: String) { nav.go(.detail(id: id, from: .home)) }
 
     private func appeared() {
-        if !notices.isEmpty { model.markSeen(notices.map(\.id)) }
+        model.markSeen(Ask.told(notices))
         if let news {
             model.dismissWhatsNew()
             if news.items.contains(where: { $0.mine }) { Haptic.success() }
@@ -449,6 +485,16 @@ struct HomeView: View {
         Haptic.success()
     }
 
+    /// The settings arrived after this screen did, and only the team reads what people write here (or no longer).
+    private func reloadLists() {
+        similar = []
+        Task {
+            await own.run()
+            await top.run()
+            await shipped.run()
+        }
+    }
+
     private func focusIfNeeded() async {
         guard focusOnAppear else { return }
         // Wait for the sheet to finish sliding up, or the keyboard fights the animation.
@@ -457,8 +503,7 @@ struct HomeView: View {
     }
 
     private func lookupSimilar() async {
-        let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if q.count < 4 { similar = []; return }
+        guard let q = Similar.query(text, config: model.config) else { similar = []; return }
         try? await Task.sleep(nanoseconds: 350_000_000)
         guard !Task.isCancelled else { return }
         if let r = try? await model.client.similar(q), !Task.isCancelled { similar = Array(r.prefix(3)) }

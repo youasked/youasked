@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import type { ImageSourcePropType } from "react-native";
-import type { Client, Config, WhatsNew } from "./client";
+import type { Client, Config, Notice, WhatsNew } from "./client";
 import type { Styles } from "./styles";
 import type { Theme } from "./theme";
 
@@ -70,6 +70,10 @@ export type InternalContext = {
   client: Client;
   config: Config | null;
   markSeen: (ids: string[]) => void;
+  /** They answered "Is it working now?" (or closed it), so nothing else about that request is news. */
+  answered: (n: Notice) => void;
+  /** "I haven't updated yet": keep the question until the app starts again. */
+  askLater: (n: Notice) => void;
   /** What shipped since this person's last visit, until they've been shown it. */
   whatsNew: WhatsNew | null;
   dismissWhatsNew: () => void;

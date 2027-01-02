@@ -6,7 +6,7 @@ import { Button, CopyButton, Dialog, Icon, PageHead, useFail, useInterval, useLo
 import { secretStore } from "./FirstRun";
 
 export const setupPrompt = (name: string, publicKey: string) =>
-  `Add YouAsked to ${name} so people can ask for features, vote, and hear when what they asked for ships.
+  `Add YouAsked to ${name} so people can ask for features, tell me what's broken, and hear when it's live.
 
 Read https://youasked.dev/install and follow it from start to finish:
 1. Before changing anything, work out the platforms (web, iPhone, Android, Expo or React Native) and how the app is laid out.

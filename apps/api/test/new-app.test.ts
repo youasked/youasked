@@ -79,6 +79,22 @@ test("from no app to a working widget, without leaving the chat", async (t) => {
   assert.match((await mei.call("check_setup")).text, /^YouAsked is working in Plantpal: .*Nobody has asked for anything yet/);
 });
 
+test("who can read what people write: asked for, or picked and said out loud", async (t) => {
+  const w = await world(t);
+  const mei = await w.person("mei", { plan: "studio" });
+  const mode = (name: string) => (w.db.prepare("SELECT private_mode AS m FROM apps WHERE name = ?").get(name) as any).m;
+  const quiet = (await mei.call("create_app", { name: "Plantpal" })).text;
+  assert.equal(mode("Plantpal"), 1);
+  assert.match(quiet, /Who can read what people write: only the team\..*Nobody chose this, so tell the person\. They can change it at https:\/\/app\.youasked\.dev\/a\/app_\w+\/settings/);
+  const open = (await mei.call("create_app", { name: "Board", who_can_read: "everyone" })).text;
+  assert.equal(mode("Board"), 0);
+  assert.match(open, /Who can read what people write: everyone\./);
+  assert.doesNotMatch(open, /Nobody chose this/);
+  assert.match((await mei.call("create_app", { name: "board", who_can_read: "only_you" })).text, /already in YouAsked.*Nothing was changed\.[^]*everyone\..*That's how this app was already/);
+  assert.equal(mode("Board"), 0, "an app that's here is never switched");
+  assert.equal((await mei.call("create_app", { name: "Nope", who_can_read: "friends" })).isError, true);
+});
+
 test("asked twice, it finds the same app", async (t) => {
   const w = await world(t);
   const mei = await w.person("mei");

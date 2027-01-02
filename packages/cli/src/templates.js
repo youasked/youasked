@@ -154,7 +154,7 @@ export default function FeedbackPage() {
 /** Copy-paste snippets for the entry points that belong somewhere only you know. */
 export const entrySnippets = {
   askbar: { import: "AskBar", jsx: "<AskBar />", what: "ask bar (a chat-style input that opens the composer)" },
-  card: { import: "FeatureCard", jsx: "<FeatureCard />", what: "feature card (top requests with vote buttons)" },
+  card: { import: "FeatureCard", jsx: "<FeatureCard />", what: "feature card (top requests with vote buttons, or their own messages when only you can read)" },
   settings: { import: "RequestButton", jsx: '<RequestButton variant="row" />', what: "settings row" },
   page: { import: "FeatureBoard", jsx: "<FeatureBoard />", what: "embedded page" },
 };
@@ -183,7 +183,7 @@ function waysIn(/** @type {import("./project.js").Kind} */ kind) {
 \`\`\`html
 <a href="#" data-youasked-open>Request a feature</a>                    <!-- any link or button opens it -->
 <youasked-request-button variant="row"></youasked-request-button>      <!-- a settings-style row; "pill" and "icon" also exist -->
-<youasked-feature-card limit="3"></youasked-feature-card>              <!-- top requests with vote buttons -->
+<youasked-feature-card limit="3"></youasked-feature-card>              <!-- top requests to vote on, or the person's own messages in an "Only you" app -->
 <youasked-ask-bar></youasked-ask-bar>                                  <!-- chat-style input -->
 <youasked-board height="640px"></youasked-board>                       <!-- the whole thing inline, for a /feedback page -->
 \`\`\`
@@ -202,11 +202,11 @@ The publishable key (\`ya_pub_…\`) is in the ${kind === "site" ? "page" : "cod
 ${
   ios
     ? `YARequestButton(.row)          // a row for settings; .icon for a toolbar
-YAFeatureCard()                // top requests with vote buttons
+YAFeatureCard()                // top requests to vote on, or the person's own messages in an "Only you" app
 YAAskAbout(topic: "charts")    // a quiet prompt next to a feature
 YouAsked.open()                // from any button of your own`
     : `RequestButton(variant = Row)      // a row for settings; Icon for a top bar
-FeatureCard()                     // top requests with vote buttons
+FeatureCard()                     // top requests to vote on, or the person's own messages in an "Only you" app
 AskAbout(topic = "charts")        // a quiet prompt next to a feature
 YouAsked.open()                   // from any button of your own`
 }
@@ -223,7 +223,7 @@ The publishable key (\`ya_pub_…\`) is in the app on purpose. The secret one is
 import { AskBar, FeatureCard, RequestButton, FeatureBoard } from "@youasked/${native ? "react-native" : "react"}";
 
 <AskBar />                          // chat-style input; good at the top of a home screen
-<FeatureCard />                     // top requests with vote buttons; good on a dashboard
+<FeatureCard />                     // top requests to vote on, or the person's own messages in an "Only you" app; good on a dashboard
 <RequestButton variant="row" />     // settings-style row ("pill" and "icon" also exist, e.g. for a header)
 <FeatureBoard />                    // the whole thing inline, for a /feedback page or a tab
 \`\`\`

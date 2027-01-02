@@ -6,7 +6,7 @@ import { alert } from "./alert";
 import { dashboardBase } from "./auth";
 import { count } from "./counts";
 import { cleanText, newId } from "./lib";
-import { checkName } from "./new-app";
+import { checkName, onlyTeamReads } from "./new-app";
 import type { Env } from "./types";
 
 const signup = new Hono<{ Bindings: Env }>();
@@ -22,8 +22,12 @@ function fail(status: 400 | 429, error: string): never {
   throw new HTTPException(status, { res: Response.json({ error }, { status }) });
 }
 
+/** privateMode: false makes it a list everyone can read. Left out (an older CLI), only the team can, and the claim page asks. */
+type Body = { name?: string; email?: string; kind?: string; agent?: string; privateMode?: boolean };
+
 signup.post("/signup", async (c) => {
-  const body = await c.req.json<{ name?: string; email?: string; kind?: string; agent?: string }>().catch(() => ({}) as { name?: string; email?: string; kind?: string; agent?: string });
+  const body = await c.req.json<Body>().catch(() => ({}) as Body);
+  const privateMode = onlyTeamReads(body.privateMode);
   const tag = (v: unknown) => (typeof v === "string" && /^[a-z][a-z0-9-]{1,23}$/.test(v) ? v : null);
   const { name, error } = checkName(body.name);
   if (error) fail(400, error);
@@ -52,19 +56,20 @@ signup.post("/signup", async (c) => {
   // Whoever holds the claim link can move this app into their workspace, so it's long and random.
   const claimToken = newId("claim", 32);
   await c.env.DB.batch([
-    c.env.DB.prepare("INSERT INTO apps (id, name, public_key, secret_key, claim_token, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(
+    c.env.DB.prepare("INSERT INTO apps (id, name, public_key, secret_key, claim_token, created_at, private_mode) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(
       app.id,
       name,
       app.publicKey,
       app.secretKey,
       claimToken,
       t,
+      privateMode ? 1 : 0,
     ),
     c.env.DB.prepare("INSERT INTO signups (id, app_id, ip, email, created_at, kind, agent) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(newId("sgn"), app.id, ip, email, t, tag(body.kind), tag(body.agent)),
   ]);
   const dashboard = dashboardBase(c.env);
   return c.json(
-    { publicKey: app.publicKey, secretKey: app.secretKey, dashboardUrl: dashboard, claimUrl: `${dashboard}/claim?token=${claimToken}` },
+    { publicKey: app.publicKey, secretKey: app.secretKey, dashboardUrl: dashboard, claimUrl: `${dashboard}/claim?token=${claimToken}`, privateMode },
     201,
   );
 });

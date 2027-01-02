@@ -22,13 +22,13 @@ export function runBy(/** @type {Record<string, string | undefined>} */ env = pr
 }
 
 /** Makes a new app. */
-export async function signup(/** @type {string} */ api, /** @type {string} */ name, /** @type {{ email?: string, kind?: string }} */ { email = "", kind = "" } = {}) {
+export async function signup(/** @type {string} */ api, /** @type {string} */ name, /** @type {{ email?: string, kind?: string, onlyYou?: boolean }} */ { email = "", kind = "", onlyYou = true } = {}) {
   let res;
   try {
     res = await fetch(`${api}/v1/signup`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, agent: runBy(), ...(kind ? { kind } : {}), ...(email ? { email } : {}) }),
+      body: JSON.stringify({ name, agent: runBy(), privateMode: onlyYou, ...(kind ? { kind } : {}), ...(email ? { email } : {}) }),
     });
   } catch (err) {
     throw new Error(`Couldn't reach ${api} (${err instanceof Error ? err.message : err}). Check your connection, or pass --key and --secret to reuse an app.`);

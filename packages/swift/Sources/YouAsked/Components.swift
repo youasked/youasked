@@ -571,7 +571,8 @@ struct RequestRow: View {
 
     var body: some View {
         HStack(spacing: compact ? 10 : 12) {
-            VoteButton(client: client, request: request, compact: compact)
+            // Nobody else can see a private one, so there's nothing to vote on.
+            if !request.isPrivate { VoteButton(client: client, request: request, compact: compact) }
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(request.title).ya(compact ? 14.5 : 15, .semibold, line: 20).multilineTextAlignment(.leading)
@@ -599,6 +600,53 @@ struct RequestRow: View {
         }
         .padding(.vertical, compact ? 8 : 10).padding(.horizontal, compact ? 10 : 12)
         .background(RoundedRectangle(cornerRadius: t.radius, style: .continuous).fill(onTint ? t.bg : t.surface))
+    }
+}
+
+// MARK: - Conversations with the team
+
+/// One of your own conversations: what it's about, the last word in it, and whether a reply is waiting.
+struct ConversationRow: View {
+    @Environment(\.yaTheme) private var t
+    let request: FeatureRequest
+    let appName: String
+    var divider = true
+    var onOpen: () -> Void
+
+    var body: some View {
+        let line = request.lastLine(app: appName)
+        Tap(scale: false, label: "\(request.title). \(line)\(request.unread ? ". New reply" : "")", action: onOpen) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(request.title).ya(14.5, .semibold, line: 19).lineLimit(1)
+                    Text(line).ya(13.5, request.unread ? .semibold : .regular, request.unread ? .fg : .muted, line: 18).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if request.unread {
+                    Circle().fill(Color(red: 1, green: 0.231, blue: 0.188)).frame(width: 10, height: 10)
+                } else if request.status != .open {
+                    StatusPill(status: request.status)
+                } else {
+                    Text(ago(request.lastWord.at)).ya(12.5, .regular, .muted, style: .caption)
+                }
+            }
+            .padding(.vertical, 9).padding(.horizontal, 2)
+            .overlay(alignment: .bottom) { if divider { Rectangle().fill(t.border).frame(height: 0.5) } }
+        }
+    }
+}
+
+/// The promise, said where people decide what to write.
+struct LockNote: View {
+    @Environment(\.yaTheme) private var t
+    var text: String
+    var body: some View {
+        HStack(spacing: 7) {
+            IconLock(color: t.muted, size: 14)
+            Text(text).ya(13, .regular, .muted, style: .footnote, line: 18).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.top, 14)
+        .accessibilityElement(children: .combine)
     }
 }
 

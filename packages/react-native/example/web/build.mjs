@@ -6,7 +6,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const root = resolve(here, "..");
+// One copy of React for all of it: the example's own, or the one in RNW_FROM=/some/project.
+const from = resolve(process.env.RNW_FROM ?? resolve(here, ".."), "node_modules");
 mkdirSync(resolve(here, "out"), { recursive: true });
 
 // Expo's modules aren't needed on web: stand in a status bar that renders nothing.
@@ -19,15 +20,15 @@ const stubs = {
 };
 
 await build({
-  entryPoints: [resolve(here, "main.tsx")],
+  entryPoints: [resolve(here, process.env.ENTRY ?? "main.tsx")],
   bundle: true,
   outfile: resolve(here, "out/bundle.js"),
   format: "iife",
   jsx: "automatic",
   platform: "browser",
   logLevel: "info",
-  alias: { "react-native": resolve(root, "node_modules/react-native-web") },
-  nodePaths: [resolve(root, "node_modules")],
+  alias: { "react-native": resolve(from, "react-native-web"), react: resolve(from, "react"), "react-dom": resolve(from, "react-dom") },
+  nodePaths: [from],
   define: { __DEV__: "false", "process.env.NODE_ENV": '"production"', global: "window" },
   resolveExtensions: [".web.tsx", ".web.ts", ".tsx", ".ts", ".web.js", ".js", ".json"],
   plugins: [stubs],

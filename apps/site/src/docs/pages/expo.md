@@ -107,7 +107,7 @@ Yes. Each install gets its own random id, so people can ask and vote straight aw
 
 ### What do I answer in the App Store's and Google Play's privacy questions? {#store-privacy}
 
-It sends what people write, an id (a random one per install, or yours if you [sign people in](#identity)), and your app's version, the system version and the phone model, so you know what a problem happened on. None of it is for tracking or ads.
+It sends what people write, an id (a random one per install, or yours if you [sign people in](#identity)), and your app's version, the system version and the phone model, so you know what a problem happened on. The id and the versions are sent when your app starts YouAsked, also for people who never open it. If everyone can read the requests, what someone types is checked against existing ones as they write, and isn't kept; with [only you](/docs/private-mode), nothing they write is sent before they press Send. None of it is for tracking or ads.
 
 | | App Store Connect | Google Play |
 |---|---|---|

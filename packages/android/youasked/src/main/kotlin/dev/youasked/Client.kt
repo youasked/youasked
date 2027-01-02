@@ -11,10 +11,14 @@ import java.net.URLEncoder
 
 internal const val DEFAULT_API_URL: String = "https://api.youasked.dev"
 
-/** The HTTP contract of the YouAsked API (see packages/react-native/src/client.ts). */
+/**
+ * The HTTP contract of the YouAsked API. What a person typed only ever travels in the body, never in the address,
+ * because addresses end up in logs.
+ */
 internal interface Client {
     suspend fun config(): Config
     suspend fun list(sort: String, status: String): List<FeatureRequest>
+    /** Requests like what someone is typing. Only for apps where people can see each other's requests, see [canLookUp]. */
     suspend fun similar(q: String): List<FeatureRequest>
     suspend fun get(id: String): RequestDetail
     suspend fun create(input: NewRequest): Pair<FeatureRequest, List<Attachment>>
@@ -24,6 +28,9 @@ internal interface Client {
     suspend fun whatsNewSeen()
     suspend fun vote(id: String): VoteResult
     suspend fun comment(id: String, body: String): RequestComment
+
+    /** After a fix: whether it's working for them now, with what they see if it isn't. */
+    suspend fun outcome(id: String, working: Boolean, note: String? = null)
     suspend fun mine(): List<FeatureRequest>
     suspend fun seen(ids: List<String>)
 }
@@ -159,7 +166,7 @@ internal class HttpClient(
     override suspend fun list(sort: String, status: String): List<FeatureRequest> =
         Parse.requests(call("/requests?sort=$sort&status=$status").optJSONArray("requests"))
     override suspend fun similar(q: String): List<FeatureRequest> =
-        Parse.requests(call("/requests/similar?q=${enc(q)}").optJSONArray("requests"))
+        Parse.requests(call("/requests/similar", JSONObject().put("q", q)).optJSONArray("requests"))
     override suspend fun get(id: String): RequestDetail = Parse.detail(call("/requests/${enc(id)}"))
     override suspend fun create(input: NewRequest): Pair<FeatureRequest, List<Attachment>> {
         val body = JSONObject()
@@ -187,6 +194,10 @@ internal class HttpClient(
     }
     override suspend fun comment(id: String, body: String): RequestComment =
         Parse.comment(call("/requests/${enc(id)}/comments", JSONObject().put("body", body)).getJSONObject("comment"))
+    override suspend fun outcome(id: String, working: Boolean, note: String?) {
+        // Without a note there is no "note" at all: org.json leaves out a null.
+        call("/requests/${enc(id)}/outcome", JSONObject().put("working", working).put("note", note))
+    }
     override suspend fun mine(): List<FeatureRequest> = Parse.requests(call("/me/requests").optJSONArray("requests"))
     override suspend fun seen(ids: List<String>) {
         call("/notifications/seen", JSONObject().put("ids", JSONArray(ids)))
@@ -212,6 +223,9 @@ internal object Parse {
         createdAt = o.optLong("createdAt"),
         voted = o.optBoolean("voted"),
         mine = o.optBoolean("mine"),
+        isPrivate = o.optBoolean("private"),
+        last = o.optJSONObject("last")?.let { LastMessage(it.optString("body"), it.optBoolean("team"), it.optLong("at")) },
+        unread = o.optBoolean("unread"),
     )
 
     fun requests(a: JSONArray?): List<FeatureRequest> = (0 until (a?.length() ?: 0)).map { request(a!!.getJSONObject(it)) }
@@ -244,6 +258,7 @@ internal object Parse {
         title = o.optString("title"),
         shipNote = o.str("shipNote"),
         reply = o.str("reply"),
+        ask = o.optBoolean("ask"),
     )
 
     fun nudge(o: JSONObject?): NudgeSettings? {
@@ -276,6 +291,7 @@ internal object Parse {
             unseen = (0 until (unseen?.length() ?: 0)).map { notice(unseen!!.getJSONObject(it)) },
             whatsNew = news,
             nudge = nudge(o.optJSONObject("nudge")),
+            isPrivate = o.optBoolean("private"),
         )
     }
 }

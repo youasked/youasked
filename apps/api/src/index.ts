@@ -4,14 +4,19 @@ import { EVENT_TYPES, listDeliveries, newSecret, resend, sendTest, sweepDeliveri
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import {
+  COUNT_COMMENT,
   LAST_MESSAGE_SQL,
   addTeamComment,
+  lastMessageSql,
+  onlyTeam,
   recount,
   lastMessage,
   linkRequests,
   loadRequestById,
   mergeRequests,
   needsReply,
+  kindOf,
+  sayKind,
   stuckAfterFix,
   rootOf,
   setDone,
@@ -44,11 +49,11 @@ import { appUserId, cleanText, decodeBase64Url, newId, replierName, safeEqual, s
 import { deliver, handleEmail, inboundProof, inboxAddress, inboxDomain, logAddress, newInboxToken, type SetupMessage } from "./inbox";
 import { checkSender, cleanSenderAddress, setSender } from "./sender";
 import { resumeMail, type Mail } from "./mail";
-import drafts, { ASK_SQL, saveOutcome } from "./drafts";
+import drafts, { ASK_SQL, STALE_REPLY_SQL, saveOutcome } from "./drafts";
 import wake, { wakeAgent, wakeDue } from "./wake";
 import quality, { findSimilar, purgeRequest, unsubscribe } from "./quality";
 import { removeRequests, upsertRequests } from "./semantic";
-import { guardContent, limitIp, overLimit, reject } from "./spam";
+import { forgetCounts, guardContent, limitIp, overLimit, reject, tooManyHere } from "./spam";
 import publicBoards, { publicSettings, publicUrl, shareFields } from "./public";
 import { botTokenFor, loadIntegrations, notifyTeam, sealBotToken, sealTelegramTokens, tg } from "./notify";
 import {
@@ -153,14 +158,10 @@ function creditName(r: RequestRow & { author_name?: string | null }): string | n
   return r.author_name.split(/\s+/)[0] || null;
 }
 
-/** What end users may see of the context: where it was asked. Labels, email headers and the device are the team's. */
+/** What end users may see of the context: the topic the app gave it. The page, labels, email headers and the device are the team's. */
 function publicContext(raw: string | null): RequestContext | null {
-  const ctx = parseContext(raw);
-  if (!ctx) return null;
-  const out: RequestContext = {};
-  if (ctx.path) out.path = ctx.path;
-  if (ctx.topic) out.topic = ctx.topic;
-  return Object.keys(out).length ? out : null;
+  const topic = parseContext(raw)?.topic;
+  return topic ? { topic } : null;
 }
 
 function publicRequest(r: RequestRow & { voted?: number; author_name?: string | null }, me: UserRow | null, team = false) {
@@ -171,7 +172,8 @@ function publicRequest(r: RequestRow & { voted?: number; author_name?: string | 
     body: r.body,
     status: r.status,
     votes: r.vote_count,
-    comments: r.comment_count,
+    // Somebody else's count leaves out what only the team can read.
+    comments: team || (me && r.author_id === me.id) ? r.comment_count : r.comment_count - (r.private_comments ?? 0),
     shipNote: r.ship_note,
     shippedAt: r.shipped_at,
     context: team ? parseContext(r.context) : publicContext(r.context),
@@ -314,8 +316,13 @@ async function upsertUser(
  * Identity comes from headers:
  * - x-youasked-user: base64url JSON {id, email?, name?}, plus x-youasked-sig = hex HMAC-SHA256(secret key, id)
  * - x-youasked-anon: a random device id the widget keeps in localStorage
+ * `onlyLook` finds the person without saving anything about them: for a search while they type.
  */
-async function resolveUser(db: D1Database, app: AppRow, headers: Headers): Promise<UserRow | null> {
+async function resolveUser(db: D1Database, app: AppRow, headers: Headers, onlyLook = false): Promise<UserRow | null> {
+  const person = (externalId: string, isAnon: boolean, email: string | null, name: string | null) =>
+    onlyLook
+      ? db.prepare("SELECT * FROM users WHERE app_id = ? AND external_id = ?").bind(app.id, externalId).first<UserRow>()
+      : upsertUser(db, app.id, externalId, isAnon, email, name, `newuser:${app.id}:${headers.get("cf-connecting-ip") ?? "unknown"}`);
   const rawUser = headers.get("x-youasked-user");
   if (rawUser) {
     let parsed: { id?: unknown; email?: unknown; name?: unknown };
@@ -339,11 +346,11 @@ async function resolveUser(db: D1Database, app: AppRow, headers: Headers): Promi
       fail(401, "signature_required");
     }
     const name = cleanText(parsed.name, 120) || null;
-    return upsertUser(db, app.id, `u:${id}`, false, email, name, `newuser:${app.id}:${headers.get("cf-connecting-ip") ?? "unknown"}`);
+    return person(`u:${id}`, false, email, name);
   }
   const anon = headers.get("x-youasked-anon");
   if (anon && /^[A-Za-z0-9-]{8,64}$/.test(anon)) {
-    return upsertUser(db, app.id, `a:${anon}`, true, null, null, `newuser:${app.id}:${headers.get("cf-connecting-ip") ?? "unknown"}`);
+    return person(`a:${anon}`, true, null, null);
   }
   return null;
 }
@@ -402,7 +409,7 @@ app.route("/v1", cli);
 app.post("/v1/apps", async (c) => {
   const token = c.req.header("authorization")?.replace(/^Bearer /, "");
   if (!safeEqual(token, c.env.ADMIN_TOKEN)) fail(401, "unauthorized");
-  const body = await c.req.json<{ name?: string }>().catch(() => ({}) as { name?: string });
+  const body = await c.req.json<{ name?: string; privateMode?: boolean }>().catch(() => ({}) as { name?: string; privateMode?: boolean });
   const name = cleanText(body.name, 80);
   if (!name) fail(400, "name_required");
   const row = {
@@ -411,9 +418,9 @@ app.post("/v1/apps", async (c) => {
     secret_key: newId("ya_sec", 32),
   };
   await c.env.DB.prepare(
-    "INSERT INTO apps (id, name, public_key, secret_key, created_at) VALUES (?, ?, ?, ?, ?)",
+    "INSERT INTO apps (id, name, public_key, secret_key, created_at, private_mode) VALUES (?, ?, ?, ?, ?, ?)",
   )
-    .bind(row.id, name, row.public_key, row.secret_key, now())
+    .bind(row.id, name, row.public_key, row.secret_key, now(), body.privateMode === true ? 1 : 0)
     .run();
   return c.json({ id: row.id, name, publicKey: row.public_key, secretKey: row.secret_key });
 });
@@ -696,6 +703,7 @@ admin.get("/requests/:id", async (c) => {
     .all();
   const files = await attachmentsFor(c.env.DB, [r.id], new URL(c.req.url).origin);
   const conv = (await c.env.DB.prepare(`SELECT r.*, ${LAST_MESSAGE_SQL} FROM requests r WHERE r.id = ?`).bind(r.id).first<RequestRow & LastMessageCols>())!;
+  const working = (await c.env.DB.prepare("SELECT COUNT(*) AS n FROM outcomes WHERE request_id = ? AND answer = 'working'").bind(r.id).first<{ n: number }>())?.n ?? 0;
   const author = await c.env.DB.prepare(
     `SELECT u.id, u.email, u.name, u.is_anon, u.external_id,
             (SELECT COUNT(*) FROM requests x WHERE x.author_id = u.id AND x.status != 'merged') AS conversations
@@ -711,6 +719,8 @@ admin.get("/requests/:id", async (c) => {
     earlyAccess: early,
     author: author ? { id: author.id, email: author.email, name: author.name, anonymous: Boolean(author.is_anon), appUserId: appUserId(author.external_id), conversations: author.conversations } : null,
     linked: await linkedFor(c.env.DB, c.get("app").id, r),
+    // Something that was broken: how many people answered "Working now" since the fix went out.
+    fix: r.status === "shipped" && (kindOf(conv) === "broken" || working) ? { working } : null,
     // BCC this on a reply sent from your own mailbox and it's saved here (inbox.ts logTeamReply)
     logAddress: c.get("app").email_inbox ? logAddress(c.env, c.get("app"), r.number) : null,
   });
@@ -722,6 +732,7 @@ function conversationFields(r: RequestRow & LastMessageCols) {
     last: lastMessage(r),
     needsReply: needsReply(r),
     stuck: stuckAfterFix(r),
+    kind: kindOf(r),
     closedAt: r.closed_at ?? null,
     linkedTo: r.linked_to ?? null,
     linkedCount: r.linked_count ?? 0,
@@ -782,7 +793,7 @@ admin.patch("/requests/:id", async (c) => {
   const shipNote = body.shipNote !== undefined ? cleanText(body.shipNote, 500) || null : undefined;
   // Before the notice goes out, so "it's live" already comes with "is it working now?".
   if (typeof body.bug === "boolean") {
-    await c.env.DB.prepare("UPDATE requests SET bug = ?1 WHERE id = ?2 OR id = (SELECT linked_to FROM requests WHERE id = ?2)").bind(body.bug ? 1 : 0, r.id).run();
+    await sayKind(c.env.DB, r.id, body.bug);
   }
   const { notified, root, linked } = await setStatus(c.env.DB, r, status, shipNote, mailOf(c));
   // Picking Closed again after the person wrote back marks it done again.
@@ -1176,12 +1187,14 @@ pub.use("*", async (c, next) => {
   const live = row.always_live ? true : (await entitlements(c.env, row)).live;
   const testModeMessage = `This app is in test mode. It works on localhost and in dev builds until it's claimed in a workspace or on a paid plan: ${dashboardBase(c.env)}`;
   if (!live && !isDevClient(c.req.raw.headers)) fail(402, "test_mode", { message: testModeMessage });
-  if (live && !row.live_at && !isDevClient(c.req.raw.headers)) {
+  // A search while someone types leaves nothing behind: not the text, not who it was.
+  const onlyLook = c.req.path.endsWith("/requests/similar");
+  if (live && !row.live_at && !onlyLook && !isDevClient(c.req.raw.headers)) {
     c.executionCtx.waitUntil(c.env.DB.prepare("UPDATE apps SET live_at = ? WHERE id = ? AND live_at IS NULL").bind(Date.now(), row.id).run().catch(() => {}));
   }
   c.set("app", row);
   c.set("mode", live ? "live" : "test");
-  const user = await resolveUser(c.env.DB, row, c.req.raw.headers);
+  const user = await resolveUser(c.env.DB, row, c.req.raw.headers, onlyLook);
   if (!live && user) {
     const earlier = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE app_id = ? AND created_at < ?")
       .bind(row.id, user.created_at)
@@ -1202,7 +1215,7 @@ pub.get("/config", async (c) => {
        FROM notifications n
        JOIN requests r ON r.id = n.request_id
        LEFT JOIN comments cm ON cm.id = n.comment_id
-       WHERE n.user_id = ? AND n.seen_at IS NULL ORDER BY n.created_at DESC LIMIT 8`,
+       WHERE n.user_id = ? AND n.seen_at IS NULL AND NOT ${STALE_REPLY_SQL} ORDER BY n.created_at DESC LIMIT 8`,
     )
       .bind(me.id)
       .all<{ id: string; kind: string; comment_id: string | null; request_id: string; title: string; ship_note: string | null; reply: string | null; ask: number }>();
@@ -1243,6 +1256,9 @@ pub.get("/config", async (c) => {
  */
 async function whatsNewFor(db: D1Database, a: AppRow, me: UserRow) {
   const appId = a.id;
+  // A fix they're asked about ("is it working now?") has its own card, and one they answered for is settled.
+  const notAsked = `NOT EXISTS (SELECT 1 FROM notifications n WHERE n.request_id = r.id AND n.user_id = ?1 AND ${ASK_SQL})
+         AND NOT EXISTS (SELECT 1 FROM outcomes o WHERE o.request_id = r.id AND o.user_id = ?1)`;
   const since = Math.max(me.last_whats_new_at ?? 0, me.created_at);
   const { results } = await db
     .prepare(
@@ -1251,14 +1267,14 @@ async function whatsNewFor(db: D1Database, a: AppRow, me: UserRow) {
        FROM requests r
        LEFT JOIN votes v ON v.request_id = r.id AND v.user_id = ?1
        LEFT JOIN users au ON au.id = r.author_id
-       WHERE r.app_id = ?2 AND r.status = 'shipped' AND r.shipped_at > ?3 AND ${visibleSql(a, "?1")}
+       WHERE r.app_id = ?2 AND r.status = 'shipped' AND r.shipped_at > ?3 AND ${visibleSql(a, "?1")} AND ${notAsked}
        ORDER BY mine DESC, r.shipped_at DESC LIMIT 5`,
     )
     .bind(me.id, appId, since)
     .all<{ id: string; title: string; ship_note: string | null; shipped_at: number; mine: number }>();
   if (!results.length) return null;
   const total = await db
-    .prepare(`SELECT COUNT(*) AS n FROM requests r WHERE r.app_id = ?2 AND r.status = 'shipped' AND r.shipped_at > ?3 AND ${visibleSql(a, "?1")}`)
+    .prepare(`SELECT COUNT(*) AS n FROM requests r WHERE r.app_id = ?2 AND r.status = 'shipped' AND r.shipped_at > ?3 AND ${visibleSql(a, "?1")} AND ${notAsked}`)
     .bind(me.id, appId, since)
     .first<{ n: number }>();
   return {
@@ -1297,18 +1313,23 @@ pub.get("/requests", async (c) => {
   return c.json({ requests: results.map((r) => publicRequest(r, me)) });
 });
 
-pub.get("/requests/similar", async (c) => {
-  const q = cleanText(c.req.query("q"), 200);
-  if (q.length < 3) return c.json({ requests: [] });
-  // Each lookup can run an embedding; typing is debounced, so this is plenty for a person.
-  await limitIp(c.env.DB, c.req.raw.headers, "similar", 300);
-  const me = c.get("user");
+/** Existing requests like what someone is typing. The text is used for this answer and then forgotten: no row, no log line, no cache. */
+async function likeThis(c: Ctx, typed: unknown) {
+  c.header("cache-control", "no-store");
   const a = c.get("app");
-  // In private mode there's nothing of anyone else's to suggest.
-  if (a.private_mode) return c.json({ requests: [] });
+  const q = cleanText(typed, 200);
+  // With "Only you" there's nothing of anyone else's to suggest, so there's no search at all.
+  if (a.private_mode || q.length < 3) return c.json({ requests: [] });
+  // Each lookup can run an embedding; typing is debounced, so this is plenty for a person.
+  if (tooManyHere(`similar:${c.req.header("cf-connecting-ip") ?? "unknown"}`, 300)) fail(429, "slow_down");
+  const me = c.get("user");
   const scored = await findSimilar(c.env, a.id, q, me?.id ?? "", undefined, me?.id ?? c.req.header("cf-connecting-ip") ?? "anon");
   return c.json({ requests: scored.filter((x) => visibleTo(a, x.r, me)).slice(0, 4).map((x) => publicRequest(x.r, me)) });
-});
+}
+
+pub.post("/requests/similar", async (c) => likeThis(c, (await c.req.json<{ q?: unknown } | null>().catch(() => null))?.q));
+// Widgets from before 2 January 2027 put the text in the address. They have to keep working, and wrangler.jsonc keeps addresses out of our logs.
+pub.get("/requests/similar", (c) => likeThis(c, c.req.query("q")));
 
 /**
  * Someone can take back a request they wrote while it's still only theirs: open or awaiting
@@ -1343,9 +1364,10 @@ pub.get("/requests/:id", async (c) => {
   if (r.status === "merged" && r.merged_into) return c.json({ redirect: r.merged_into });
   const { results } = await c.env.DB.prepare(
     `SELECT c.id, c.body, c.is_team, c.created_at, c.user_id, u.name FROM comments c
-     LEFT JOIN users u ON u.id = c.user_id WHERE c.request_id = ? ORDER BY c.created_at LIMIT 200`,
+     LEFT JOIN users u ON u.id = c.user_id WHERE c.request_id = ?1 AND (c.private = 0 OR ?2 = 1) ORDER BY c.created_at LIMIT 200`,
   )
-    .bind(r.id)
+    // Written while only the team could read the app: it stays between them and the person, whoever can see the request now.
+    .bind(r.id, me && r.author_id === me.id ? 1 : 0)
     .all<{ id: string; body: string; is_team: number; created_at: number; user_id: string | null; name: string | null }>();
   const origin = new URL(c.req.url).origin;
   const files = await attachmentsFor(c.env.DB, [r.id], origin);
@@ -1483,7 +1505,7 @@ pub.post("/requests/:id/comments", async (c) => {
     ...ids.map((u) =>
       c.env.DB.prepare("UPDATE uploads SET comment_id = ?, request_id = ? WHERE id = ? AND user_id = ? AND app_id = ? AND request_id IS NULL AND comment_id IS NULL").bind(id, r.id, u, me.id, c.get("app").id),
     ),
-    c.env.DB.prepare("INSERT INTO comments (id, request_id, user_id, is_team, body, created_at) VALUES (?, ?, ?, 0, ?, ?)").bind(
+    c.env.DB.prepare(`INSERT INTO comments (id, request_id, user_id, is_team, body, created_at, private) VALUES (?1, ?2, ?3, 0, ?4, ?5, ${onlyTeam("?2")})`).bind(
       id,
       r.id,
       me.id,
@@ -1491,7 +1513,7 @@ pub.post("/requests/:id/comments", async (c) => {
       t,
     ),
     // Writing again reopens a conversation the team had marked done.
-    c.env.DB.prepare("UPDATE requests SET comment_count = comment_count + 1, updated_at = ?, closed_at = NULL WHERE id = ?").bind(t, r.id),
+    c.env.DB.prepare(`UPDATE requests SET ${COUNT_COMMENT}, updated_at = ?1, closed_at = NULL WHERE id = ?2`).bind(t, r.id),
     // Answering a reply means they've read it.
     c.env.DB.prepare("UPDATE notifications SET seen_at = ?1 WHERE user_id = ?2 AND request_id = ?3 AND kind = 'reply' AND seen_at IS NULL").bind(t, me.id, r.id),
   ]);
@@ -1568,7 +1590,7 @@ pub.get("/me/requests", async (c) => {
   // In private mode this is the person's list of conversations: only what they wrote, newest
   // activity first, with the last message and whether the team's reply is still unread.
   const { results } = await c.env.DB.prepare(
-    `SELECT r.*, au.name AS author_name, (v.user_id IS NOT NULL) AS voted, ${LAST_MESSAGE_SQL},
+    `SELECT r.*, au.name AS author_name, (v.user_id IS NOT NULL) AS voted, ${lastMessageSql("AND (private = 0 OR r.author_id = ?1)")},
             (SELECT COUNT(*) FROM notifications n WHERE n.request_id = r.id AND n.user_id = ?1 AND n.seen_at IS NULL) AS unread
      FROM requests r
      LEFT JOIN votes v ON v.request_id = r.id AND v.user_id = ?1
@@ -1618,7 +1640,7 @@ async function sweepUploads(env: Env): Promise<void> {
 
 async function tick(env: Env, at: Date) {
   const daily = at.getUTCHours() === 2 && at.getUTCMinutes() >= 30 && at.getUTCMinutes() < 40;
-  await Promise.all([sweepDeliveries(env, daily), sealTelegramTokens(env), wakeDue(env), resumeMail(env), ...(daily ? [runListening(env), sweepUploads(env), forgetAddresses(env)] : [])]);
+  await Promise.all([sweepDeliveries(env, daily), sealTelegramTokens(env), wakeDue(env), resumeMail(env), forgetCounts(env.DB), ...(daily ? [runListening(env), sweepUploads(env), forgetAddresses(env)] : [])]);
 }
 
 /**

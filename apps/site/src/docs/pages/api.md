@@ -27,7 +27,7 @@ Errors are JSON with an `error` code, and sometimes a `message` you can show:
 | 400 | `bad_user_header` | `x-youasked-user` isn't base64url JSON. |
 | 400 | `bad_user_id` | The user id is missing, empty, longer than 200 characters, or not a string or number. |
 | 401 | `bad_signature` | `x-youasked-sig` doesn't match the user id (or id and email). |
-| 401 | `signature_required` | The app requires signed users and no signature was sent. |
+| 401 | `signature_required` | A user id came without its signature. People without an id (anonymous) never get this. |
 | 401 | `identity_required` | The route needs a person (signed in or anonymous device id) and none was sent. |
 | 404 | `not_found` | Unknown id, or not visible to this person. |
 | 422 | `looks_like_spam` | The text was judged spam. Has a `message`. |
@@ -60,7 +60,7 @@ How the API treats a user:
 
 - A valid signature over the id: accepted. If the signature also covers the email, the email is kept; otherwise it is dropped.
 - A signature that doesn't match: `401 bad_signature`.
-- No signature: accepted as unsigned, unless **Require signed users** is on for the app (`requireSignature`), which gives `401 signature_required`. Turn it on once your server signs every user.
+- A user id without a signature: `401 signature_required`. That's **Check signed-in people** in Settings (`requireSignature`), which is on for a new app. Turn it off to accept unsigned ids. Anonymous people are never refused.
 - `x-youasked-user` wins over `x-youasked-anon`.
 
 Development clients without an `Origin` header (React Native, iOS and Android debug builds) also send `x-youasked-dev: 1`, which test mode allows.
@@ -71,7 +71,7 @@ Development clients without an `Origin` header (React Native, iOS and Android de
 |---|---|
 | `GET /v1/config` | Bootstrap: app name, `mode` (`test` or `live`), nudge and persona settings, unseen replies and ship notices (up to 8), and what's new. |
 | `GET /v1/requests` | Up to 100 requests. `status`: `active` (default: open, planned, in progress), `all`, or one status. `sort`: `top` (default) or `new`. |
-| `GET /v1/requests/similar?q=` | Up to 4 existing requests like `q`, to catch duplicates while someone types. |
+| `POST /v1/requests/similar` | `{ "q": "…" }`: up to 4 existing requests like it, to catch duplicates while someone types. The text isn't stored or logged, and in private mode the answer is always empty. `GET` with `?q=` still works for older widgets; don't use it for new code, because addresses end up in logs. |
 | `GET /v1/requests/:id` | One request with its comments (up to 200), attachments and `canDelete`. A merged request answers `{ "redirect": "<id>" }`. |
 | `POST /v1/requests` | Create a request. Needs a person. Returns 201. |
 | `DELETE /v1/requests/:id` | The author takes back their request, while it is open and nobody else has voted or replied. `403 cant_delete` otherwise. |
@@ -90,7 +90,7 @@ Development clients without an `Origin` header (React Native, iOS and Android de
 | `title` | string | Required. 3 to 120 characters, or `400 title_too_short`. |
 | `body` | string | Optional, up to 2000. |
 | `attachments` | string[] | Up to 3 ids from `POST /v1/uploads`. |
-| `context` | object | `{ path?, topic?, meta? }`. `path` starts with `/` (query and hash are dropped); `topic` up to 60; `meta` up to 6 string or number values. |
+| `context` | object | `{ path?, topic?, meta? }`. `path` is the page, starts with `/` (everything from `?` or `#` is dropped) and is only ever shown to your team; `topic` up to 60; `meta` up to 6 string or number values. |
 | `credit` | boolean | "Credit me when it ships". Honoured for signed-in people with a name. |
 | `private` | boolean | A private conversation. Always true in [private mode](/docs/private-mode). |
 
@@ -111,7 +111,7 @@ A request object looks like this:
   "comments": 4,
   "shipNote": null,
   "shippedAt": null,
-  "context": { "path": "/settings", "topic": "appearance" },
+  "context": { "topic": "appearance" },
   "creditName": null,
   "createdAt": 1795504623000,
   "voted": true,
@@ -146,11 +146,11 @@ No test mode applies here. The [MCP server](/mcp) and the CLI use these routes t
 | Field | Type | Notes |
 |---|---|---|
 | `name` | string | Up to 60. Empty gives `400 name_required`. |
-| `requireSignature` | boolean | Refuse unsigned users (`401 signature_required`). |
+| `requireSignature` | boolean | Refuse a user id without a signature (`401 signature_required`). On for a new app. Anonymous people can always write in. |
 | `allowedOrigins` | string[] or null | Up to 20 exact origins like `https://acme.app`. `null` allows any website. An empty array blocks every browser origin. |
 | `moderation` | `"off"` or `"approve"` | Hold new requests as `pending` until you approve them. |
 | `slug`, `publicBoard`, `description` | string, boolean, string | The [public board](/docs/public-board). Slugs are 3 to 40 of `a-z 0-9 -`. Errors: `bad_slug`, `slug_reserved`, `slug_required`, `409 slug_taken`. |
-| `privateMode` | boolean | [Private mode](/docs/private-mode). |
+| `privateMode` | boolean | [Who can read what people write](/docs/private-mode): `true` for only you, `false` for everyone. What people wrote while it was `true` never becomes public. |
 | `watermark` | boolean | The "YouAsked" line. Turning it off needs Pro or Studio (`402 upgrade_required`). |
 | `nudge` | object or null | [Nudge settings](/docs/theming#nudge). |
 | `persona` | object or null | `{ name, role, avatar, intro }`, see [your message](/docs/theming#message). |
@@ -160,9 +160,9 @@ No test mode applies here. The [MCP server](/mcp) and the CLI use these routes t
 
 | Method and path | What it does |
 |---|---|
-| `GET /v1/admin/requests` | Every request except merged ones, up to 500, with author, voters count, last message and `needsReply`. `status=all` includes merged; `status=<one>` filters. |
-| `GET /v1/admin/requests/:id` | One request with comments, voters (up to 200), early-access list, author and linked conversations. |
-| `PATCH /v1/admin/requests/:id` | `{ status?, title?, body?, shipNote?, private? }`. Setting `status` to `shipped` tells everyone who asked, once. Returns `{ request, notified, told }`. |
+| `GET /v1/admin/requests` | Every request except merged ones, up to 500, with author, voters count, last message, `needsReply` and `kind` (`broken`, `new` or null). `status=all` includes merged; `status=<one>` filters. |
+| `GET /v1/admin/requests/:id` | One request with comments, voters (up to 200), early-access list, author and linked conversations. After a fix, `fix.working` is how many people said it's working now. |
+| `PATCH /v1/admin/requests/:id` | `{ status?, title?, body?, shipNote?, private?, bug? }`. Setting `status` to `shipped` tells everyone who asked, once. Add `bug: true` for something that was broken: web apps, React Native from 0.4.5, and iOS and Android from 0.4.3 then ask them "Is it working now?". `bug: false` says it's new, so nobody is asked. Left out, the agent's first look decides, if there was one. Returns `{ request, notified, told }`. |
 | `DELETE /v1/admin/requests/:id` | Delete a request with its votes, comments and uploads. |
 | `POST /v1/admin/requests/:id/comments` | Reply as your team. JSON `{ body?, attachments?, everyone?, as? }`, or multipart with up to 4 `images`. The person is told in the app, by email if their email was signed, and by a [webhook](/docs/webhooks). |
 | `PATCH /v1/admin/requests/:id/comments/:commentId` | Edit a team reply: `{ body }`. Nobody is told again. |

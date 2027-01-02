@@ -17,12 +17,18 @@ export type FeatureRequest = {
   shipNote: string | null;
   shippedAt: number | null;
   /** Where it was asked from: the page path and/or a topic like "charts". */
-  context: { path?: string; topic?: string } | null;
+  /** The topic the app gave it. The page it was written on is for the app's team, so the server never sends it here. */
+  context: { topic?: string } | null;
   /** First name of the person who asked, when they opted in to being thanked and it has shipped. */
   creditName: string | null;
   createdAt: number;
   voted: boolean;
   mine: boolean;
+  /** Only the person who wrote it and the team can read it. */
+  private?: boolean;
+  /** From mine(): the last message in it, and whether the team's reply is still unread. */
+  last?: { body: string; team: boolean; at: number };
+  unread?: boolean;
 };
 
 export type Attachment = { id: string; url: string };
@@ -56,6 +62,8 @@ export type Notice = {
   reply: string | null;
   /** Images the team sent with the reply. */
   replyAttachments?: Attachment[];
+  /** They reported a problem, so ask whether the fix worked. */
+  ask?: boolean;
 };
 
 export type Config = {
@@ -64,6 +72,8 @@ export type Config = {
   identified: boolean;
   /** Identified with a name, so "Credit me when it ships" makes sense. */
   canCredit: boolean;
+  /** Only the team reads what people write: each person sees their own conversations and nobody else's requests. */
+  private?: boolean;
   unseen: Notice[];
   whatsNew: WhatsNew | null;
 };
@@ -161,7 +171,9 @@ export function createClient({ appKey, apiUrl, user, signature, getAnon }: Clien
         method: method ?? (body === undefined && !raw ? "GET" : "POST"),
         headers: h,
         body: (raw ?? (body === undefined ? undefined : JSON.stringify(body))) as never,
-      });
+        // In a browser (Expo web), send the site's name along and not the whole page address. Phones send neither.
+        referrerPolicy: "strict-origin",
+      } as RequestInit);
     } catch {
       throw new YouAskedError("network");
     }
@@ -177,8 +189,8 @@ export function createClient({ appKey, apiUrl, user, signature, getAnon }: Clien
     config: () => call<Config>("/config"),
     list: (sort: "top" | "new", status: "active" | "shipped" | "all") =>
       call<{ requests: FeatureRequest[] }>(`/requests?sort=${sort}&status=${status}`).then((d) => d.requests),
-    similar: (q: string) =>
-      call<{ requests: FeatureRequest[] }>(`/requests/similar?q=${encodeURIComponent(q)}`).then((d) => d.requests),
+    /** What someone is typing goes in the body, never in the address: addresses end up in logs. */
+    similar: (q: string) => call<{ requests: FeatureRequest[] }>("/requests/similar", { q }).then((d) => d.requests),
     get: (id: string) => call<RequestDetail>(`/requests/${encodeURIComponent(id)}`),
     create: (input: NewRequest) =>
       call<{ request: FeatureRequest; attachments?: Attachment[] }>("/requests", input).then((d) => ({
@@ -192,6 +204,8 @@ export function createClient({ appKey, apiUrl, user, signature, getAnon }: Clien
     vote: (id: string) => call<{ voted: boolean; votes: number }>(`/requests/${encodeURIComponent(id)}/vote`, {}),
     comment: (id: string, body: string, attachments: string[] = []) =>
       call<{ comment: RequestComment }>(`/requests/${encodeURIComponent(id)}/comments`, { body, ...(attachments.length ? { attachments } : {}) }).then((d) => d.comment),
+    /** After a fix: whether it's working for them now, with what they see if it isn't. */
+    outcome: (id: string, working: boolean, note?: string) => call<{ ok: true }>(`/requests/${encodeURIComponent(id)}/outcome`, { working, note }),
     mine: () => call<{ requests: FeatureRequest[] }>("/me/requests").then((d) => d.requests),
     seen: (ids: string[]) => call<{ ok: true }>("/notifications/seen", { ids }),
   };

@@ -359,7 +359,7 @@ server.registerTool(
       request: requestRef,
       status: z.enum(["open", "planned", "in_progress", "shipped", "declined", "closed"]),
       shipNote: z.string().max(500).optional().describe("Shown to users with the shipped message. Write it for them, not for developers."),
-      was_broken: z.boolean().optional().describe("Set it to true when this fixes something that was broken. They're then asked if it works now, and a no comes back to you as still stuck. Leave it out for a new feature."),
+      was_broken: z.boolean().optional().describe("true when this fixes something that was broken: they're then asked if it works now, and a no comes back to you as still stuck. false when it's something new. Leave it out and we go by what the first look at the message said."),
     },
     ...ASKS,
   },

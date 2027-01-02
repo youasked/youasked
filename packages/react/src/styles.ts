@@ -22,7 +22,8 @@ font-family:var(--ya-font,inherit);color:var(--_fg);font-size:15px;line-height:1
 .ya-scope :focus-visible{outline:2px solid var(--_accent);outline-offset:2px}
 .ya-scope :where(svg){display:block;flex:none}
 .ya-inline{display:block}
-.ya-overlay[hidden]{display:none}
+/* A page's own "input{display:block;width:100%}" would bring our hidden file picker back and push the text box out. */
+.ya-scope [hidden],.ya-overlay[hidden]{display:none!important}
 span.ya-inline{display:inline-block}
 
 /* ---------- overlay: bottom sheet on phones */
@@ -69,7 +70,7 @@ box-shadow:0 0 0 1px var(--_border),0 24px 70px rgba(0,0,0,.22);padding-bottom:0
 .ya-avatar{display:block;flex:none;border-radius:24%;object-fit:cover;background:var(--_surface)}
 
 /* ---------- body, lists */
-.ya-body{flex:1;min-height:0;overflow-y:auto;padding:6px 16px 18px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.ya-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:6px 16px 18px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .ya-list{list-style:none;display:flex;flex-direction:column;gap:8px}
 .ya-row{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:var(--_radius);background:var(--_surface)}
 .ya-row-sm{padding:8px 10px;gap:10px}

@@ -37,6 +37,8 @@ Pushes count only on the repository's default branch. Merged pull requests count
 
 The note people see is drafted from the first line of your commit message, or the pull request title, with the `closes YA-12` part, conventional prefixes like `feat:` or `fix(ui):` and a trailing `(#123)` removed. `feat: add dark mode, closes YA-12` becomes "Add dark mode". A note you already wrote on the request is kept.
 
+A commit doesn't say whether it was broken or is new. If your agent's first look called it a bug, people are asked "Is it working now?". Otherwise they're told it's live. To say it yourself, set `bug` on the request [in the API](/docs/api) first, or mark it shipped in the dashboard.
+
 ## Hand a request to an agent {#agents}
 
 Open a request in the dashboard and tap **Build it**. You get a prompt with the request, the votes, what people said, screenshots and acceptance criteria, and three ways to send it off:

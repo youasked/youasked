@@ -1,10 +1,12 @@
 // Today: only what wants a decision. Your coding agent reads each new message and leaves a reply here;
 // nothing reaches a user until someone taps Send. List and detail side by side on a desktop, cards on a phone.
 import { useEffect, useRef, useState } from "react";
-import { appApi, explain, type Req, type Setup, type WorkspaceApp } from "../api";
+import { appApi, explain, type Opened, type Req, type Setup, type WorkspaceApp } from "../api";
+import { lastVisit, startOfYesterday, whoCame } from "../quiet";
 import { Link } from "../router";
 import { appUrl, useSession } from "../session";
 import { Button, CopyButton, Dialog, ErrorState, Icon, Skeleton, timeAgo, useFail, useInterval, useLoad, useMedia, useToast } from "../ui";
+import { KindChoice, type Kind } from "../components";
 import { BuildDialog, DeleteDialog } from "./Detail";
 
 export type TodayCard = {
@@ -13,7 +15,7 @@ export type TodayCard = {
 };
 type Draft = { id: string; agent: string; kind: "bug" | "question" | "idea" | "other"; cause: string | null; files: string[]; reply: string | null; at: number };
 type Drafted = TodayCard & { draft: Draft };
-type LiveCheck = TodayCard & { sha: string; note: string | null; asks?: boolean };
+type LiveCheck = TodayCard & { sha: string; note: string | null; kind?: Kind | null; asks?: boolean };
 export type TodayData = {
   /** Left out by servers that don't know yet; the page then acts as if everything is set up. */
   setup?: Setup;
@@ -110,7 +112,7 @@ export function Today({ app }: { app: WorkspaceApp }) {
 
   const here = <T extends TodayCard>(xs: T[]) => xs.filter((x) => !held.has(x.id) || leaving === x.id);
   const drafted = here([...d.replies, ...d.decide]).filter((x) => !finished.has(x.draft.id));
-  const firstEver = here(d.waiting).find((x) => x.number === 1);
+  const firstEver = here(d.waiting).find((x) => x.number === 1 && !x.stuck);
   const waiting = here(d.waiting).filter((x) => x !== firstEver);
   const open = drafted.find((x) => x.id === picked) ?? drafted[0] ?? null;
   const fresh = d.setup && !d.setup.asked ? d.setup : null;
@@ -169,7 +171,7 @@ export function Today({ app }: { app: WorkspaceApp }) {
                 <li key={c.id}>
                   <Link to={appUrl(app.id, `/r/${c.id}`)} className="td-row">
                     <Face c={c} />
-                    <span className="grow"><span className="td-top"><b>{first(c)}</b><time>{timeAgo(c.at)}</time></span><span className="td-one">{c.message}</span></span>
+                    <span className="grow"><span className="td-top"><b>{first(c)}</b>{c.stuck && <em className="td-tag" data-warn>Still stuck</em>}<time>{timeAgo(c.at)}</time></span><span className="td-one">{c.message}</span></span>
                     <span className="td-go">Reply</span>
                   </Link>
                 </li>
@@ -187,6 +189,7 @@ export function Today({ app }: { app: WorkspaceApp }) {
             <h2>You're all caught up</h2>
             <p>{d.repliesThisWeek ? `You sent ${d.repliesThisWeek === 1 ? "1 reply" : `${d.repliesThisWeek} replies`} this week.` : "When someone writes in, it shows up here."}</p>
             {d.workingThisWeek > 0 && <p>{people(d.workingThisWeek)} said your fix is working.</p>}
+            <Visitors app={app} />
           </div>
         )}
         {!d.agent.name && !fresh && <AgentLine d={d} />}
@@ -201,8 +204,45 @@ export function Today({ app }: { app: WorkspaceApp }) {
   );
 }
 
+const useOpened = (app: WorkspaceApp, on: boolean) => {
+  const o = useLoad(() => (on ? appApi<Opened>(app.id, `/opened?since=${startOfYesterday()}`) : Promise.resolve(null)), [app.id, on]);
+  // A page left open overnight is about yesterday by the morning.
+  useInterval(() => document.visibilityState === "visible" && o.reload(), on ? 10 * 60_000 : null);
+  return o;
+};
+
+/** All caught up: one line that says people still come by. */
+function Visitors({ app }: { app: WorkspaceApp }) {
+  const { data } = useOpened(app, true);
+  return data?.people ? <p>{whoCame(app.name, data)}.</p> : null;
+}
+
+/** It's in the app and out in the world, and nobody has written yet. */
+function Quiet({ app, setup, o }: { app: WorkspaceApp; setup: Setup; o: Opened }) {
+  const invite = o.people > 0 && !o.message;
+  return (
+    <section className="td-start td-fresh" data-on>
+      <span className="td-tick"><Icon name="users" size={28} /></span>
+      <b>{whoCame(app.name, o)}</b>
+      {o.people ? (
+        <p>Nobody has written yet.{invite ? " A short message from you in the corner of the app can invite them to." : ""}</p>
+      ) : (
+        <p>So there was nobody to write to you. {lastVisit(o)}YouAsked is working, and this page tells you when people come.</p>
+      )}
+      {invite ? (
+        <Link to={appUrl(app.id, "/message")} className="btn btn-primary">Write your message</Link>
+      ) : (
+        !setup.alerts && <Link to={appUrl(app.id, "/integrations")} className="btn btn-default">Get alerts in Telegram, Slack or Discord</Link>
+      )}
+      {o.people > 0 && <small>If you opened it yourself, you're in that number too.</small>}
+      {o.mail && !setup.alerts && <small>The first message also goes to the owner's email.</small>}
+    </section>
+  );
+}
+
 /** Before anything has arrived: the one thing to do next, then the one thing worth setting up while you wait. */
 function Fresh({ app, setup }: { app: WorkspaceApp; setup: Setup }) {
+  const opened = useOpened(app, setup.seen && app.live);
   if (!setup.seen && setup.cli) {
     return (
       <section className="td-start td-fresh">
@@ -223,11 +263,13 @@ function Fresh({ app, setup }: { app: WorkspaceApp; setup: Setup }) {
       </section>
     );
   }
+  if (opened.loading && !opened.data) return <Skeleton rows={2} />;
+  if (opened.data && opened.data.liveSince !== null) return <Quiet app={app} setup={setup} o={opened.data} />;
   return (
     <section className="td-start td-fresh" data-on>
       <span className="td-tick"><Icon name="check" size={28} /></span>
       <b>YouAsked is working in {app.name}</b>
-      <p>Try it: ask for something from your app and watch it land here. {app.live ? `Once this version is out, so does everything your users ask for.` : "For now it works on your own computer."}</p>
+      <p>Try it: write something in your app and watch it land here. {app.live ? "So far it has only been opened on your own computer. Once this version is online, you'll see here how many people open it." : "For now it works on your own computer."}</p>
       {!setup.alerts && <Link to={appUrl(app.id, "/integrations")} className="btn btn-default">Get alerts in Telegram, Slack or Discord</Link>}
     </section>
   );
@@ -305,9 +347,11 @@ function Detail({ app, c, later }: { app: WorkspaceApp; c: Drafted; later: Later
   }, [text]);
 
   const changed = text !== null && text !== draft.reply;
+  // Older requests from when everyone could read them: while only you can, a reply goes to that person.
+  const only = c.private || Boolean(app.privateMode);
   const send = () => {
     if (!changed) change(null);
-    const to = c.private ? (c.from ? ` to ${name}` : "") : null;
+    const to = only ? (c.from ? ` to ${name}` : "") : null;
     later(c, to === null ? ["Posting…", "Posted", "Not posted. Your draft is still here."] : [`Sending${to}…`, `Sent${to}`, "Not sent. Your draft is still here."], `/drafts/${draft.id}/send`, changed ? { body: text } : {});
   };
   const facts = [timeAgo(c.at), c.screen, c.using].filter((x): x is string => Boolean(x));
@@ -333,14 +377,14 @@ function Detail({ app, c, later }: { app: WorkspaceApp; c: Drafted; later: Later
       )}
       {draft.reply ? (
         <>
-          <label className="td-label" htmlFor={`reply-${c.id}`}>Draft by {draft.agent}. {c.private ? `Only ${c.from ? name : "this person"} will see it.` : `Anyone using ${app.name} can read it.`}</label>
+          <label className="td-label" htmlFor={`reply-${c.id}`}>Draft by {draft.agent}. {only ? `Only ${c.from ? name : "this person"} will see it.` : `Anyone using ${app.name} can read it.`}</label>
           {text === null ? (
             <p className="td-draft" id={`reply-${c.id}`}>{draft.reply}</p>
           ) : (
             <textarea ref={box} id={`reply-${c.id}`} className="td-draft td-edit" autoFocus rows={1} maxLength={2000} value={text} onChange={(e) => change(e.target.value)} />
           )}
           <div className="td-btns">
-            <Button kind="primary" disabled={text !== null && !text.trim()} onClick={send}>{c.private ? "Send reply" : "Post publicly"}</Button>
+            <Button kind="primary" disabled={text !== null && !text.trim()} onClick={send}>{only ? "Send reply" : "Post publicly"}</Button>
             {text === null ? <Button onClick={() => change(draft.reply ?? "")}>Edit</Button> : <Button onClick={() => change(null)}>{changed ? "Discard changes" : "Cancel"}</Button>}
             {text === null && <Button kind="quiet" onClick={() => later(c, ["Moving to Requests…", "Moved to Requests", "Back on Today"], `/drafts/${draft.id}/dismiss`)}>Later</Button>}
           </div>
@@ -388,13 +432,17 @@ function TellDialog({ app, c, onClose, onDone }: { app: WorkspaceApp; c: LiveChe
   // A note that only repeats the title says nothing: better to ask for one.
   const plain = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const [note, setNote] = useState(c.note && plain(c.note) !== plain(c.title) ? c.note : "");
+  const guess: Kind | null = c.stuck || c.asks ? "broken" : (c.kind ?? null);
+  const [kind, setKind] = useState<Kind | null>(guess);
+  const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const fail = useFail();
   const tell = async () => {
+    if (!kind) return setMissing(true);
     setBusy(true);
     try {
-      const out = await appApi<{ notified: number }>(app.id, `/live/${c.id}`, { method: "POST", body: { live: true, note } });
+      const out = await appApi<{ notified: number }>(app.id, `/live/${c.id}`, { method: "POST", body: { live: true, note, bug: kind === "broken" } });
       toast(`${people(out.notified)} told it's live`);
       onDone();
     } catch (e) {
@@ -405,12 +453,13 @@ function TellDialog({ app, c, onClose, onDone }: { app: WorkspaceApp; c: LiveChe
   const everyone = c.people === 1 ? "them" : `all ${c.people}`;
   return (
     <Dialog title={`Tell ${people(c.people)} it's live`} onClose={onClose}>
+      <KindChoice value={kind} guess={guess} missing={missing} onPick={(k) => { setKind(k); setMissing(false); }} />
       <label className="td-label" htmlFor="tell-note">Add a note (optional)</label>
-      <textarea id="tell-note" className="input" rows={2} autoFocus maxLength={500} placeholder="For example: update the app, then look in Settings." value={note} onChange={(e) => setNote(e.target.value)} />
+      <textarea id="tell-note" className="input" rows={2} maxLength={500} placeholder="For example: update the app, then look in Settings." value={note} onChange={(e) => setNote(e.target.value)} />
       <p className="td-label td-seen">What they'll see in {app.name}</p>
       <div className="td-preview">
-        {c.asks ? <><small>We think this is fixed</small><b>Is it working now?</b><p>You told us: “{c.title}”</p></> : <><small>You asked for</small><b>{c.title}</b><p className="td-islive"><Icon name="check" size={14} /> It's live</p></>}
-        {note.trim() && <p>{note.trim()}</p>}
+        {!kind ? <p>Say what it was, and you'll see it here.</p> : kind === "broken" ? <><small>We think this is fixed</small><b>Is it working now?</b><p>You told us: “{c.title}”</p></> : <><small>You asked for</small><b>{c.title}</b><p className="td-islive"><Icon name="check" size={14} /> It's live</p></>}
+        {kind && note.trim() && <p>{note.trim()}</p>}
       </div>
       <p className="muted small">It goes out once and can't be taken back.</p>
       <div className="dialog-actions">

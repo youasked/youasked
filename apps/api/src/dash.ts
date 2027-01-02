@@ -16,7 +16,7 @@ import { adminOnly, forwardPath, proxiedPath } from "./dash-guard";
 import { cliDash } from "./cli-connect";
 import { connections } from "./mcp-oauth";
 import { alert } from "./alert";
-import { addApp, checkName, countFull, roomLeft } from "./new-app";
+import { addApp, checkName, countFull, onlyTeamReads, roomLeft } from "./new-app";
 import { TEAM_COOKIE, count, isTeam } from "./counts";
 import { FREE, appLive, freeAppId, isLive, limitsOf, planOf, subscriptionLive, type WorkspaceRow } from "./plans";
 import { emptyApp, setupOf } from "./setup";
@@ -206,12 +206,12 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
   dash.post("/workspaces/:wid/apps", async (c) => {
     const { ws, role } = await membership(c, c.req.param("wid"));
     if (!canManage(role)) fail(403, "forbidden");
-    const body = await c.req.json<{ name?: string }>().catch(() => ({}) as { name?: string });
+    const body = await c.req.json<{ name?: string; privateMode?: boolean }>().catch(() => ({}) as { name?: string; privateMode?: boolean });
     const { name, error } = checkName(body.name);
     if (error) fail(400, error);
     await checkAppRoom(c.env, ws);
     // The only time the full secret key is returned.
-    return c.json({ app: await addApp(c.env.DB, ws, name) }, 201);
+    return c.json({ app: await addApp(c.env.DB, ws, name, onlyTeamReads(body.privateMode)) }, 201);
   });
 
   /** The app, if the signed-in account belongs to its workspace. */
@@ -231,7 +231,7 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
   });
 
   dash.post("/claim", async (c) => {
-    const body = await c.req.json<{ claimToken?: string; secretKey?: string; workspaceId?: string; replace?: string }>().catch(() => ({}) as Record<string, string>);
+    const body = await c.req.json<{ claimToken?: string; secretKey?: string; workspaceId?: string; replace?: string; privateMode?: boolean }>().catch(() => ({}) as { claimToken?: string; secretKey?: string; workspaceId?: string; replace?: string; privateMode?: boolean });
     if (!body.workspaceId || (!body.claimToken && !body.secretKey)) fail(400, "bad_request");
     const { ws, role } = await membership(c, body.workspaceId);
     if (!canManage(role)) fail(403, "forbidden");
@@ -247,12 +247,14 @@ export function createDash(dispatch: (req: Request, env: Env, ctx: any) => Respo
     if (spare && body.replace !== spare.id) fail(409, "empty_app_in_the_way", { empty: spare });
     if (!spare) await checkAppRoom(c.env, ws);
 
+    // What they chose on the page, or what the app was made with.
+    const chosen = typeof body.privateMode === "boolean" ? Number(body.privateMode) : null;
     // The WHERE guard makes a double claim (two tabs) a no-op for the second one. The token stays, so the same link
     // can say "this is already yours" later; it opens nothing any more.
-    const moved = await c.env.DB.prepare("UPDATE apps SET workspace_id = ?, claimed_at = ? WHERE id = ? AND workspace_id IS NULL").bind(ws.id, Date.now(), app.id).run();
+    const moved = await c.env.DB.prepare("UPDATE apps SET workspace_id = ?1, claimed_at = ?2, private_mode = COALESCE(?4, private_mode) WHERE id = ?3 AND workspace_id IS NULL").bind(ws.id, Date.now(), app.id, chosen).run();
     if (!moved.meta.changes) fail(409, "already_claimed");
     if (spare) await c.env.DB.prepare("DELETE FROM apps WHERE id = ? AND workspace_id = ? AND NOT EXISTS (SELECT 1 FROM users WHERE app_id = apps.id) AND NOT EXISTS (SELECT 1 FROM requests WHERE app_id = apps.id)").bind(spare.id, ws.id).run();
-    return c.json({ app: appView(app, isLive(ws) || (await freeAppId(c.env.DB, ws.id)) === app.id), setup: await setupOf(c.env.DB, app.id) });
+    return c.json({ app: appView({ ...app, private_mode: chosen ?? app.private_mode }, isLive(ws) || (await freeAppId(c.env.DB, ws.id)) === app.id), setup: await setupOf(c.env.DB, app.id) });
   });
 
   // ------------------------------------------------------------ team

@@ -155,7 +155,7 @@ No. The library talks to YouAsked itself. You only need a server to [sign people
 
 ### What do I answer in Google Play's Data safety form? {#store-privacy}
 
-It sends what people write, an id (a random one per install, or yours if you [sign people in](#identity)), and your app's version, the Android version and the phone model, so you know what a problem happened on. In Google's list:
+It sends what people write, an id (a random one per install, or yours if you [sign people in](#identity)), and your app's version, the Android version and the phone model, so you know what a problem happened on. The id and the versions are sent when your app starts YouAsked, also for people who never open it. If everyone can read the requests, what someone types is checked against existing ones as they write, and isn't kept; with [only you](/docs/private-mode), nothing they write is sent before they press Send. In Google's list:
 
 - **Other user-generated content**, **Device or other IDs** and **Diagnostics**, all collected for **App functionality**.
 - **User IDs** if you sign people in, and **Name**, **Email address** or **Photos** only if you pass them.

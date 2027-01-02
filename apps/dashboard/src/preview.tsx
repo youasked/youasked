@@ -12,8 +12,8 @@ export type PreviewDraft = {
   place: "bottom" | "top";
   /** The corner message is switched on. Off, the corner shows just the button. */
   popup: boolean;
-  /** "board" is the claim page's picture: the sheet open on what people asked for. */
-  view: "corner" | "chat" | "board";
+  /** "board" and "private" are the claim page's picture: the sheet open on what everyone asked for, or on one person's conversations. */
+  view: "corner" | "chat" | "board" | "private";
   /** Bumped to show the message again (it types in once, like a real one). */
   replay: number;
 };
@@ -33,7 +33,7 @@ function Preview() {
   // "In the chat" opens the sheet the way the message does.
   useEffect(() => {
     if (!d || d.view === "corner") return;
-    const t = setTimeout(() => openYouAsked(d.view === "board" ? { view: "board" } : { view: "new", via: "message" }), 60);
+    const t = setTimeout(() => openYouAsked(d.view === "board" ? { view: "board" } : d.view === "private" ? {} : { view: "new", via: "message" }), 60);
     return () => clearTimeout(t);
   }, [d?.view, d?.replay]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -43,7 +43,7 @@ function Preview() {
       <StandIn name={d.appName} />
       <YouAsked
         key={`${d.view}-${d.replay}`}
-        demo="quiet"
+        demo={d.view === "private" ? "only-you" : "quiet"}
         appName={d.appName}
         appIcon={false}
         persona={d.persona}

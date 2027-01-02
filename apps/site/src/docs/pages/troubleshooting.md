@@ -34,7 +34,7 @@ You set **Allowed origins** in the dashboard settings and this website isn't on 
 
 - `ready={false}` holds the widget until you set it to `true`. If your identity fetch fails without settling, it stays held. Set `ready` to `true` in both the success and the error path, as in the [identity example](/docs/identity#react).
 - `401 bad_signature`: the signature was made with a different secret key (keys are per app), or over a different id than the one you pass in `user.id`. Numbers and strings sign the same (`42` and `"42"`).
-- `401 signature_required`: **Require signed users** is on and this user has no signature.
+- `401 signature_required`: your app passed a user id without its signature. [Sign it on your server](/docs/identity), or leave `user` out and people stay anonymous.
 
 ## My secret key ended up in the browser {#leaked-secret}
 

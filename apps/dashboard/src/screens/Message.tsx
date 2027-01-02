@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { appApi, uploadAvatar, type AppInfo, type WorkspaceApp } from "../api";
 import { useSession } from "../session";
+import { keepTyped } from "../typed";
 import { Button, ErrorState, Icon, PageHead, Skeleton, Switch, useFail, useLoad, useToast } from "../ui";
 
 const NUDGE_DEFAULTS = { everyDays: 7, activeSeconds: 30, skipVisits: 1, message: null, position: "bottom" as const };
@@ -33,7 +34,13 @@ export function MessageSetup({ app }: { app: WorkspaceApp }) {
     [d],
   );
   const [text, setText] = useState<Text>(saved);
-  useEffect(() => setText(saved), [saved]);
+  // A switch or a photo saves straight away and loads the page's settings again. Words typed but not saved yet stay.
+  const before = useRef({ id: app.id, saved });
+  useEffect(() => {
+    const was = before.current;
+    before.current = { id: app.id, saved };
+    setText((t) => (was.id === app.id ? keepTyped(t, was.saved, saved) : saved));
+  }, [app.id, saved]);
   const dirty = (Object.keys(LIMITS) as (keyof Text)[]).some((k) => text[k].trim() !== saved[k].trim());
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -156,7 +163,7 @@ export function MessageSetup({ app }: { app: WorkspaceApp }) {
               <div className="msg-card-head">
                 <div>
                   <h2>Message in the corner</h2>
-                  <p className="muted">Pops up now and then, like a text. Tapping it opens the chat.</p>
+                  <p className="muted">Pops up now and then, like a text. Tapping it opens the chat. Expo and React Native apps don't show it yet.</p>
                 </div>
                 <Switch
                   label="Pop up the message now and then"

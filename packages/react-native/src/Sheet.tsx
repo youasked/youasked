@@ -59,7 +59,7 @@ export function useInsets(): Insets {
  * On Android, measureInWindow counts from the bottom of the status bar while the keyboard's screenY
  * counts from the top of the screen, so the status bar height is taken off the keyboard's edge.
  */
-function useKeyboardPad(rootRef: RefObject<View | null>): [number, () => void] {
+export function useKeyboardPad(rootRef: RefObject<View | null>): [number, () => void] {
   const [keyboardTop, setKeyboardTop] = useState<number | null>(null);
   const [fallback, setFallback] = useState(0);
   const [rootBottom, setRootBottom] = useState(0);

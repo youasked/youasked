@@ -164,6 +164,17 @@ export function IconSpark({ color, size = 18 }: P) {
 }
 
 /** A picture: attach an image to a reply. */
+/** A small padlock, next to the promise that only the team reads it. */
+export function IconLock({ color, size = 14 }: P) {
+  const w = Math.max(1.4, size * 0.11);
+  return (
+    <View style={[box(size), { justifyContent: "flex-end" }]}>
+      <View style={{ width: size * 0.5, height: size * 0.46, borderWidth: w, borderBottomWidth: 0, borderTopLeftRadius: size * 0.25, borderTopRightRadius: size * 0.25, borderColor: color }} />
+      <View style={{ width: size * 0.78, height: size * 0.52, borderRadius: size * 0.14, backgroundColor: color }} />
+    </View>
+  );
+}
+
 export function IconImage({ color, size = 20 }: P) {
   const w = Math.max(1.6, size * 0.09);
   return (

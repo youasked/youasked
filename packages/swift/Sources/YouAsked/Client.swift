@@ -6,6 +6,7 @@ public let defaultAPIURL = URL(string: "https://api.youasked.dev")!
 protocol YouAskedAPI: Sendable {
     func config() async throws -> Config
     func list(sort: String, status: String) async throws -> [FeatureRequest]
+    /// Requests like the text somebody is writing. Ask `Similar.query` first whether it may be looked up at all.
     func similar(_ q: String) async throws -> [FeatureRequest]
     func get(_ id: String) async throws -> RequestDetail
     func create(_ input: NewRequest) async throws -> CreatedRequest
@@ -15,6 +16,8 @@ protocol YouAskedAPI: Sendable {
     func whatsNewSeen() async throws
     func vote(_ id: String) async throws -> VoteResult
     func comment(_ id: String, body: String) async throws -> RequestComment
+    /// After a fix: whether it's working for them now, with what they see if it isn't.
+    func outcome(_ id: String, working: Bool, note: String?) async throws
     func mine() async throws -> [FeatureRequest]
     func seen(_ ids: [String]) async throws
 }
@@ -31,6 +34,7 @@ enum Base64URL {
 }
 
 /// The real HTTP client. Mirrors packages/react-native/src/client.ts.
+/// Addresses end up in logs, so what people write only ever goes in the body. An address holds ids and our own words.
 final class LiveClient: YouAskedAPI, @unchecked Sendable {
     let appKey: String
     let base: String
@@ -174,7 +178,8 @@ final class LiveClient: YouAskedAPI, @unchecked Sendable {
     }
 
     func similar(_ q: String) async throws -> [FeatureRequest] {
-        try await call("/requests/similar?q=\(Self.encodeComponent(q))", as: Requests.self).requests
+        struct Req: Encodable { var q: String }
+        return try await call("/requests/similar", body: Req(q: q), as: Requests.self).requests
     }
 
     func get(_ id: String) async throws -> RequestDetail { try await call("/requests/\(Self.encodeComponent(id))") }
@@ -208,6 +213,11 @@ final class LiveClient: YouAskedAPI, @unchecked Sendable {
         struct Req: Encodable { var body: String }
         struct Res: Decodable { var comment: RequestComment }
         return try await call("/requests/\(Self.encodeComponent(id))/comments", body: Req(body: body), as: Res.self).comment
+    }
+
+    func outcome(_ id: String, working: Bool, note: String?) async throws {
+        struct Req: Encodable { var working: Bool; var note: String? }
+        _ = try await call("/requests/\(Self.encodeComponent(id))/outcome", body: Req(working: working, note: note), as: OK.self)
     }
 
     func mine() async throws -> [FeatureRequest] { try await call("/me/requests", as: Requests.self).requests }

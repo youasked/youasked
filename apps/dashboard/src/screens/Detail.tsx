@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { appApi, type ApiError, type Comment, type Req, type Status, type Voter, type WorkspaceApp } from "../api";
 import { AgentLogo } from "../agent-logos";
-import { AppUserIdFact, AttachButton, ClientFacts, Pictures, ReplyImageTray, RequestPicker, ShipDialog, StatusPopover, useReplyImages } from "../components";
+import { appCantAsk, AppUserIdFact, AttachButton, ClientFacts, Pictures, ReplyImageTray, RequestPicker, ShipDialog, StatusPopover, useReplyImages } from "../components";
 import { Link, navigate } from "../router";
 import { appUrl, useSession } from "../session";
 import { Button, CopyButton, Dialog, Empty, ErrorState, Icon, Skeleton, StatusChip, shortDate, timeAgo, useFail, useLoad, useNarrow, useToast } from "../ui";
 
 
-type Detail = { request: Req; attachments: { id: string; url: string }[]; comments: Comment[]; voters: Voter[]; earlyAccess: Voter[]; author?: Req["author"] | null };
+type Detail = { request: Req; attachments: { id: string; url: string }[]; comments: Comment[]; voters: Voter[]; earlyAccess: Voter[]; author?: Req["author"] | null; fix?: { working: number } | null };
 
 export function RequestDetail({ app, requestId }: { app: WorkspaceApp; requestId: string }) {
   const { bump } = useSession();
@@ -61,7 +61,7 @@ export function RequestDetail({ app, requestId }: { app: WorkspaceApp; requestId
     );
   }
 
-  const { request: r, comments, voters, attachments } = d.data;
+  const { request: r, comments, voters, attachments, fix } = d.data;
   const asker = d.data.author ?? r.author ?? (voters[0] ? { email: voters[0].email, name: voters[0].name, anonymous: Boolean(voters[0].is_anon) } : undefined);
   // Signed in but the app sent no name or email: still a known person (see User ID below).
   const askerName = asker && !(asker.anonymous && !asker.name && !asker.email) ? asker.name ?? asker.email ?? (asker.anonymous ? null : "A signed-in user") : null;
@@ -171,6 +171,7 @@ export function RequestDetail({ app, requestId }: { app: WorkspaceApp; requestId
               <div>
                 <b>Shipped{r.shippedAt ? ` on ${shortDate(r.shippedAt)}` : ""}</b>
                 {r.shipNote && <p>{r.shipNote}</p>}
+                {fix && <p>{fix.working ? `${fix.working === 1 ? "1 person" : `${fix.working} people`} said it's working now.` : appCantAsk(r) ? "The app they wrote from can't ask if it's working yet. They see that it's live." : "They're asked if it's working now. Nobody has answered yet."}</p>}
                 {(r.shareUrl || r.shareImage) && (
                   <p className="links">
                     {r.shareUrl && <a href={r.shareUrl} target="_blank" rel="noreferrer">Share page <Icon name="ext" size={12} /></a>}
@@ -178,6 +179,12 @@ export function RequestDetail({ app, requestId }: { app: WorkspaceApp; requestId
                   </p>
                 )}
               </div>
+            </div>
+          )}
+          {r.stuck && r.status !== "shipped" && (
+            <div className="shipped-note stuck">
+              <Icon name="warn" size={16} />
+              <div><b>Still stuck after your fix</b><p>Their words are in the conversation below. Mark it shipped again once it's really fixed, and they're asked again.</p></div>
             </div>
           )}
           {r.status === "declined" && r.shipNote && (

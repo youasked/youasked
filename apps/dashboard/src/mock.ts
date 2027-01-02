@@ -6,6 +6,8 @@
 import { PLANS } from "../../api/src/plans";
 
 const KEY = "ya_mock";
+/** What the address said when the page opened: the dashboard moves to its own address right after. */
+const OPENED_WITH = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
 let scenario: string | null | undefined;
 
 export function mockEnabled(): boolean {
@@ -133,7 +135,7 @@ function seed() {
     },
     app: {
       id: "app_acme", name: "Acme", publicKey: "ya_pub_8fKq2mXc4vNd7sLw", secretKey: "ya_sec_p3R9tZb6YhJe1uQa5oVx", secretShown: false,
-      watermark: true, requireSignature: false, allowedOrigins: ["https://acme.app"] as string[] | null, moderation: "off", slug: "acme", publicBoard: true, description: "What we're building next at Acme, and what just shipped.",
+      watermark: true, requireSignature: false, allowedOrigins: ["https://acme.app"] as string[] | null, moderation: "off", slug: "acme", publicBoard: true, privateMode: false, description: "What we're building next at Acme, and what just shipped.",
       emailInbox: { enabled: false, address: null as string | null, domain: "in.youasked.dev", lastEmailAt: null as number | null, setup: null as null | { from: string; subject: string; code: string | null; link: string | null; at: number }, sender: null as null | { address: string; verified: boolean }, logAddress: "acme-8f3k2m9q+l{n}@in.youasked.dev" as string | null },
     },
     integrations: { telegram: null as null | { botUsername: string; shared: boolean; mode: string; chatTitle: string | null; pendingUntil?: number; code?: string }, github: null as null | { id: string; secret: string; repo?: string; hasToken?: boolean }, webhook: null as null | { url: string; format: string }, events: null as null | { url: string; events: string[]; secret: string } },
@@ -160,6 +162,12 @@ function state(): State {
     started = true;
     signedIn = scenario !== "out";
     if (scenario === "quiet") S.requests = S.requests.filter((x) => x.status !== "pending");
+    // &only: an app where only the team reads what people write.
+    if (OPENED_WITH.has("only")) {
+      S.app.privateMode = true;
+      if (scenario === "installed") S.requests = [];
+      S.requests.forEach((r: any, i) => Object.assign(r, { private: i < 4, needsReply: i < 3, stuck: i === 0 }));
+    }
     if (scenario === "empty") {
       S.requests = [];
       S.app = { ...S.app, id: "", name: "" };
@@ -182,7 +190,7 @@ function workspaceDetail() {
   const inForce = s.plan || s.lifetime;
   const limits = inForce ? { ...PLANS[inForce as keyof typeof PLANS], ...(s.plan ? {} : { listeningApps: 0 }) } : null;
   const apps = [
-    ...(s.app.id ? [{ id: s.app.id, name: s.app.name, publicKey: s.app.publicKey, secretKeyHint: "ya_sec_…" + s.app.secretKey.slice(-4), live: appLive, createdAt: ago(60 * day) }] : []),
+    ...(s.app.id ? [{ id: s.app.id, name: s.app.name, publicKey: s.app.publicKey, secretKeyHint: "ya_sec_…" + s.app.secretKey.slice(-4), live: appLive, privateMode: Boolean(s.app.privateMode), createdAt: ago(60 * day) }] : []),
     ...s.extraApps.map((a) => ({ ...a, live })),
   ];
   return {
@@ -267,7 +275,7 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     if (detail.limits.apps !== null && detail.usage.apps >= detail.limits.apps) return err(402, "app_limit", { upgrade: true });
     const name = String(b.name || "My app");
     if (!s.app.id) {
-      s.app = { ...s.app, id: "app_new", name, publicKey: "ya_pub_Nw4tK9cE2hRz6bYa", secretKey: "ya_sec_q8Lm3VdX7wTn0cHs2eJp", secretShown: false, slug: null as any, publicBoard: false, description: "" };
+      s.app = { ...s.app, id: "app_new", name, publicKey: "ya_pub_Nw4tK9cE2hRz6bYa", secretKey: "ya_sec_q8Lm3VdX7wTn0cHs2eJp", secretShown: false, slug: null as any, publicBoard: false, description: "", privateMode: b.privateMode !== false };
       return json({ app: { id: s.app.id, name, publicKey: s.app.publicKey, secretKey: s.app.secretKey } });
     }
     const a = { id: `app_${s.extraApps.length + 2}`, name, publicKey: `ya_pub_x${s.extraApps.length}Qm4Vn8Tz2Kd9`, createdAt: Date.now() };
@@ -314,13 +322,13 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
   if ((m = p.match(/^\/v1\/dash\/workspaces\/([^/]+)\/portal$/))) return json({ url: `${location.origin}/billing?portal=1` });
   if (p === "/v1/auth/claim") {
     if (q.get("token") === "bad") return err(404, "not_found");
-    return json({ app: { name: "PlantPal" }, setup: { seen: true, asked: false, alerts: false } });
+    return json({ app: { name: "PlantPal", privateMode: q.get("token") !== "everyone" }, setup: { seen: true, asked: false, alerts: false } });
   }
   if (p === "/v1/dash/claim" && method === "POST") {
     if (b.claimToken === "bad") return err(404, "not_found");
     if (b.claimToken === "swap" && !b.replace) return json({ error: "empty_app_in_the_way", empty: { id: s.app.id, name: s.app.name } }, 409);
     if (b.claimToken === "full") return json({ error: "app_limit_reached_free_plan", upgrade: true }, 402);
-    if (!s.app.id) s.app = { ...s.app, id: "app_cli", name: "My CLI app", publicKey: "ya_pub_Cl1Aim3dTz8Kq5Nw", secretKey: "ya_sec_cli", secretShown: false, slug: null as any, publicBoard: false, description: "" };
+    if (!s.app.id) s.app = { ...s.app, id: "app_cli", name: "My CLI app", publicKey: "ya_pub_Cl1Aim3dTz8Kq5Nw", secretKey: "ya_sec_cli", secretShown: false, slug: null as any, publicBoard: false, description: "", privateMode: b.privateMode !== false };
     return json({ app: { id: s.app.id, name: s.app.name, publicKey: s.app.publicKey } });
   }
   if ((m = p.match(/^\/v1\/dash\/apps\/([^/]+)\/rotate-secret$/)) && method === "POST") {
@@ -399,6 +407,12 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
   // ?mock scenarios "new" (nothing installed yet) and "installed" (the widget has loaded, nobody has written).
   const setup = { seen: scenario !== "new", asked: scenario !== "new" && scenario !== "installed", alerts: scenario !== "installed" && scenario !== "new" };
   if (r === "/setup") return json(setup);
+  // ?mock=installed&came=0, 1 or 14; came=none is an app that has only ever been opened on localhost. &message=1: it's on.
+  if (r === "/opened") {
+    const p = OPENED_WITH;
+    const came = p.get("came") ?? "14";
+    return json({ people: Number(came) || 0, liveSince: came === "none" ? null : Date.now() - (p.has("first") ? 60_000 : 3 * 86_400_000), last: Date.now() - (came === "0" ? 2.6 * 86_400_000 : 3_600_000), message: p.has("message"), mail: true });
+  }
   if (r === "/today" && !setup.asked) return json({ setup, agent: { name: null, seenAt: null, online: false }, replies: [], live: [], decide: [], working: [], waiting: [], waitingCount: 0, pendingCount: 0, repliesThisWeek: 0, workingThisWeek: 0 });
   if (r === "/today") {
     const empty = scenario === "quiet";

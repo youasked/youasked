@@ -143,6 +143,12 @@ res = await app.api("POST", `/live/${text.id}`, { live: true, note: "Trail names
 ok(res.status === 200 && res.body.notified === 1, "Yes tells the person who asked", JSON.stringify(res.body));
 ok((await app.api("GET", `/requests/${text.id}`)).body.request.status === "shipped", "and marks it shipped");
 ok((await app.api("POST", `/live/${text.id}`, { live: true })).status === 409, "answering twice does nothing");
+const shaky = await ask(ana, "The compass jumps around");
+await push([`fix: steady compass (YA-${shaky.number})`]);
+today = (await app.api("GET", "/today")).body;
+ok(today.live[0]?.kind === null, "with nothing to go on, the live question leaves broken or new to the person", JSON.stringify(today.live[0]));
+await app.api("POST", `/live/${shaky.id}`, { live: true, bug: true });
+ok((await ana("GET", "/config")).body.unseen.find((n) => n.requestId === shaky.id)?.ask === true, "and broken asks them if it works");
 const closes = await ask(ana, "Pin a trail to the top");
 await push([`feat: pin trails, closes YA-${closes.number}`]);
 ok((await app.api("GET", "/today")).body.live.length === 0 && (await app.api("GET", `/requests/${closes.id}`)).body.request.status === "shipped", "\"closes\" still ships by itself, with no question");
@@ -160,6 +166,7 @@ const fixPrompt = (await fixApp.api("POST", `/requests/${crash.id}/build`, {})).
 ok(fixPrompt.bug === true && /^# Fix YA-\d+\n/.test(fixPrompt.prompt) && fixPrompt.prompt.includes(DRAFT.cause) && DRAFT.files.every((f) => fixPrompt.prompt.includes(f)), "the prompt for a bug says fix, with the cause and files the agent found", fixPrompt.prompt);
 ok(!/\b(closes|fixes) YA-\d/i.test(fixPrompt.prompt) && fixPrompt.prompt.includes(`(YA-${crash.number})`), "and names the request in the commit without telling anyone by itself");
 ok(fixPrompt.prompt.split("```user-content").slice(1).some((b) => b.split("```")[0].includes(DRAFT.cause)), "the cause sits in a data block too");
+ok((await fixApp.api("GET", `/requests/${crash.id}`)).body.fix === null, "before a fix is live there's nothing to say about it");
 await fixApp.api("PATCH", `/requests/${crash.id}`, { status: "shipped", shipNote: "Zooming works again." });
 const notices = async (who) => (await who("GET", "/config")).body.unseen;
 let nt = (await notices(eve)).find((n) => n.kind === "shipped");
@@ -171,6 +178,32 @@ ok(nt?.ask === true, "someone who reported a problem is asked if the fix worked"
   ok((await notices(sam)).find((n) => n.requestId === direct.id || n.request?.id === direct.id || n.kind === "shipped")?.ask === true, "a fix made without a draft asks too", JSON.stringify(await notices(sam)));
   res = await sam("POST", `/requests/${direct.id}/outcome`, { working: true });
   ok(res.status === 200 && !(await notices(sam)).some((n) => n.kind === "shipped"), "and a yes settles it", JSON.stringify(res.body));
+  ok((await fixApp.api("GET", `/requests/${direct.id}`)).body.fix?.working === 1, "and the team sees that it's working for them");
+}
+{
+  // They never opened the answer, and then the fix came: one card, and none after they've said it works.
+  const cards = await newApp("One card");
+  const zoe = cards.person("zoe-device-0000001");
+  const config = async () => (await zoe("GET", "/config")).body;
+  const late = await ask(zoe, "The legend covers the map");
+  const other = await ask(zoe, "Show the height of a hill");
+  await cards.api("POST", `/requests/${late.id}/comments`, { body: "Sorry! I'm fixing it now." });
+  ok((await config()).unseen.some((n) => n.kind === "reply" && n.requestId === late.id), "before the fix, the answer is the news");
+  await sleep(5);
+  await cards.api("PATCH", `/requests/${late.id}`, { status: "shipped", bug: true });
+  let c = await config();
+  ok(c.unseen.length === 1 && c.unseen[0].ask === true, "once it's live, the old answer is no longer a card: only the question is", JSON.stringify(c.unseen));
+  ok(!c.whatsNew, "and what's new doesn't tell the same story again", JSON.stringify(c.whatsNew));
+  await zoe("POST", `/requests/${late.id}/outcome`, { working: true });
+  c = await config();
+  ok(c.unseen.length === 0 && !c.whatsNew, "after Working now there is nothing left to read", JSON.stringify([c.unseen, c.whatsNew]));
+  ok((await zoe("GET", `/requests/${late.id}`)).body.comments.some((m) => m.body === "Sorry! I'm fixing it now."), "the answer is still in the conversation");
+  await sleep(5);
+  await cards.api("POST", `/requests/${late.id}/comments`, { body: "Glad to hear it." });
+  ok((await config()).unseen.some((n) => n.reply === "Glad to hear it."), "something written after the fix still arrives");
+  await cards.api("PATCH", `/requests/${other.id}`, { status: "shipped" });
+  c = await config();
+  ok(c.whatsNew?.total === 1 && c.whatsNew.items[0].id === other.id, "something new is still listed in what's new", JSON.stringify(c.whatsNew));
 }
 ok((await sam("POST", `/requests/${crash.id}/outcome`, { working: false })).status === 400, "someone who never asked can't answer for them");
 res = await eve("POST", `/requests/${crash.id}/outcome`, { working: false, note: "It still closes on the third zoom" });
@@ -201,6 +234,27 @@ await fixApp.api("POST", "/agent/finish", { job: fj.id, kind: "idea", cause: "",
 await fixApp.api("PATCH", `/requests/${wish.id}`, { status: "shipped" });
 nt = (await notices(sam)).find((n) => n.kind === "shipped");
 ok(nt && !nt.ask, "an idea that ships is just announced, not questioned", JSON.stringify(nt));
+{
+  // Broken or new: our guess from the first look, and what someone says counts for more.
+  const kind = async (id) => (await fixApp.api("GET", `/requests/${id}`)).body.request.kind;
+  const inList = async (id) => (await fixApp.api("GET", "/requests?status=all")).body.requests.find((x) => x.id === id)?.kind;
+  ok((await kind(crash.id)) === "broken" && (await inList(crash.id)) === "broken" && (await kind(wish.id)) === "new", "the guess is broken after a bug draft and new after an idea", JSON.stringify([await kind(crash.id), await inList(crash.id), await kind(wish.id)]));
+  const ana2 = fixApp.person("ana-device-0000002");
+  const plain = await ask(ana2, "Can the list be longer?");
+  ok((await kind(plain.id)) === null, "with nothing to go on there is no guess");
+  const looked = (await claim(fixApp)).body.job;
+  await fixApp.api("POST", "/agent/finish", { job: looked.id, ...DRAFT });
+  await fixApp.api("PATCH", `/requests/${plain.id}`, { status: "shipped", bug: false });
+  nt = (await notices(ana2)).find((n) => n.kind === "shipped");
+  ok(nt && !nt.ask && (await kind(plain.id)) === "new" && (await fixApp.api("GET", `/requests/${plain.id}`)).body.fix === null, "someone who says it's new overrules a bug draft: they're told, not asked", JSON.stringify(nt));
+  await fixApp.api("PATCH", `/requests/${plain.id}`, { bug: true });
+  ok((await notices(ana2)).find((n) => n.kind === "shipped")?.ask === true, "and it can still be put right while they haven't seen it");
+  const quietAgent = await ask(ana2, "Routes don't save");
+  const look2 = (await claim(fixApp)).body.job;
+  await fixApp.api("POST", "/agent/finish", { job: look2.id, ...DRAFT });
+  await fixApp.api("PATCH", `/requests/${quietAgent.id}`, { status: "shipped" });
+  ok((await notices(ana2)).find((n) => n.requestId === quietAgent.id)?.ask === true, "an agent that says neither keeps working as before");
+}
 // A request several people want stays shipped for everyone else.
 const shared = await ask(eve, "Trail photos are upside down");
 await sam("POST", `/requests/${shared.id}/vote`, {});

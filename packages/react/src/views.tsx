@@ -116,6 +116,16 @@ function Confetti() {
   );
 }
 
+/**
+ * "Popular right now" on the start screen. With nothing open, what has shipped speaks for itself, so the empty part is
+ * left out. `shipped` is null while it loads.
+ */
+function popularPart(open: unknown[] | null, shipped: unknown[] | null, shippedFailed: boolean): "loading" | "list" | "left out" | "empty" {
+  if (open?.length) return "list";
+  if (!open || (!shipped && !shippedFailed)) return "loading";
+  return shipped?.length ? "left out" : "empty";
+}
+
 function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, { view: "home" }> }) {
   const { client, config, appName, appIcon, greeting, persona, message, markSeen, whatsNew, dismissWhatsNew, pointAtIt, say } = useInternal();
   // Until the config says which mode the app is in, load nothing, so a private app never flashes a board.
@@ -128,6 +138,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
   // Private mode shows your own conversations; otherwise what everyone is asking for.
   const top = useLoad(() => (ready && !isPrivate ? client.list("top", "active") : Promise.resolve([])), [client, ready, isPrivate]);
   const shipped = useLoad(() => (ready && !isPrivate ? client.list("new", "shipped") : Promise.resolve([])), [client, ready, isPrivate]);
+  const popular = popularPart(top.data, shipped.data, shipped.error !== null);
   const [tick, setTick] = useState(0);
   const convos = useLoad(() => (ready && isPrivate ? client.mine() : Promise.resolve([])), [client, ready, isPrivate, tick]);
   const [text, setText] = useState(route.draft ?? "");
@@ -199,7 +210,8 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
 
   useEffect(() => {
     const q = text.trim();
-    if (q.length < 4 || isPrivate) {
+    // Not before we know who can read it: with "Only you" nothing is looked up.
+    if (q.length < 4 || !ready || isPrivate) {
       setSimilar([]);
       return;
     }
@@ -214,7 +226,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
       alive = false;
       clearTimeout(t);
     };
-  }, [client, text, isPrivate]);
+  }, [client, text, ready, isPrivate]);
 
   const point = async () => {
     setShotError(null);
@@ -367,21 +379,23 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
 
         {!chatting && ready && !isPrivate && (
           <>
-            <Section title={say("popular")} action={say("seeAll")} onAction={() => setRoute({ view: "board" })}>
-              {top.error ? (
-                <p className="ya-note">{say.error(top.error)}</p>
-              ) : !top.data ? (
-                <Skeleton rows={2} />
-              ) : top.data.length === 0 ? (
-                <p className="ya-note">{say("emptyPopular")}</p>
-              ) : (
-                <ul className="ya-list">
-                  {top.data.slice(0, 3).map((r) => (
-                    <RequestRow key={r.id} client={client} request={r} compact onOpen={() => openRequest(r.id)} />
-                  ))}
-                </ul>
-              )}
-            </Section>
+            {(top.error || popular !== "left out") && (
+              <Section title={say("popular")} action={say("seeAll")} onAction={() => setRoute({ view: "board" })}>
+                {top.error ? (
+                  <p className="ya-note">{say.error(top.error)}</p>
+                ) : popular === "loading" ? (
+                  <Skeleton rows={2} />
+                ) : popular === "list" ? (
+                  <ul className="ya-list">
+                    {top.data?.slice(0, 3).map((r) => (
+                      <RequestRow key={r.id} client={client} request={r} compact onOpen={() => openRequest(r.id)} />
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="ya-note">{say(shipped.error ? "emptyOpen" : "emptyPopular")}</p>
+                )}
+              </Section>
+            )}
             {shipped.data && shipped.data.length > 0 && (
               <Section title={say("recentlyShipped")} action={say("all")} onAction={() => setRoute({ view: "board", tab: "shipped" })}>
                 <ul className="ya-shipped">
@@ -580,7 +594,13 @@ function Board({
 }) {
   const { client, title, say } = useInternal();
   const [tab, setTab] = useState<(typeof TABS)[number]>(TABS.find((t) => t.key === initialTab) ?? TABS[0]);
-  const { data, error } = useLoad(() => client.list(tab.sort, tab.status), [client, tab.key]);
+  // With nothing open, whether anything has shipped decides what an empty tab says. Undefined when we can't tell.
+  const [everShipped, setEverShipped] = useState<boolean | undefined>();
+  const { data, error } = useLoad(async () => {
+    const rows = await client.list(tab.sort, tab.status);
+    if (!rows.length && tab.key !== "shipped") setEverShipped(await client.list("new", "shipped").then((s) => s.length > 0, () => undefined));
+    return rows;
+  }, [client, tab.key]);
 
   return (
     <>
@@ -608,8 +628,8 @@ function Board({
           <Skeleton />
         ) : data.length === 0 ? (
           <div className="ya-empty">
-            <b>{say(tab.key === "shipped" ? "emptyShipped" : "emptyBoard")}</b>
-            {say(tab.key === "shipped" ? "emptyShippedText" : "emptyBoardText")}
+            <b>{say(tab.key === "shipped" ? "emptyShipped" : everShipped === false ? "emptyBoard" : "emptyOpen")}</b>
+            {say(tab.key === "shipped" ? "emptyShippedText" : everShipped ? "emptyOpenText" : "emptyBoardText")}
           </div>
         ) : (
           <ul className="ya-list">
@@ -635,8 +655,8 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
   const { client, config, markSeen, appName, appIcon, say } = useInternal();
   const { data, error, setData } = useLoad(() => client.get(id), [client, id]);
 
-  // Opening a request someone was told about counts as seeing it.
-  const unseenHere = config?.unseen.filter((n) => n.requestId === id).map((n) => n.id).join(",") ?? "";
+  // Opening a request someone was told about counts as seeing it. A question waits for its answer.
+  const unseenHere = config?.unseen.filter((n) => n.requestId === id && !n.ask).map((n) => n.id).join(",") ?? "";
   const loaded = useRef(false);
   loaded.current = Boolean(data);
   useEffect(() => {
@@ -719,7 +739,7 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
                 {opening}
                 {data?.attachments?.map((a) => (
                   <a key={a.id} href={a.url} target="_blank" rel="noopener noreferrer" className="ya-bubble-imglink">
-                    <img className="ya-bubble-img" src={a.url} alt={say("yourScreenshot")} loading="lazy" />
+                    <img className="ya-bubble-img" src={a.url} alt={say("yourScreenshot")} loading="lazy" referrerPolicy="no-referrer" />
                   </a>
                 ))}
               </div>
@@ -792,7 +812,7 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
               <div className="ya-attachments">
                 {data.attachments.map((a) => (
                   <a key={a.id} href={a.url} target="_blank" rel="noopener noreferrer">
-                    <img src={a.url} alt={say("screenshotOfRequest")} loading="lazy" />
+                    <img src={a.url} alt={say("screenshotOfRequest")} loading="lazy" referrerPolicy="no-referrer" />
                   </a>
                 ))}
               </div>
@@ -948,7 +968,7 @@ export function Pictures({ files, who }: { files?: { id: string; url: string }[]
     <div className="ya-pics" data-n={Math.min(files.length, 4)}>
       {files.map((f, i) => (
         <a key={f.id} href={f.url} target="_blank" rel="noopener noreferrer" className="ya-pic" aria-label={say("openFull", { image: who, n: i + 1 })}>
-          <img src={f.url} alt={`${who} ${i + 1}`} loading="lazy" />
+          <img src={f.url} alt={`${who} ${i + 1}`} loading="lazy" referrerPolicy="no-referrer" />
         </a>
       ))}
     </div>

@@ -51,7 +51,7 @@ async function world() {
 test("a claim link says which app it's for, until it's used", async () => {
   const w = await world();
   w.addApp("plantpal", null);
-  assert.deepEqual((await w.call("GET", "/v1/auth/claim?token=claim_plantpal")).body, { app: { name: "PLANTPAL" }, setup: { seen: false, asked: false, alerts: false, cli: false } });
+  assert.deepEqual((await w.call("GET", "/v1/auth/claim?token=claim_plantpal")).body, { app: { name: "PLANTPAL", privateMode: false }, setup: { seen: false, asked: false, alerts: false, cli: false } });
   assert.equal((await w.call("GET", "/v1/auth/claim?token=nope")).status, 404);
   assert.equal((await w.call("GET", "/v1/auth/claim")).status, 404);
   const r = await w.call("POST", "/v1/dash/claim", { claimToken: "claim_plantpal", workspaceId: "ws" });
@@ -63,6 +63,35 @@ test("a claim link says which app it's for, until it's used", async () => {
   assert.equal((await w.call("POST", "/v1/dash/claim", { claimToken: "claim_plantpal", workspaceId: "ws" })).status, 409, "a used link can't move the app");
   w.db.prepare("DELETE FROM members").run();
   assert.deepEqual((await w.call("GET", "/v1/auth/claim?token=claim_plantpal")).body, { error: "already_claimed" }, "nobody else hears whose it is");
+});
+
+test("who can read it: the claim page shows what the app was made with, and only a choice changes it", async () => {
+  const w = await world();
+  const mode = (id: string) => (w.db.prepare("SELECT private_mode AS m FROM apps WHERE id = ?").get(id) as any).m;
+  const made = async (body: object) => ((await (await signup.request("/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Plant Pal", ...body }) }, w.env)).json()) as any).claimUrl.split("token=")[1] as string;
+  const page = async (token: string) => (await w.call("GET", `/v1/auth/claim?token=${token}`)).body.app.privateMode;
+  w.db.prepare("UPDATE workspaces SET plan = 'studio', subscription_status = 'active'").run(); // room for all of these
+
+  const quiet = await made({});
+  assert.equal(await page(quiet), true, "an older CLI doesn't say, so only the team reads");
+  assert.equal((await w.call("POST", "/v1/dash/claim", { claimToken: quiet, workspaceId: "ws" })).body.app.privateMode, true);
+
+  const open = await made({ privateMode: false });
+  assert.equal(await page(open), false);
+  assert.equal((await w.call("POST", "/v1/dash/claim", { claimToken: open, workspaceId: "ws" })).body.app.privateMode, false, "an older page doesn't send a choice, so it stays");
+
+  const changed = await made({});
+  assert.equal((await w.call("POST", "/v1/dash/claim", { claimToken: changed, workspaceId: "ws", privateMode: false })).body.app.privateMode, false);
+
+  // Apps from before this choice existed.
+  w.addApp("older", null);
+  assert.equal(await page("claim_older"), false);
+  assert.equal((await w.call("POST", "/v1/dash/claim", { claimToken: "claim_older", workspaceId: "ws" })).status, 200);
+  assert.equal(mode("older"), 0, "an app that was already here keeps what it has");
+
+  const dash = async (body: object) => (await w.call("POST", "/v1/dash/workspaces/ws/apps", body)).body.app.privateMode;
+  assert.equal(await dash({ name: "One" }), true);
+  assert.equal(await dash({ name: "Two", privateMode: false }), false);
 });
 
 test("an empty app made on the website steps aside, but only when they say so", async () => {

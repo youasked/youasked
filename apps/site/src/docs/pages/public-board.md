@@ -1,5 +1,7 @@
 ## Turn it on {#setup}
 
+A public board is for apps where [everyone can read](/docs/private-mode) what people write. New apps start with only you, so choose **Everyone** in Settings first.
+
 A public board puts your requests, roadmap and changelog at `youasked.dev/your-app`, where people and search engines can find them. Set a slug and switch it on in the dashboard, or with the admin API:
 
 ```bash

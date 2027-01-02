@@ -112,7 +112,7 @@ class ClientTest {
         assertEquals(
             listOf(
                 "GET /requests?sort=top&status=active",
-                "GET /requests/similar?q=dark%20mode%20%26%20more",
+                "POST /requests/similar",
                 "POST /requests/a%2Fb/vote",
                 "POST /requests/r1/early-access",
                 "POST /notifications/seen",
@@ -122,7 +122,31 @@ class ClientTest {
             ),
             urls,
         )
+        assertEquals("""{"q":"dark mode & more"}""", log[1].body)
+        assertEquals("application/json", log[1].headers["content-type"])
         assertEquals("""{"ids":["n1","n2"]}""", log[4].body)
+    }
+
+    @Test
+    fun whatPeopleTypeIsNeverInTheAddress() = runBlocking {
+        val log = mutableListOf<Recorded>()
+        val c = client(log = log, reply = { 200 to """{"requests":[],"request":{"id":"r1"},"comment":{"id":"c1"}}""" })
+        c.similar("zebra")
+        c.create(NewRequest("zebra", "zebra", topic = "zebra"))
+        c.comment("r1", "zebra")
+        c.outcome("r1", working = false, note = "zebra")
+        assertEquals(4, log.size)
+        log.forEach {
+            assertFalse(it.url, "zebra" in it.url || "?" in it.url || "#" in it.url)
+            assertTrue(it.url, "zebra" in it.body!!)
+        }
+    }
+
+    @Test
+    fun aFailedLookUpIsNotTriedAnotherWay() = runBlocking {
+        val log = mutableListOf<Recorded>()
+        try { client(log = log, reply = { 404 to "{}" }).similar("zebra"); fail() } catch (e: YouAskedException) { assertEquals("http_404", e.code) }
+        assertEquals("POST https://api.example.com/v1/requests/similar", log.single().let { it.method + " " + it.url })
     }
 
     @Test
@@ -184,6 +208,48 @@ class ClientTest {
         assertEquals("hi", c.unseen[0].reply)
         assertEquals(2, c.whatsNew!!.total)
         assertTrue(c.whatsNew!!.items[0].mine)
+    }
+
+    @Test
+    fun outcomeSendsTheAnswerAndWhatTheySee() = runBlocking {
+        val log = mutableListOf<Recorded>()
+        val c = client(log = log, reply = { 200 to """{"ok":true}""" })
+        c.outcome("a/b", working = true)
+        c.outcome("r1", working = false, note = "Still empty")
+        assertEquals("POST https://api.example.com/v1/requests/a%2Fb/outcome", log[0].method + " " + log[0].url)
+        assertEquals("""{"working":true}""", log[0].body)
+        val stuck = JSONObject(log[1].body!!)
+        assertFalse(stuck.getBoolean("working"))
+        assertEquals("Still empty", stuck.getString("note"))
+    }
+
+    @Test
+    fun aNoticeCanCarryTheQuestion() = runBlocking {
+        val c = client(reply = {
+            200 to """{"app":{"name":"Acme"},"unseen":[
+              {"id":"n1","kind":"shipped","requestId":"r1","title":"T","shipNote":null,"reply":null,"ask":true},
+              {"id":"n2","kind":"shipped","requestId":"r2","title":"U","shipNote":null,"reply":null}]}"""
+        }).config()
+        assertTrue(c.unseen[0].ask)
+        assertFalse(c.unseen[1].ask)
+        // A server that says nothing about it means everyone can see requests, as before.
+        assertFalse(c.isPrivate)
+    }
+
+    @Test
+    fun privateAppsAndConversationsSaySo() = runBlocking {
+        assertTrue(client(reply = { 200 to """{"app":{"name":"Acme"},"private":true}""" }).config().isPrivate)
+        val mine = client(reply = {
+            200 to """{"requests":[
+              {"id":"r1","title":"T","status":"open","private":true,"last":{"body":"Which phone?","team":true,"at":9},"unread":true},
+              {"id":"r2","title":"U","status":"open"}]}"""
+        }).mine()
+        assertTrue(mine[0].isPrivate)
+        assertTrue(mine[0].unread)
+        assertEquals(LastMessage("Which phone?", team = true, at = 9), mine[0].last)
+        assertFalse(mine[1].isPrivate)
+        assertFalse(mine[1].unread)
+        assertNull(mine[1].last)
     }
 
     @Test

@@ -2,7 +2,8 @@
 // language change without a reload, that a conversation with pictures opens at its newest message, and that nothing shows
 // where the app isn't on.
 // Run: node test/words.mjs [folder for screenshots]. Needs Chrome (set CHROME to use another path). The parts run at the
-// same time: "words" opens every screen, "chat" does languages and pictures, "off" is an app that isn't on, or has no key.
+// same time: "words" opens every screen, "chat" does languages and pictures, "off" is an app that isn't on, or has no key, "sent" reads the calls a
+// real server on another address gets.
 import { build } from "esbuild";
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -14,18 +15,34 @@ const shots = process.argv[2];
 const half = process.env.HALF;
 if (!half) {
   const run = (h) => new Promise((r) => spawn(process.execPath, process.argv.slice(1), { stdio: "inherit", env: { ...process.env, HALF: h } }).on("exit", r));
-  process.exit((await Promise.all([run("words"), run("chat"), run("off")])).some(Boolean) ? 1 : 0);
+  process.exit((await Promise.all([run("words"), run("chat"), run("off"), run("sent")])).some(Boolean) ? 1 : 0);
 }
 const dir = mkdtempSync(join(tmpdir(), "ya-words-"));
 await build({ entryPoints: [new URL("./page.tsx", import.meta.url).pathname], bundle: true, splitting: true, format: "esm", jsx: "automatic", outdir: join(dir, "js"), logLevel: "error" });
 const { readFileSync } = await import("node:fs");
 const svg = (h, w) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#9bb7e8"/></svg>`;
+/** A server of its own, like ours: what the browser really sends it. `only` is an app where just the team reads, `slow` holds back its settings. */
+const got = [], ours = { only: false, slow: 0 };
+const api = createServer((q, r) => {
+  const cors = { "access-control-allow-origin": q.headers.origin ?? "*", "access-control-allow-headers": "*, content-type, x-youasked-key, x-youasked-user, x-youasked-sig, x-youasked-anon, x-youasked-client", "access-control-allow-methods": "GET,POST,DELETE", "content-type": "application/json" };
+  let body = "";
+  q.on("data", (d) => (body += d)).on("end", () => {
+    if (q.method === "OPTIONS") return r.writeHead(204, cors).end();
+    got.push({ method: q.method, url: q.url, referer: q.headers.referer, body });
+    const say = (x) => r.writeHead(200, cors).end(JSON.stringify(x));
+    const one = { id: "r1", number: 1, title: "Dark mode", body: "", status: "open", votes: 1, comments: 0, shipNote: null, shippedAt: null, context: null, creditName: null, createdAt: Date.now(), voted: false, mine: true };
+    if (q.url === "/v1/config") return setTimeout(say, ours.slow, { app: { name: "Shop" }, mode: "live", watermark: false, identified: true, canCredit: false, private: ours.only, unseen: [], whatsNew: null });
+    say(q.url === "/v1/requests" ? { request: one } : { requests: q.url.includes("similar") ? [one] : [] });
+  });
+});
+await new Promise((r) => api.listen(0, "127.0.0.1", r));
 const server = createServer((q, r) => {
   const u = new URL(q.url, "http://x");
   // Pictures arrive late, like on a phone.
   if (u.pathname === "/pic") return setTimeout(() => r.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "no-store" }).end(svg(u.searchParams.get("h"), u.searchParams.get("w"))), 500);
   if (u.pathname.startsWith("/js/")) return r.writeHead(200, { "content-type": "text/javascript" }).end(readFileSync(join(dir, u.pathname)));
-  r.writeHead(200, { "content-type": "text/html" }).end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="margin:0;font-family:system-ui"><div id="app"></div><script type="module" src="/js/page.js"></script>');
+  // Like a site that tells browsers to send its whole addresses along.
+  r.writeHead(200, { "content-type": "text/html", "referrer-policy": "unsafe-url" }).end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="margin:0;font-family:system-ui"><div id="app"></div><script type="module" src="/js/page.js"></script>');
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const chrome = spawn(process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--remote-debugging-port=0", "--host-resolver-rules=MAP shop.example 127.0.0.1", `--user-data-dir=${join(dir, "chrome")}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
@@ -63,8 +80,8 @@ try {
   await send("Runtime.enable");
   await send("Page.enable");
   await size(375, 740);
-  const visit = async (host) => {
-    await send("Page.navigate", { url: `http://${host}:${server.address().port}/` });
+  const visit = async (host, path = "/") => {
+    await send("Page.navigate", { url: `http://${host}:${server.address().port}${path}` });
     for (let i = 0; i < 100 && !(await ev("return !!window.T && location.hostname === '" + host + "'")); i++) await sleep(50);
   };
   await visit("127.0.0.1");
@@ -170,6 +187,38 @@ try {
     const theirs = errors.filter((e) => /^Error: theirs/.test(e));
     ok(theirs.length === 2, "and an error in it still shows in the console", errors.join(" | ").slice(0, 300));
     errors.splice(0, errors.length, ...errors.filter((e) => !theirs.includes(e)));
+  } else if (half === "sent") {
+    const url = `http://127.0.0.1:${api.address().port}`;
+    const page = "/orders/17?email=maya@example.com#token=xyz";
+    const begin = async (o) => { Object.assign(ours, { only: false, slow: 0 }, o); got.length = 0; await visit("127.0.0.1", page); await start(`{real:true}`, `strings:{}, locale:"en", apiUrl:"${url}"`); await sleep(300); await open("{}"); };
+    const press = () => ev(`[...document.querySelectorAll(".ya-panel button")].find((b) => b.getAttribute("aria-label") === "Send").click(); await new Promise(r=>setTimeout(r,1100))`);
+    const looked = () => got.filter((g) => g.url.includes("similar"));
+    await begin();
+    await type(".ya-panel textarea", "blood test");
+    await sleep(600);
+    ok(looked().length === 1 && looked()[0].method === "POST" && looked()[0].url === "/v1/requests/similar" && looked()[0].body === '{"q":"blood test"}', "typed text is looked up, in the body", JSON.stringify(looked()));
+    await press();
+    ok(!got.some((g) => /blood/.test(g.url)), "typed text is in no address", got.map((g) => g.url).join(" "));
+    const sent = JSON.parse(got.find((g) => g.method === "POST" && g.url === "/v1/requests")?.body ?? "{}");
+    ok(sent.title === "blood test" && sent.context?.path === "/orders/17", "the request says which page it was on, up to the ?", JSON.stringify(sent));
+    ok(!/maya@example|xyz/.test(JSON.stringify(got)), "what comes after ? and # in the page's address is never sent", JSON.stringify(got.find((g) => /maya@example|xyz/.test(JSON.stringify(g)))));
+    ok(got.every((g) => !g.referer || new URL(g.referer).pathname === "/"), "nor does the browser add the page to each call", got[0]?.referer);
+
+    await begin({ only: true });
+    await type(".ya-panel textarea", "blood test");
+    await sleep(700);
+    ok(got.length > 1 && !looked().length && !/blood/.test(JSON.stringify(got)), "with only you, nothing is looked up and nothing is sent while typing", JSON.stringify(got));
+    await press();
+    ok(got.some((g) => g.url === "/v1/requests" && g.body.includes("blood test")) && !looked().length, "it's sent when they press Send");
+
+    await begin({ only: true, slow: 1500 });
+    await type(".ya-panel textarea", "blood test");
+    await sleep(700);
+    ok(!/blood/.test(JSON.stringify(got)), "before we know who can read it, nothing is sent either", JSON.stringify(got));
+    await begin({ slow: 1500 });
+    await type(".ya-panel textarea", "blood test");
+    for (let i = 0; i < 80 && !looked().length; i++) await sleep(100);
+    ok(looked().length === 1, "and once we know everyone can, it's looked up", `${JSON.stringify(got.map((g) => g.url))} ${await ev("return document.querySelector(\".ya-panel textarea\")?.value")}`);
   } else if (half === "words") {
   // ---------------------------------------------------------------- an app with a public board
   await start(`{list:[T.req("1"),T.req("2",{status:"shipped",shippedAt:Date.now()-3*864e5,mine:true}),T.req("3",{votes:1,voted:true,status:"in_progress"})], config:{unseen:[T.notice("n1")]}}`);
@@ -190,6 +239,11 @@ try {
   await check("the shipped tab");
   await press("yours");
   await check("your requests, empty");
+  await start(`{mine:[T.req("7",{mine:true,private:true}),T.req("8",{mine:true})]}`);
+  await open(`{view:"mine"}`);
+  const votes = await ev(`return [...document.querySelectorAll(".ya-panel .ya-row")].map((e) => !!e.querySelector(".ya-vote"))`);
+  ok(JSON.stringify(votes) === "[false,true]", "your requests: no vote button on the one only you can see", JSON.stringify(votes));
+  await start(`{list:[T.req("1")]}`);
   await open(`{topic:"图表"}`);
   await check("asked about one topic");
   await ev("T.state.fail='looks_like_spam'");
@@ -210,6 +264,22 @@ try {
   await check("an empty board");
   await press("tabShipped");
   await check("an empty shipped tab");
+  // Nothing is open, and everything people asked for has shipped.
+  await start(`{list:[],shipped:[T.req("2",{status:"shipped",shippedAt:Date.now()-3*864e5})]}`);
+  await open("{}");
+  await check("the start screen when everything has shipped");
+  let text = await ev(`return document.querySelector(".ya-panel").innerText`);
+  ok(text.includes("recentlyShipped") && !text.includes("emptyPopular") && !text.includes("⟦popular"), "everything has shipped: it doesn't say there are no requests yet", text.slice(0, 300));
+  await press("all");
+  await press("tabTop");
+  await check("an empty board when everything has shipped");
+  text = await ev(`return document.querySelector(".ya-panel").innerText`);
+  ok(text.includes("emptyOpenText") && !text.includes("emptyBoard"), "and nor does the board", text.slice(0, 300));
+  await start(`{list:[],shipped:[]}`);
+  await open("{}");
+  text = await ev(`return document.querySelector(".ya-panel").innerText`);
+  ok(text.includes("emptyPopular"), "an app nobody has asked anything of says so", text.slice(0, 300));
+  await check("the start screen with no requests at all");
   await start(`{detail:{request:T.req("1",{status:"planned",voted:true,mine:true,source:"reddit",sourceUrl:"https://x.test"}),comments:T.talk.slice(0,2).map(c=>({...c,mine:false,team:false})),canDelete:true,attachments:T.pics.slice(0,1)}}`);
   await open(`{requestId:"1"}`);
   await check("one request");
@@ -276,6 +346,24 @@ try {
   await start(`{config:{private:true,unseen:[T.notice("n",{ask:true})]}}`);
   await press("working");
   await check("thanks for a yes");
+  await start(`{config:{unseen:[T.notice("n",{ask:true})]}}`);
+  await open(`{requestId:"1"}`);
+  ok(await ev(`return Boolean(document.querySelector(".ya-panel")) && !document.querySelector(".ya-ask")`), "they open the request itself first");
+  await press("close");
+  await sleep(500);
+  ok(await ev(`return Boolean(document.querySelector(".ya-ask"))`), "and are still asked afterwards: reading it isn't an answer");
+  // Answering in the sheet and closing it straight away is an answer too.
+  await start(`{config:{unseen:[T.notice("n",{ask:true})]}}`);
+  await open("{}");
+  await press("working");
+  await sleep(150);
+  await press("close");
+  await sleep(600);
+  ok(await ev(`return !document.querySelector(".ya-panel") && !document.querySelector(".ya-ask")`), "they answer and close the sheet at once: they're not asked again");
+  await start(`{config:{unseen:[],whatsNew:{total:1,items:[{id:"9",title:"标题9",shipNote:null,shippedAt:Date.now(),mine:true}]}}}`);
+  await open("{}");
+  await sleep(1200);
+  ok(await ev(`const b=document.querySelector(".ya-body"); return b.offsetHeight === b.clientHeight && getComputedStyle(b).overflowX === "hidden"`), "the confetti for something they asked for leaves no sideways scrollbar");
 
   // ---------------------------------------------------------------- Show us
   await start(`{}`);
@@ -335,6 +423,16 @@ try {
     ok((await gap()) <= 2, `opens at the newest message at ${w}x${h}, once pictures have loaded`, `${await gap()} px left`);
   }
   ok(await ev(`const b=[...document.querySelectorAll(".ya-bubble")].at(-1); return !!(b.querySelector(".ya-rich").compareDocumentPosition(b.querySelector(".ya-pics")) & 4)`), "words come before pictures");
+  // A page with the plain "every input is a wide block" rule most small sites have.
+  await size(375, 740);
+  await ev(`const s=document.createElement("style"); s.id="theirs"; s.textContent="input,textarea{display:block;width:100%;padding:12px;margin-top:6px}"; document.head.append(s)`);
+  await start(convo);
+  await open(`{requestId:"1"}`);
+  await sleep(400);
+  const bar = await ev(`const b=document.querySelector(".ya-replybar"); return {file:b.querySelector("input[type=file]").getClientRects().length, text:Math.round(b.querySelector("textarea").getBoundingClientRect().width)}`);
+  ok(bar.file === 0 && bar.text > 180, "the page's own input styles don't push the text box out of a reply", JSON.stringify(bar));
+  await shot("their-input-styles");
+  await ev(`document.getElementById("theirs").remove()`);
   // One picture keeps its own shape: no empty strip under a wide one, and a tall one stops before it fills the screen.
   for (const [name, w, h] of [["wide", 1600, 900], ["very wide", 1200, 200], ["square", 600, 600], ["tall", 390, 844]]) {
     for (const width of [375, 1280]) {
@@ -381,6 +479,7 @@ try {
 } finally {
   chrome.kill();
   server.close();
+  api.close();
   await sleep(300);
   rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 }

@@ -1,6 +1,6 @@
 ## The launcher {#launcher}
 
-The provider adds a round launcher in the corner by default (`trigger="floating"`). It opens a chat-style sheet with a greeting, popular requests, what shipped recently and a box to ask. Use `position` for the corner, `label` for text next to the icon and `offset` to lift it above a tab bar.
+The provider adds a round launcher in the corner by default (`trigger="floating"`). It opens a chat-style sheet with a greeting and a box to write in. Below that are the person's own conversations, or popular requests and what shipped recently when [everyone](/docs/private-mode) can read. Use `position` for the corner, `label` for text next to the icon and `offset` to lift it above a tab bar.
 
 Pass `trigger="none"` when you'd rather place the entry points yourself. They all open the same sheet.
 
@@ -23,14 +23,14 @@ On a website without React, the same entry points are [custom elements](/docs/we
 
 | Component | Options (defaults) |
 |---|---|
-| `AskBar` | `placeholder` ("Ask for a feature…") |
+| `AskBar` | `placeholder` ("An idea, or what's not working…") |
 | `FeatureCard` | `heading` ("Shape what's next"), `description` ("Vote on ideas or suggest your own"), `limit` (3) |
 | `RequestButton` | `variant` (`pill`, `icon` or `row`; default `pill`), `label` ("Request a feature"), `sublabel` ("Vote on what we build next", shown by `row`) |
 | `AskAbout` | `topic` (required), `prompt` ("Want more from charts?") |
 | `AskForIt` | `query` (required). Shows "Can't find "export"? Ask for it". |
 | `FeatureBoard` | `start` (`home` or `board`), `height` (web default `min(720px, 80vh)`; native fills its parent). On Android, `startOnBoard = true`. |
 
-On the web, every component also takes `className` and `style`; in React Native, `style`. In [private mode](/docs/private-mode) the web components switch to wording like "Message the team".
+On the web, every component also takes `className` and `style`; in React Native, `style`. When [only you](/docs/private-mode) can read what people write, they show a person their own conversations instead of other people's requests, and switch to wording like "Message the team".
 
 ## Open it from code {#from-code}
 

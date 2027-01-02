@@ -298,6 +298,8 @@ console.log("== tools against seeded data");
   const sh = await call(AT, "set_status", { request: "YA-3", status: "shipped", shipNote: "Find it in Settings, then Export.", was_broken: true });
   ok(/asked if it works now/.test(sh.text), "a fix says people will be asked if it works", sh.text);
   ok(/YA-3 is now shipped\. [1-9]\d* (person|people) will be told/.test(sh.text), "set_status shipped notifies the askers", sh.text);
+  const asNew = await call(AT, "set_status", { request: "YA-3", status: "shipped", was_broken: false });
+  ok(!asNew.isError && !/asked if it works/.test(asNew.text), "was_broken false says it's new", asNew.text);
   const sh2 = await call(AT, "set_status", { request: "YA-3", status: "shipped" });
   ok(/YA-3 is now shipped\. 0 people will be told/.test(sh2.text), "shipping again notifies nobody a second time", sh2.text);
   const mg = await call(AT, "merge", { from: "YA-2", into: "YA-1" });

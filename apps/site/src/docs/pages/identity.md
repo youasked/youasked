@@ -8,7 +8,8 @@ The id is signed with your secret key on your server, so nobody can vote or post
 
 - A matching signature: the user is accepted.
 - A signature that doesn't match: `401 bad_signature`.
-- No signature: accepted as an unsigned user, unless you turn on **Require signed users** (`requireSignature` in the [admin API](/docs/api#admin-app)), which refuses them with `401 signature_required`. Turn it on once every user is signed.
+- A user id without a signature: refused with `401 signature_required`. That's **Check signed-in people** in Settings (`requireSignature` in the [admin API](/docs/api#admin-app)), which is on for a new app.
+- No user at all: anonymous, one id per device. They can always ask and vote, with that setting on or off.
 
 `name` is optional and only shown to your team (and on "Credit me when it ships").
 

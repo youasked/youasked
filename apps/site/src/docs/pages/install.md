@@ -12,7 +12,7 @@ run youasked doctor --send
 
 The first command makes a free test app, saves its keys and adds the widget. The second sends a real test request and removes it again, so you know it works without opening a browser.
 
-**What `init` sends us:** the app's name, the kind of project (`next-app`, `django`, `expo`…) and which tool ran it. Nothing about your code, and no account, email or card is needed.
+**What `init` sends us:** the app's name, who can read what people write, the kind of project (`next-app`, `django`, `expo`…) and which tool ran it. Nothing about your code, and no account, email or card is needed.
 
 **What it changes:**
 
@@ -22,6 +22,8 @@ The first command makes a free test app, saves its keys and adds the widget. The
 - **Android:** nothing. It prints the steps with your key filled in.
 
 The secret key goes in your env file and is never printed. The publishable key goes in the code, where it belongs, so a deploy needs no extra settings.
+
+**Who can read what people write?** `init` asks. **Only you** is picked: each person has their own conversation with the developer. **Everyone** is a shared list people can read, vote on and join in. Coding agents: ask the developer, and pass `--readers only-you` or `--readers everyone`. If you can't ask, leave it out and say that only they can read it. They can change it when they turn YouAsked on, or later in Settings ([more](/docs/private-mode)).
 
 **Careful with other people's code?** `--dry-run` shows all of that and does none of it. `--keys-only` makes the app and saves the keys without touching your code. `--yes` takes the defaults, for when nobody is there to answer.
 
@@ -78,6 +80,7 @@ Before writing code, tell the developer, in a short list:
 
 Then ask for an OK. Also ask these if the code doesn't answer them:
 
+- Who can read what people write? Default: only them (`--readers only-you`), each person in their own conversation. A shared list people can vote on is `--readers everyone`. If they asked for voting or a board, it's everyone.
 - Must people be signed in to ask, or can visitors ask too? Default: the same as the rest of the app.
 - Should the team see people's names or emails next to requests? Default: no, just a signed id.
 - Is there a YouAsked app already? If so, use its keys rather than creating a new one.
@@ -124,6 +127,8 @@ grep -oE '"(publicKey|claimUrl|error)":"[^"]+"' ~/youasked-my-app.json
 ```
 
 The first command saves the answer in your home folder, not in your project, because it also holds the secret key. The second shows the two things you need now:
+
+Only the developer can read what people write in it. For a shared list everyone can read and vote on, send `"privateMode": false` along with the name.
 
 - **`publicKey`** goes in your code, in [step 4](#install) and [step 5](#provider).
 - **`claimUrl`** turns the app on for your users. Give it to the developer, because nobody else has it.
@@ -287,7 +292,8 @@ Finish with:
 - the claim link, on its own line. Nobody else has it, and it's how they get into this app's dashboard. If it's gone, `npx youasked doctor` prints it again.
 - the files you changed
 - where each entry point lives (screen and position) and why
-- any defaults you chose for them
+- who can read what people write: only them, or everyone. Say it even if they chose it.
+- any other defaults you chose for them
 - what they need to do to turn it on for their users:
   1. Open the claim link and sign in. The first app is free; more apps need a paid plan.
   2. If people sign in, set `YOUASKED_SECRET_KEY` on the live server too. Nothing else to set: the publishable key is in the code.

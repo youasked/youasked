@@ -200,6 +200,8 @@ Colours are hex, `rgb()` or `hsl()`. Anything you leave out is derived from the 
 
 When a request someone asked for or voted on ships, they get a card the next time the app opens ("You asked for this. It's live."), with a haptic if `expo-haptics` is installed, and a "what's new" bubble at the top of the sheet. Ship from a commit: `closes YA-12` on your default branch marks request YA-12 shipped and tells everyone who asked.
 
+When it was a problem and you marked it "It was broken", the card asks "Is it working now?" instead (from 0.4.5). "Still stuck" comes back to you with what they see. Somebody who doesn't have your update yet can tap "I haven't updated yet": nothing is sent, and they're asked again the next time the app starts. Mark it shipped once the update is out, so most people already have it.
+
 ## Test mode
 
 Your first live app is free: claim the app at [app.youasked.dev](https://app.youasked.dev) and it goes live. Until it's claimed (or for apps beyond your plan), YouAsked answers requests from local development only. In any other build the API answers `402 test_mode`; the SDK then renders nothing, shows no button, and logs one console warning. Nothing crashes.

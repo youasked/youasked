@@ -140,6 +140,8 @@ export type RequestRow = {
   /** Votes from an import, which have no individual voters; vote_count includes them. */
   imported_votes?: number;
   comment_count: number;
+  /** How many of those only the team and the author can read (comments.private). */
+  private_comments?: number;
   merged_into: string | null;
   ship_note: string | null;
   shipped_at: number | null;
@@ -158,6 +160,8 @@ export type RequestRow = {
   private?: number;
   /** The request this private conversation is filed under. It follows that request's status. */
   linked_to?: string | null;
+  /** 1: it was broken, so once it's live they're asked if it works. -1: someone said it's new. 0: nobody has said. */
+  bug?: number;
   /** When the person last answered "Still stuck" about a fix. The same time as the message it left. */
   stuck_at?: number | null;
   /** When that fix went out. */

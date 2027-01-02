@@ -47,7 +47,13 @@ const NO_PER_USER: Faq = {
   a: "No. Plans are flat. End users, voters and requests are unlimited on every plan. Team members are capped per plan so the price stays predictable.",
 };
 
+const PROBLEMS: Faq = {
+  q: "Can people tell me what’s broken too?",
+  a: "Yes. They write what went wrong, mark the spot on a screenshot and read your answer in your app. Once it’s fixed, your web, Expo or React Native app can ask them “Is it working now?”, and a no comes back to you. You choose who can read it: only you, or everyone who uses your app. It doesn’t collect crashes or error logs.",
+};
+
 export const LANDING_FAQ: Faq[] = [
+  PROBLEMS,
   BUILD_IT,
   {
     q: "Can a request make an AI change my code?",
@@ -55,7 +61,7 @@ export const LANDING_FAQ: Faq[] = [
   },
   {
     q: "What do you get about my users?",
-    a: "Only what you pass. Sign a user ID on your server and that’s all that leaves your app. Email and name are optional, and anonymous visitors work too.",
+    a: "What people write, with their votes and any pictures they add, the page they were on, their device or browser and app version, a random ID for that device, and any ID, name or email you pass. If everyone can read the requests, what they write is also checked against existing ones as they type. With Only you, nothing they write is sent before they press Send. Only you can see the page and the device. Nobody has to sign in.",
   },
   {
     q: "Which platforms does it support?",

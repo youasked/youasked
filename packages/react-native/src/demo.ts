@@ -246,6 +246,10 @@ export function createDemoClient(appName = "Acme"): DemoClient {
       await wait();
       return store.filter((r) => r.mine || r.voted).map(view);
     },
+    async outcome() {
+      await wait(300);
+      return { ok: true as const };
+    },
     async seen() {
       return { ok: true as const };
     },

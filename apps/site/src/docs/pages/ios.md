@@ -183,7 +183,7 @@ For the Mac, put [the widget](/docs/web) on a page of your website and open that
 
 ### What do I answer in App Store Connect's privacy questions? {#store-privacy}
 
-It sends what people write, an id (a random one per install, or yours if you [sign people in](#identity)), and your app's version, the iOS version and the phone model, so you know what a problem happened on. In Apple's list:
+It sends what people write, an id (a random one per install, or yours if you [sign people in](#identity)), and your app's version, the iOS version and the phone model, so you know what a problem happened on. The id and the versions are sent when your app starts YouAsked, also for people who never open it. If everyone can read the requests, what someone types is checked against existing ones as they write, and isn't kept; with [only you](/docs/private-mode), nothing they write is sent before they press Send. In Apple's list:
 
 - **Other User Content**, **User ID** and **Other Diagnostic Data**, all for **App Functionality**. Answer that they're linked to the person, since every request keeps its id.
 - **Name**, **Email Address** and **Photos or Videos** only if you pass them.

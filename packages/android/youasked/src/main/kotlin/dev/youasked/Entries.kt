@@ -34,9 +34,10 @@ import androidx.compose.ui.unit.dp
 
 /** A chat-style input bar. Tapping it opens the composer. Good at the top of a home screen or under an empty state. */
 @Composable
-public fun AskBar(modifier: Modifier = Modifier, placeholder: String = "Ask for a feature…") {
+public fun AskBar(modifier: Modifier = Modifier, placeholder: String? = null) {
     val ui = LocalUi.current ?: return
     if (ui.ctl.disabled) return
+    val shown = placeholder ?: ui.words.placeholder
     val t = ui.theme
     val unseen = ui.ctl.unseenCount
     val shape = RoundedCornerShape(t.buttonRadius ?: 999.dp)
@@ -46,25 +47,28 @@ public fun AskBar(modifier: Modifier = Modifier, placeholder: String = "Ask for 
             .clip(shape)
             .background(t.bg)
             .border(1.dp, t.border, shape)
-            .tap({ ui.ctl.open(OpenOptions(view = OpenView.New)) }, label = placeholder)
+            .tap({ ui.ctl.open(OpenOptions(view = OpenView.New)) }, label = shown)
             .padding(top = 8.dp, bottom = 8.dp, start = 10.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (ui.appIcon != null) AppAvatar(ui.appIcon, 30.dp)
         else Box(Modifier.size(30.dp).clip(CircleShape).background(t.tint), contentAlignment = Alignment.Center) { IconIdea(t.accent, t.bg, 18.dp) }
-        T(placeholder, size = 15.5f, color = t.muted, maxLines = 1, modifier = Modifier.weight(1f))
+        T(shown, size = 15.5f, color = t.muted, maxLines = 1, modifier = Modifier.weight(1f))
         if (unseen > 0) Badge(unseen)
         Box(Modifier.size(34.dp).clip(CircleShape).background(t.accent), contentAlignment = Alignment.Center) { IconSend(t.accentFg, 17.dp) }
     }
 }
 
-/** A card with the top requests and vote buttons, for a dashboard or home tab. */
+/**
+ * A card with the top requests and vote buttons, for a dashboard or home tab. Where only the team reads what people
+ * write, it shows the person their own conversations instead.
+ */
 @Composable
 public fun FeatureCard(
     modifier: Modifier = Modifier,
-    heading: String = "Shape what's next",
-    description: String = "Vote on ideas or suggest your own",
+    heading: String? = null,
+    description: String? = null,
     limit: Int = 3,
 ) {
     val ui = LocalUi.current ?: return
@@ -72,8 +76,9 @@ public fun FeatureCard(
     val t = ui.theme
     val ctl = ui.ctl
     val client = ui.client
-    val load = rememberLoad(client) { client.list("top", "active") }
-    val notice = ctl.config?.unseen?.firstOrNull { it.kind == "shipped" }
+    val only = ui.only
+    val load = rememberLoad(client to only) { if (only) client.mine() else client.list("top", "active") }
+    val notice = ctl.config?.unseen?.firstOrNull { it.kind == "shipped" && !it.ask }
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(t.radius + 6.dp)).background(t.bg).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -81,8 +86,8 @@ public fun FeatureCard(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(t.tint), contentAlignment = Alignment.Center) { IconIdea(t.accent, t.bg, 20.dp) }
             Column(Modifier.weight(1f)) {
-                T(heading, size = 16f, weight = Bold, letterSpacing = -0.1f)
-                T(description, size = 13f, color = t.muted, modifier = Modifier.padding(top = 1.dp))
+                T(heading ?: ui.words.cardTitle, size = 16f, weight = Bold, letterSpacing = -0.1f)
+                T(description ?: ui.words.cardText, size = 13f, color = t.muted, modifier = Modifier.padding(top = 1.dp))
             }
         }
         if (notice != null) {
@@ -102,12 +107,14 @@ public fun FeatureCard(
         if (d == null) {
             if (load.error == null) Skeleton(2)
         } else if (d.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                d.take(limit).forEach { r -> RequestRow(client, r, { ctl.open(OpenOptions(requestId = r.id)) }, compact = true) }
+            val open = { r: FeatureRequest -> ctl.open(OpenOptions(requestId = r.id)) }
+            if (only) Conversations(d.take(limit), open)
+            else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                d.take(limit).forEach { r -> RequestRow(client, r, { open(r) }, compact = true) }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button("Suggest an idea", { ctl.open(OpenOptions(view = OpenView.New)) }, Modifier.weight(1f), small = true)
+            Button(ui.words.cardButton, { ctl.open(OpenOptions(view = OpenView.New)) }, Modifier.weight(1f), small = true)
             if (d != null && d.size > limit) {
                 Button("See all ${d.size}", { ctl.open(OpenOptions(view = OpenView.Board)) }, Modifier.weight(1f), small = true, ghost = true)
             }
@@ -131,17 +138,19 @@ public enum class RequestButtonVariant {
 public fun RequestButton(
     modifier: Modifier = Modifier,
     variant: RequestButtonVariant = RequestButtonVariant.Pill,
-    label: String = "Request a feature",
-    sublabel: String = "Vote on what we build next",
+    label: String? = null,
+    sublabel: String? = null,
 ) {
     val ui = LocalUi.current ?: return
     if (ui.ctl.disabled) return
     val t = ui.theme
     val unseen = ui.ctl.unseenCount
     val open = { ui.ctl.open(OpenOptions()) }
+    val name = label ?: ui.words.row
+    val about = sublabel ?: ui.words.rowText
     when (variant) {
         RequestButtonVariant.Icon -> Box(
-            modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).tap(open, label = label),
+            modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).tap(open, label = name),
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(t.surface), contentAlignment = Alignment.Center) { IconIdea(t.fg, t.bg, 22.dp) }
@@ -160,8 +169,8 @@ public fun RequestButton(
         ) {
             Box(Modifier.size(32.dp).clip(RoundedCornerShape(11.dp)).background(t.tint), contentAlignment = Alignment.Center) { IconIdea(t.accent, t.bg, 18.dp) }
             Column(Modifier.weight(1f)) {
-                T(label, size = 15.5f, weight = SemiBold)
-                if (sublabel.isNotEmpty()) T(sublabel, size = 13f, color = t.muted)
+                T(name, size = 15.5f, weight = SemiBold)
+                if (about.isNotEmpty()) T(about, size = 13f, color = t.muted)
             }
             if (unseen > 0) Badge(unseen)
             IconChevron(t.muted, 17.dp)
@@ -173,7 +182,7 @@ public fun RequestButton(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             IconIdea(t.accent, t.bg, 18.dp)
-            T(label, size = 14.5f, weight = Bold, color = t.accentText)
+            T(name, size = 14.5f, weight = Bold, color = t.accentText)
             if (unseen > 0) Badge(unseen)
         }
     }

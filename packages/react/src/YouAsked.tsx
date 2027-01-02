@@ -25,9 +25,10 @@ export type YouAskedProps = {
   /**
    * Runs entirely in the browser with sample requests and a pretend team, no network. Posting, voting,
    * commenting and a reply a few seconds later all work. For docs, Storybook and landing pages.
-   * "quiet" starts without the sample "what's new", e.g. to preview the corner message.
+   * "quiet" starts without the sample "what's new", e.g. to preview the corner message. "only-you" shows an app
+   * where each person only has their own conversations with the team.
    */
-  demo?: boolean | "quiet";
+  demo?: boolean | "quiet" | "only-you";
   /** Who's asking. Leave out for anonymous visitors. */
   user?: YouAskedUser | null;
   /** hex HMAC-SHA256 of user.id with your secret key, made on your server (see `signUser`). */
@@ -139,7 +140,7 @@ export function YouAsked({
   const client = useMemo(
     () =>
       demo
-        ? createDemoClient(appName, { quiet: demo === "quiet" })
+        ? createDemoClient(appName, { quiet: demo !== true, onlyYou: demo === "only-you" })
         : createClient({ appKey, apiUrl, user: userId == null ? null : { id: userId, email: userEmail, name: userName }, signature, appVersion }),
     [demo, appName, appKey, apiUrl, userId, userEmail, userName, signature, appVersion],
   );

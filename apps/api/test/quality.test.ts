@@ -43,6 +43,25 @@ assert.deepEqual(pairs.map((p) => [p.a, p.b]), [["a", "b"]]);
 await removeRequests(env, ["b"]);
 assert.deepEqual(await nearestPairs(env, "app1", ["a", "b", "c", "d"]), []);
 assert.deepEqual(await searchByMeaning({} as Env, "app1", "anything", "u"), []); // no bindings: empty, no throw
+
+// What someone is typing is used once and forgotten: asked again, the meaning is worked out again, and when the search
+// breaks the log says so without repeating their words.
+{
+  let worked = 0;
+  const count = { ...env, AI: { run: async (_m: string, i: { text: string[] }) => (worked++, { data: i.text.map(vec) }) } } as unknown as Env;
+  await searchByMeaning(count, "app1", "my blood test results", "u2");
+  await searchByMeaning(count, "app1", "my blood test results", "u3");
+  assert.equal(worked, 2, "nothing typed is kept in memory");
+  const lines: string[] = [], real = console.error;
+  console.error = (...a: unknown[]) => void lines.push(a.map((x) => (x instanceof Error ? `${x.message} ${x.stack}` : String(x))).join(" "));
+  const broken = (m: string) => ({ ...env, AI: { run: async (_m: string, i: { text: string[] }) => { throw new Error(`${m}: ${i.text[0]}`); } } }) as unknown as Env;
+  await searchByMeaning(broken("3040"), "app1", "my blood test results", "u4");
+  await searchByMeaning(broken("invalid input"), "app1", "my blood test results 4417", "u5");
+  console.error = real;
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /embed failed.*3040/);
+  assert.doesNotMatch(lines.join(), /blood|4417/, "the log never repeats what someone typed");
+}
 assert.equal(blend(0.1, 0.9), 0.9);
 assert.equal(blend(0.5, 0.2), 0.5);
 assert.equal(blend(0.1, 0.2), null);

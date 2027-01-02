@@ -35,6 +35,10 @@ export type Req = {
   /** The person wrote last and the team hasn't marked it done. */
   needsReply?: boolean;
   closedAt?: number | null;
+  /** They said the last fix didn't work for them. */
+  stuck?: boolean;
+  /** Was it broken, or is it new? What someone said, or else what the agent's first look called it. Null: nobody knows yet. */
+  kind?: "broken" | "new" | null;
   /** The request this conversation is filed under, and how many are filed under this one. */
   linkedTo?: string | null;
   linkedCount?: number;
@@ -193,6 +197,8 @@ export class ApiError extends Error {
 
 /** How far an app has got. seen: the widget has loaded in it. asked: something has arrived. alerts: someone gets told. cli: `npx youasked init` made it. */
 export type Setup = { seen: boolean; asked: boolean; alerts: boolean; cli?: boolean };
+/** People who opened the live app lately, when it was first opened outside localhost, and whether "Your message" is on. */
+export type Opened = { people: number; liveSince: number | null; last: number | null; message: boolean; mail?: boolean };
 
 /** Turns an API error into a sentence that says what went wrong and what to do. */
 export function explain(e: unknown): string {

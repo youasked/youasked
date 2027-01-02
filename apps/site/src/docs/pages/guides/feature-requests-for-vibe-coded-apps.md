@@ -125,7 +125,7 @@ Start with the page above if you like. When you outgrow it, export both tables t
 Paste this into your agent. It reads the install guide, proposes where the entry points go, and waits for your OK before changing anything:
 
 ```text
-Add YouAsked to this app so people can ask for features, vote, and hear when what they asked for ships.
+Add YouAsked to this app so people can ask for features, tell me what's broken, vote, and hear when it's live.
 
 Read https://youasked.dev/install and follow it from start to finish.
 ```
