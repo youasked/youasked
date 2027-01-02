@@ -74,6 +74,32 @@ export function KindChoice({ value, guess, missing, cantAsk, phone, onPick }: { 
   );
 }
 
+/**
+ * Who can read what people write? Asked once, where an app is set up, and changed in Settings. Only you comes first and
+ * is picked for new apps: opening up later is easy, and taking it back isn't.
+ */
+export function ReadersChoice({ onlyYou, onPick, disabled, later }: { onlyYou: boolean; onPick: (onlyYou: boolean) => void; disabled?: boolean; later?: boolean }) {
+  const option = (v: boolean, label: string, hint: string) => (
+    <label className="kind-opt" data-on={onlyYou === v || undefined}>
+      <input type="radio" name="readers" checked={onlyYou === v} disabled={disabled} onChange={() => onPick(v)} />
+      <span>
+        <b>{label}</b>
+        <small className="muted">{hint}</small>
+      </span>
+    </label>
+  );
+  return (
+    <fieldset className="kind readers">
+      <legend>Who can read what people write?</legend>
+      <div className="kind-opts">
+        {option(true, "Only you", "Each person has their own conversation with you. Best for problems: people often include their email or what they paid.")}
+        {option(false, "Everyone", "A shared list of ideas and problems. Anyone can read it, vote and join in.")}
+      </div>
+      <p className="muted small">{later ? "You can change this later in Settings. " : ""}What people wrote only to you stays that way.</p>
+    </fieldset>
+  );
+}
+
 /** "Mark shipped": broken or new, and an optional note. Both go to everyone who asked. */
 export function ShipDialog({ appId, request, onClose, onDone }: { appId: string; request: Req; onClose: () => void; onDone: (r: Req) => void }) {
   const [note, setNote] = useState(request.shipNote ?? "");

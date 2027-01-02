@@ -104,6 +104,11 @@ const APP_ARG: Prop = {
   description: "Which app, by id or name. Optional when the person has only one app. list_apps shows them.",
 };
 
+/** Said every time an app is set up, so nobody finds out later who could read along. */
+const whoCanRead = (onlyTeam: boolean, how: "picked" | "asked" | "kept", settings: string) =>
+  `Who can read what people write: ${onlyTeam ? "only the team. Each person has their own conversation with them." : "everyone. It's a shared list people can read, vote on and join in."} ` +
+  (how === "picked" ? `Nobody chose this, so tell the person. They can change it at ${settings}.` : how === "kept" ? "That's how this app was already." : `They can change it at ${settings}.`);
+
 const NO_APPS = "This account has no apps yet. create_app makes one and gives the code to put in it.";
 
 const ref = (n: number) => `YA-${n}`;
@@ -305,11 +310,17 @@ const TOOLS: Tool[] = [
     name: "create_app",
     title: "Set up a new app",
     description:
-      "Use this when the person wants people to ask for features, vote or send feedback inside an app they're building, and that app isn't in YouAsked yet. " +
+      "Use this when the person wants people to write to them from inside an app they're building (feature requests, votes, problems, feedback), and that app isn't in YouAsked yet. " +
       "Makes the app in the person's own YouAsked account and returns its publishable key (safe in client code) and the code to add for their framework. " +
       "It only adds: if they already have an app with this name, or their plan is full and one of their apps has never been used, it returns that one unchanged. The secret key is never returned.",
     properties: {
       name: { type: "string", minLength: 2, maxLength: 80, description: 'The app\'s name as the people using it know it, e.g. "Plantpal". Replies to them go out under it.' },
+      who_can_read: {
+        type: "string",
+        enum: ["only_you", "everyone"],
+        description:
+          'Who can read what people write. only_you (used when left out): each person has their own conversation with the team. everyone: a shared list people can read, vote on and join in. Ask the person which they want. If you can\'t ask, leave it out and tell them which one it is.',
+      },
       built_with: BUILT_WITH_ARG,
     },
     required: ["name"],
@@ -319,7 +330,8 @@ const TOOLS: Tool[] = [
       const kind = builtWith(a.built_with);
       const { name, error } = checkName(a.name);
       if (error) throw new ToolError(error === "bad_name" ? "The name can't contain a web address. Pass the app's own name." : "name must be 2 to 80 characters, with at least one letter or number.");
-      const got = await appForAssistant(x.env, x.who.accountId, name);
+      const readers = oneOf(a.who_can_read, ["only_you", "everyone"] as const, "only_you", "who_can_read");
+      const got = await appForAssistant(x.env, x.who.accountId, name, readers === "only_you");
       const me = await x.account();
       if (got.how === "not_theirs")
         throw new ToolError(`Connected as ${me}, who can answer requests in ${got.workspaces.join(", ") || "no workspace"} but not add apps there. Its owner or an admin can, at ${dashboardBase(x.env)}.`);
@@ -332,10 +344,11 @@ const TOOLS: Tool[] = [
       const { app } = got;
       return [
         got.how === "made"
-          ? `Made ${app.name} in YouAsked (id ${app.id}), for ${me}. It's live: once the code is in the app and published, people can ask and vote.`
+          ? `Made ${app.name} in YouAsked (id ${app.id}), for ${me}. It's live: once the code is in the app and published, people can write to you from it.`
           : got.how === "had"
             ? `${app.name} is already in YouAsked (id ${app.id}), for ${me}. Nothing was changed.`
             : `Nothing new was made: ${me} already has ${app.name} (id ${app.id}), which nobody has used yet, and their plan has no room for another. Use that one for ${name}. Its name can be changed at ${dashboardBase(x.env)}/a/${app.id}/settings.`,
+        whoCanRead(app.privateMode, got.how === "made" ? (a.who_can_read === undefined ? "picked" : "asked") : "kept", `${dashboardBase(x.env)}/a/${app.id}/settings`),
         `Publishable key, safe in client code: ${app.publicKey}`,
         setupCode(app.publicKey, got.how === "spare" ? name : app.name, kind),
         TRY_IT,

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { appApi, type AppInfo, type WorkspaceApp } from "../api";
+import { Link } from "../router";
+import { appUrl } from "../session";
 import { Button, ErrorState, Icon, PageHead, Skeleton, Switch, useFail, useLoad, useToast } from "../ui";
 
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
@@ -45,7 +47,7 @@ export function Board({ app }: { app: WorkspaceApp }) {
       <PageHead title="Public board" sub="A page anyone can open to see what you're building and what just shipped, and to ask for things." />
       {app.privateMode && (
         <p className="pending-bar" role="note">
-          <span><Icon name="lock" size={16} /> <b>Off while private mode is on.</b> Nobody can see the board, and conversations are never published.</span>
+          <span><Icon name="lock" size={16} /><span><b>Off while only you can read what people write.</b> Nobody can see the board. <Link to={appUrl(app.id, "/settings")}>Change it in Settings</Link></span></span>
         </p>
       )}
       {info.error != null && <ErrorState error={info.error} retry={info.retry} />}

@@ -16,7 +16,7 @@ import {
 } from "react-native";
 import { YouAskedError, type Client, type FeatureRequest, type Status } from "./client";
 import { DragContext, useInternal } from "./context";
-import { IconBack, IconChat, IconCheck, IconChevron, IconClose, IconUp } from "./icons";
+import { IconBack, IconChat, IconCheck, IconChevron, IconClose, IconLock, IconUp } from "./icons";
 import { haptic } from "./platform";
 
 export const useNative = Platform.OS !== "web";
@@ -288,7 +288,8 @@ export function RequestRow({
   const { styles: s, theme } = useInternal();
   return (
     <View style={[s.row, compact && s.rowSm, onTint && s.rowOnTint]}>
-      <VoteButton client={client} request={request} compact={compact} />
+      {/* Nobody else can see a private one, so there's nothing to vote on. */}
+      {!request.private && <VoteButton client={client} request={request} compact={compact} />}
       <Pressable accessibilityRole="button" onPress={onOpen} style={({ pressed }) => [s.rowMain, pressed && { opacity: 0.6 }]}>
         <T style={[s.rowTitle, compact && s.rowTitleSm]}>{request.title}</T>
         {(request.status !== "open" || request.comments > 0 || request.mine) && (
@@ -304,6 +305,34 @@ export function RequestRow({
           </View>
         )}
       </Pressable>
+    </View>
+  );
+}
+
+/** One of your own conversations: what it's about, the last word in it, and whether a reply is waiting. */
+export function ConversationRow({ request: r, onOpen, last: isLast }: { request: FeatureRequest; onOpen: () => void; last?: boolean }) {
+  const { appName, styles: s } = useInternal();
+  const last = r.last ?? { body: r.body || r.title, team: false, at: r.createdAt };
+  return (
+    <Tap scale={false} onPress={onOpen} accessibilityLabel={`${r.title}${r.unread ? ". New reply" : ""}`} style={[s.shippedRow, isLast && { borderBottomWidth: 0 }]}>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <T style={s.convoTitle} numberOfLines={1}>{r.title}</T>
+        <T style={[s.convoLast, r.unread && s.convoUnread]} numberOfLines={1}>
+          {last.team ? appName : "You"}: {last.body.replace(/\s+/g, " ").trim()}
+        </T>
+      </View>
+      {r.unread ? <View style={s.dot} /> : r.status !== "open" ? <StatusPill status={r.status} /> : <T style={s.shippedWhen}>{ago(last.at)}</T>}
+    </Tap>
+  );
+}
+
+/** The promise, said where people decide what to write. */
+export function LockNote() {
+  const { appName, styles: s, theme } = useInternal();
+  return (
+    <View style={s.lockNote}>
+      <IconLock color={theme.muted} size={14} />
+      <T style={s.lockText}>Private. Only the {appName} team sees your messages.</T>
     </View>
   );
 }

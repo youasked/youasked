@@ -49,7 +49,7 @@ const NO_PER_USER: Faq = {
 
 const PROBLEMS: Faq = {
   q: "Can people tell me what’s broken too?",
-  a: "Yes. They write what went wrong, mark the spot on a screenshot and read your answer in your app. Once it’s fixed, your web, Expo or React Native app can ask them “Is it working now?”, and a no comes back to you. Other users can see what they wrote unless you turn on Private mode. It doesn’t collect crashes or error logs.",
+  a: "Yes. They write what went wrong, mark the spot on a screenshot and read your answer in your app. Once it’s fixed, your web, Expo or React Native app can ask them “Is it working now?”, and a no comes back to you. You choose who can read it: only you, or everyone who uses your app. It doesn’t collect crashes or error logs.",
 };
 
 export const LANDING_FAQ: Faq[] = [

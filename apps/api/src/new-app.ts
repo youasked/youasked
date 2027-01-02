@@ -27,17 +27,23 @@ export async function countFull(env: Env, ws: WorkspaceRow): Promise<void> {
   if (!ws.ours) await count(env, "limit", `apps-${planOf(ws) ?? "free"}`);
 }
 
-export async function addApp(db: D1Database, ws: WorkspaceRow, name: string) {
+/**
+ * Who can read what people write in a new app: only the team, unless the person making it says everyone. Apps that are
+ * here already keep what they have; it changes only in Settings.
+ */
+export const onlyTeamReads = (privateMode: unknown) => privateMode !== false;
+
+export async function addApp(db: D1Database, ws: WorkspaceRow, name: string, privateMode = true) {
   const app = { id: newId("app"), publicKey: newId("ya_pub", 24), secretKey: newId("ya_sec", 32) };
   const t = Date.now();
   await db
-    .prepare("INSERT INTO apps (id, name, public_key, secret_key, workspace_id, created_at, claimed_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .bind(app.id, name, app.publicKey, app.secretKey, ws.id, t, t)
+    .prepare("INSERT INTO apps (id, name, public_key, secret_key, workspace_id, created_at, claimed_at, private_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .bind(app.id, name, app.publicKey, app.secretKey, ws.id, t, t, privateMode ? 1 : 0)
     .run();
-  return { ...app, name, live: isLive(ws) || (await freeAppId(db, ws.id)) === app.id };
+  return { ...app, name, privateMode, live: isLive(ws) || (await freeAppId(db, ws.id)) === app.id };
 }
 
-type Known = { id: string; name: string; publicKey: string; ours: boolean };
+type Known = { id: string; name: string; publicKey: string; ours: boolean; privateMode: boolean };
 export type AppForAssistant =
   /** made: new. had: they already have one by this name. spare: no room for another, but one of theirs has never been used. */
   | { how: "made" | "had" | "spare"; app: Known }
@@ -48,13 +54,13 @@ export type AppForAssistant =
  * The app an assistant was asked to set up, in the first workspace this person may add apps to (their own before one
  * they help run). It only ever adds: nothing they have is renamed, changed or removed.
  */
-export async function appForAssistant(env: Env, accountId: string, name: string): Promise<AppForAssistant> {
+export async function appForAssistant(env: Env, accountId: string, name: string, privateMode = true): Promise<AppForAssistant> {
   const { results: mine } = await env.DB.prepare(
-    `SELECT a.id, a.name, a.public_key, w.ours FROM apps a JOIN workspaces w ON w.id = a.workspace_id JOIN members m ON m.workspace_id = w.id WHERE m.account_id = ? ORDER BY a.created_at`,
+    `SELECT a.id, a.name, a.public_key, a.private_mode, w.ours FROM apps a JOIN workspaces w ON w.id = a.workspace_id JOIN members m ON m.workspace_id = w.id WHERE m.account_id = ? ORDER BY a.created_at`,
   )
     .bind(accountId)
-    .all<Pick<AppRow, "id" | "name" | "public_key"> & { ours: number }>();
-  const known = (a: (typeof mine)[number]): Known => ({ id: a.id, name: a.name, publicKey: a.public_key, ours: Boolean(a.ours) });
+    .all<Pick<AppRow, "id" | "name" | "public_key" | "private_mode"> & { ours: number }>();
+  const known = (a: (typeof mine)[number]): Known => ({ id: a.id, name: a.name, publicKey: a.public_key, ours: Boolean(a.ours), privateMode: Boolean(a.private_mode) });
   const same = mine.find((a) => a.name.trim().toLowerCase() === name.toLowerCase());
   if (same) return { how: "had", app: known(same) };
 
@@ -68,8 +74,8 @@ export async function appForAssistant(env: Env, accountId: string, name: string)
 
   for (const ws of theirs) {
     if (!(await roomLeft(env.DB, ws))) continue;
-    const { id, publicKey } = await addApp(env.DB, ws, name);
-    return { how: "made", app: { id, name, publicKey, ours: Boolean(ws.ours) } };
+    const { id, publicKey } = await addApp(env.DB, ws, name, privateMode);
+    return { how: "made", app: { id, name, publicKey, ours: Boolean(ws.ours), privateMode } };
   }
   for (const ws of theirs) {
     const spare = await emptyApp(env.DB, ws.id);

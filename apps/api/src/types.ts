@@ -140,6 +140,8 @@ export type RequestRow = {
   /** Votes from an import, which have no individual voters; vote_count includes them. */
   imported_votes?: number;
   comment_count: number;
+  /** How many of those only the team and the author can read (comments.private). */
+  private_comments?: number;
   merged_into: string | null;
   ship_note: string | null;
   shipped_at: number | null;

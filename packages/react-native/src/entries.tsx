@@ -3,7 +3,7 @@ import { View, type StyleProp, type ViewStyle } from "react-native";
 import { useInternal, type Route } from "./context";
 import { IconCheck, IconChevron, IconIdea, IconSend } from "./icons";
 import { Navigator } from "./views";
-import { AppAvatar, Badge, Button, RequestRow, Skeleton, T, Tap, useLoad } from "./ui";
+import { AppAvatar, Badge, Button, ConversationRow, RequestRow, Skeleton, T, Tap, useLoad } from "./ui";
 
 // Inline entry points. Each renders inside your layout and opens the same sheet.
 // They render nothing while the app is in test mode for this build.
@@ -11,8 +11,9 @@ import { AppAvatar, Badge, Button, RequestRow, Skeleton, T, Tap, useLoad } from 
 type Common = { style?: StyleProp<ViewStyle> };
 
 /** A chat-style input bar. Tapping it opens the composer. Good at the top of a home screen or under an empty state. */
-export function AskBar({ placeholder = "An idea, or what's not working…", style }: Common & { placeholder?: string }) {
-  const { open, appIcon, unseenCount, styles: s, theme, disabled } = useInternal();
+export function AskBar({ placeholder: given, style }: Common & { placeholder?: string }) {
+  const { open, appIcon, config, unseenCount, styles: s, theme, disabled } = useInternal();
+  const placeholder = given ?? (config?.private ? "Message the team…" : "An idea, or what's not working…");
   if (disabled) return null;
   return (
     <Tap onPress={() => open({ view: "new" })} accessibilityLabel={placeholder} style={[s.askbar, style]}>
@@ -34,15 +35,21 @@ export function AskBar({ placeholder = "An idea, or what's not working…", styl
   );
 }
 
-/** A card with the top requests and vote buttons, for a dashboard or home tab. */
+/**
+ * A card with the top requests and vote buttons, for a dashboard or home tab. Where only the team reads what people
+ * write, it shows the person their own conversations instead.
+ */
 export function FeatureCard({
-  heading = "Shape what's next",
-  description = "Vote on ideas or suggest your own",
+  heading: givenHeading,
+  description: givenDescription,
   limit = 3,
   style,
 }: Common & { heading?: string; description?: string; limit?: number }) {
-  const { client, open, config, markSeen, styles: s, theme, disabled } = useInternal();
-  const { data, error, refresh } = useLoad(() => (disabled ? Promise.resolve([]) : client.list("top", "active")), [client, disabled]);
+  const { client, open, config, markSeen, appName, styles: s, theme, disabled } = useInternal();
+  const only = Boolean(config?.private);
+  const heading = givenHeading ?? (only ? `Message the ${appName} team` : "Shape what's next");
+  const description = givenDescription ?? (only ? "Questions, ideas or bugs. Only the team sees it." : "Vote on ideas or suggest your own");
+  const { data, error, refresh } = useLoad(() => (disabled ? Promise.resolve([]) : only ? client.mine() : client.list("top", "active")), [client, disabled, only]);
   // Opened without a connection: once the settings do arrive, ask for the list again.
   useEffect(() => {
     if (config && error) refresh();
@@ -83,13 +90,17 @@ export function FeatureCard({
         !error && <Skeleton rows={2} />
       ) : data.length > 0 ? (
         <View style={s.list}>
-          {data.slice(0, limit).map((r) => (
-            <RequestRow key={r.id} client={client} request={r} compact onOpen={() => open({ requestId: r.id })} />
-          ))}
+          {data.slice(0, limit).map((r, i, arr) =>
+            only ? (
+              <ConversationRow key={r.id} request={r} onOpen={() => open({ requestId: r.id })} last={i === arr.length - 1} />
+            ) : (
+              <RequestRow key={r.id} client={client} request={r} compact onOpen={() => open({ requestId: r.id })} />
+            ),
+          )}
         </View>
       ) : null}
       <View style={s.cardActions}>
-        <Button small label="Suggest an idea" onPress={() => open({ view: "new" })} style={{ flex: 1 }} />
+        <Button small label={only ? "Send a message" : "Suggest an idea"} onPress={() => open({ view: "new" })} style={{ flex: 1 }} />
         {data && data.length > limit && (
           <Button small ghost label={`See all ${data.length}`} onPress={() => open({ view: "board" })} style={{ flex: 1 }} />
         )}
@@ -106,11 +117,14 @@ export function FeatureCard({
  */
 export function RequestButton({
   variant = "pill",
-  label = "Request a feature",
-  sublabel = "Vote on what we build next",
+  label: givenLabel,
+  sublabel: givenSublabel,
   style,
 }: Common & { variant?: "pill" | "icon" | "row"; label?: string; sublabel?: string }) {
-  const { open, unseenCount, styles: s, theme, disabled } = useInternal();
+  const { open, config, unseenCount, styles: s, theme, disabled } = useInternal();
+  const only = Boolean(config?.private);
+  const label = givenLabel ?? (only ? "Message the team" : "Request a feature");
+  const sublabel = givenSublabel ?? (only ? "Questions, ideas or bugs" : "Vote on what we build next");
   if (disabled) return null;
   if (variant === "icon") {
     return (

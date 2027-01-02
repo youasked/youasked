@@ -135,12 +135,37 @@ test("an answer that isn't a number keeps the button, and says so", async () => 
     ["expo-none", "0", "none", /There's no button in the corner, as you chose/],
   ]) {
     const dir = project(name, expo());
-    const { code, out } = await run(dir, ["init", "--no-install"], { input: `Stretchy\n${answer}\ny\n` });
+    const { code, out } = await run(dir, ["init", "--no-install"], { input: `Stretchy\n\n${answer}\ny\n` });
     assert.equal(code, 0, out);
     assert.match(out, says);
     assert.ok(wrapper(dir).includes(`trigger="${trigger}"`), wrapper(dir));
     assert.equal(/tap the round button/.test(out), trigger === "floating", out);
   }
+});
+
+test("who can read what people write: asked, passed in, or the safe one and said so", async () => {
+  const site = () => ({ "index.html": "<html><body><h1>Hi</h1></body></html>" });
+  for (const [name, args, input, onlyYou, says, never] of /** @type {[string, string[], string, boolean, RegExp, RegExp][]} */ ([
+    ["r-everyone", [], "Plant\n2\n", false, /1\. Only you.*\n.*2\. Everyone[^]*Who can read what people write: everyone\./, /Nobody was asked/],
+    ["r-word", [], "Plant\neveryone\n", false, /: everyone\./, /Nobody was asked/],
+    ["r-one", [], "Plant\n1\n", true, /: only you\./, /Nobody was asked/],
+    ["r-odd", [], "Plant\n7\n", true, /"7" isn't one of the numbers, so this takes the ● one: only you/, /^$/],
+    ["r-yes", ["--yes"], "", true, /: only you\. Nobody was asked, so this is the safe one/, /^$/],
+    ["r-flag", ["--yes", "--readers", "everyone"], "", false, /: everyone\./, /Nobody was asked/],
+    ["r-flag2", ["--yes", "--readers=only-you"], "", true, /: only you\./, /Nobody was asked/],
+  ])) {
+    calls.length = 0;
+    const { code, out } = await run(project(name, site()), ["init", "--keys-only", ...args], { input });
+    assert.equal(code, 0, out);
+    assert.equal(calls[0].body.privateMode, onlyYou, name);
+    assert.match(out, says, name);
+    assert.doesNotMatch(out, never, name);
+  }
+  calls.length = 0;
+  const bad = await run(project("r-bad", site()), ["init", "--yes", "--readers", "friends"], {});
+  assert.equal(bad.code, 1);
+  assert.match(bad.out, /--readers only-you or --readers everyone/);
+  assert.equal(calls.length, 0, "nothing was made");
 });
 
 test("a dry run sends nothing and changes nothing, and says what it would do", async () => {
@@ -159,7 +184,9 @@ test("keys only: one request, one env file, no code touched, and the claim link 
   const { code, out } = await run(dir, ["init", "--keys-only", "--name", "Plantpal"], { open: true });
   assert.equal(code, 0, out);
   assert.equal(calls.length, 1);
-  assert.deepEqual(Object.keys(calls[0].body).sort(), ["agent", "kind", "name"]);
+  assert.deepEqual(Object.keys(calls[0].body).sort(), ["agent", "kind", "name", "privateMode"]);
+  assert.equal(calls[0].body.privateMode, true);
+  assert.match(out, /Who can read what people write: only you\. Nobody was asked.*--readers everyone/);
   assert.equal(calls[0].body.name, "Plantpal");
   assert.equal(calls[0].body.kind, "next-app");
   const now = snapshot(dir);
@@ -1212,6 +1239,13 @@ test("Vite keeps its keys in .env.local, unless an earlier setup used .env", () 
   const pkg = { name: "tally", dependencies: { vite: "8", react: "19" } };
   assert.equal(detectProject(project("vite", { "package.json": pkg }))?.envFile, ".env.local");
   assert.equal(detectProject(project("vite-old", { "package.json": pkg, ".env": "VITE_YOUASKED_KEY=ya_pub_x\n" }))?.envFile, ".env");
+});
+
+test("says what happens on a shared phone until people are signed in", async () => {
+  const dir = project("vite-shared", { "package.json": { name: "tally", dependencies: { vite: "8", react: "19" } }, "src/main.jsx": 'import App from "./App";\ncreateRoot(el).render(<App />);\n' });
+  const { code, out } = await run(dir, ["init", "--yes", "--no-install"]);
+  assert.equal(code, 0, out);
+  assert.match(out, /two people who share a phone see each other's messages there\. https:\/\/youasked\.dev\/docs\/identity/);
 });
 
 test("finds how the app signs people in", () => {

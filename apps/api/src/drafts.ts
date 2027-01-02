@@ -4,7 +4,7 @@
 // a likely cause and a reply. Nothing here reaches a user until someone on the team sends it: the agent's endpoints
 // only ever write a draft, and sending is its own step.
 import { Hono } from "hono";
-import { LAST_MESSAGE_SQL, addTeamComment, kindOf, lastMessage, loadRequestById, needsReply, recount, ref, sayKind, setStatus, type LastMessageCols } from "./actions";
+import { COUNT_COMMENT, LAST_MESSAGE_SQL, addTeamComment, kindOf, lastMessage, loadRequestById, needsReply, onlyTeam, recount, ref, sayKind, setStatus, type LastMessageCols } from "./actions";
 import { fail, requireApp, type AppEnv } from "./app-auth";
 import { clientLine } from "./client-info";
 import { cleanText, newId, replierName } from "./lib";
@@ -157,8 +157,8 @@ export async function saveOutcome(db: D1Database, r: RequestRow, userId: string,
   await db.batch([
     answer,
     seen,
-    db.prepare("INSERT INTO comments (id, request_id, user_id, is_team, body, created_at) VALUES (?, ?, ?, 0, ?, ?)").bind(newId("cmt"), r.id, userId, said, t),
-    db.prepare("UPDATE requests SET comment_count = comment_count + 1, updated_at = ?1, closed_at = NULL, stuck_at = ?1, stuck_fix_at = ?3, stuck_fix_note = ?4 WHERE id = ?2").bind(t, r.id, r.shipped_at, r.ship_note),
+    db.prepare(`INSERT INTO comments (id, request_id, user_id, is_team, body, created_at, private) VALUES (?1, ?2, ?3, 0, ?4, ?5, ${onlyTeam("?2")})`).bind(newId("cmt"), r.id, userId, said, t),
+    db.prepare(`UPDATE requests SET ${COUNT_COMMENT}, updated_at = ?1, closed_at = NULL, stuck_at = ?1, stuck_fix_at = ?3, stuck_fix_note = ?4 WHERE id = ?2`).bind(t, r.id, r.shipped_at, r.ship_note),
     ...(own
       ? [
           db.prepare("UPDATE requests SET status = 'open', shipped_at = NULL, ship_note = NULL, linked_to = NULL WHERE id = ?").bind(r.id),

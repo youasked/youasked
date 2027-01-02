@@ -213,12 +213,12 @@ export const DOCS: DocPage[] = [
   },
   {
     slug: "private-mode",
-    nav: "Private mode",
+    nav: "Who can read it",
     group: "Guides",
-    title: "Private mode",
-    seoTitle: "Private mode: one-to-one feature request conversations | YouAsked docs",
+    title: "Who can read what people write",
+    seoTitle: "Only you or everyone: who can read feature requests | YouAsked docs",
     description:
-      "Turn the widget into private conversations with your team: nobody sees anyone else's requests, votes or comments. How replies, linking and shipping work.",
+      "Private conversations with your team, or a shared list everyone can read and vote on. What each one does, and why what people wrote to only you stays private.",
     lede: "Each person sees only their own conversations with your team, like a support chat inside your app.",
   },
   {

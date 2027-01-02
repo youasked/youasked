@@ -190,6 +190,11 @@ try {
   await check("the shipped tab");
   await press("yours");
   await check("your requests, empty");
+  await start(`{mine:[T.req("7",{mine:true,private:true}),T.req("8",{mine:true})]}`);
+  await open(`{view:"mine"}`);
+  const votes = await ev(`return [...document.querySelectorAll(".ya-panel .ya-row")].map((e) => !!e.querySelector(".ya-vote"))`);
+  ok(JSON.stringify(votes) === "[false,true]", "your requests: no vote button on the one only you can see", JSON.stringify(votes));
+  await start(`{list:[T.req("1")]}`);
   await open(`{topic:"图表"}`);
   await check("asked about one topic");
   await ev("T.state.fail='looks_like_spam'");

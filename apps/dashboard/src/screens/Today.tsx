@@ -347,9 +347,11 @@ function Detail({ app, c, later }: { app: WorkspaceApp; c: Drafted; later: Later
   }, [text]);
 
   const changed = text !== null && text !== draft.reply;
+  // Older requests from when everyone could read them: while only you can, a reply goes to that person.
+  const only = c.private || Boolean(app.privateMode);
   const send = () => {
     if (!changed) change(null);
-    const to = c.private ? (c.from ? ` to ${name}` : "") : null;
+    const to = only ? (c.from ? ` to ${name}` : "") : null;
     later(c, to === null ? ["Posting…", "Posted", "Not posted. Your draft is still here."] : [`Sending${to}…`, `Sent${to}`, "Not sent. Your draft is still here."], `/drafts/${draft.id}/send`, changed ? { body: text } : {});
   };
   const facts = [timeAgo(c.at), c.screen, c.using].filter((x): x is string => Boolean(x));
@@ -375,14 +377,14 @@ function Detail({ app, c, later }: { app: WorkspaceApp; c: Drafted; later: Later
       )}
       {draft.reply ? (
         <>
-          <label className="td-label" htmlFor={`reply-${c.id}`}>Draft by {draft.agent}. {c.private ? `Only ${c.from ? name : "this person"} will see it.` : `Anyone using ${app.name} can read it.`}</label>
+          <label className="td-label" htmlFor={`reply-${c.id}`}>Draft by {draft.agent}. {only ? `Only ${c.from ? name : "this person"} will see it.` : `Anyone using ${app.name} can read it.`}</label>
           {text === null ? (
             <p className="td-draft" id={`reply-${c.id}`}>{draft.reply}</p>
           ) : (
             <textarea ref={box} id={`reply-${c.id}`} className="td-draft td-edit" autoFocus rows={1} maxLength={2000} value={text} onChange={(e) => change(e.target.value)} />
           )}
           <div className="td-btns">
-            <Button kind="primary" disabled={text !== null && !text.trim()} onClick={send}>{c.private ? "Send reply" : "Post publicly"}</Button>
+            <Button kind="primary" disabled={text !== null && !text.trim()} onClick={send}>{only ? "Send reply" : "Post publicly"}</Button>
             {text === null ? <Button onClick={() => change(draft.reply ?? "")}>Edit</Button> : <Button onClick={() => change(null)}>{changed ? "Discard changes" : "Cancel"}</Button>}
             {text === null && <Button kind="quiet" onClick={() => later(c, ["Moving to Requests…", "Moved to Requests", "Back on Today"], `/drafts/${draft.id}/dismiss`)}>Later</Button>}
           </div>

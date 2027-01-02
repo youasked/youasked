@@ -11,11 +11,21 @@ export const ref = (r: Pick<RequestRow, "number">) => `YA-${r.number}`;
  * The latest message in a conversation, for inbox rows. Needs `r` as the requests alias. A request
  * with no comments yet counts its own text as the last (and only) message, from the person.
  */
-export const LAST_MESSAGE_SQL = `(SELECT body FROM comments WHERE request_id = r.id ORDER BY created_at DESC LIMIT 1) AS last_body,
-       (SELECT is_team FROM comments WHERE request_id = r.id ORDER BY created_at DESC LIMIT 1) AS last_team,
-       (SELECT MAX(created_at) FROM comments WHERE request_id = r.id) AS last_at,
+export const lastMessageSql = (readable = "") => `(SELECT body FROM comments WHERE request_id = r.id ${readable} ORDER BY created_at DESC LIMIT 1) AS last_body,
+       (SELECT is_team FROM comments WHERE request_id = r.id ${readable} ORDER BY created_at DESC LIMIT 1) AS last_team,
+       (SELECT MAX(created_at) FROM comments WHERE request_id = r.id ${readable}) AS last_at,
        (SELECT COUNT(*) FROM requests l WHERE l.linked_to = r.id) AS linked_count,
        (SELECT kind FROM drafts WHERE request_id = r.id AND kind IN ('bug', 'idea') ORDER BY updated_at DESC LIMIT 1) AS draft_kind`;
+/** For the team, who read everything. */
+export const LAST_MESSAGE_SQL = lastMessageSql();
+
+/**
+ * 1 while only the team can read the app this request is in, as SQL. Saved with every message (comments.private), so
+ * what someone wrote then stays between them and the team, even on an older request that goes back to everyone.
+ */
+export const onlyTeam = (requestId: string) => `(SELECT a.private_mode FROM apps a WHERE a.id = (SELECT app_id FROM requests WHERE id = ${requestId}))`;
+/** One more comment, in an UPDATE of its request. */
+export const COUNT_COMMENT = "comment_count = comment_count + 1, private_comments = private_comments + (SELECT a.private_mode FROM apps a WHERE a.id = requests.app_id)";
 
 export type LastMessageCols = { last_body: string | null; last_team: number | null; last_at: number | null; linked_count: number; draft_kind?: string | null };
 
@@ -233,14 +243,14 @@ async function postTeamComment(db: D1Database, r: RequestRow, body: string, mail
   const id = newId("cmt");
   const t = Date.now();
   const results = await db.batch([
-    db.prepare("INSERT INTO comments (id, request_id, user_id, is_team, body, author_name, created_at) VALUES (?, ?, NULL, 1, ?, ?, ?)").bind(id, r.id, body, author, t),
-    db.prepare("UPDATE requests SET comment_count = comment_count + 1, updated_at = ? WHERE id = ?").bind(t, r.id),
+    db.prepare(`INSERT INTO comments (id, request_id, user_id, is_team, body, author_name, created_at, private) VALUES (?1, ?2, NULL, 1, ?3, ?4, ?5, ${onlyTeam("?2")})`).bind(id, r.id, body, author, t),
+    db.prepare(`UPDATE requests SET ${COUNT_COMMENT}, updated_at = ?1 WHERE id = ?2`).bind(t, r.id),
     db
       .prepare(
         `INSERT INTO notifications (id, user_id, request_id, kind, comment_id, created_at)
          SELECT 'ntf_' || lower(hex(randomblob(8))), who.uid, ?1, 'reply', ?2, ?3
          FROM (SELECT author_id AS uid FROM requests WHERE id = ?1
-               UNION SELECT user_id FROM comments WHERE request_id = ?1 AND is_team = 0 AND user_id IS NOT NULL) who`,
+               UNION SELECT user_id FROM comments WHERE request_id = ?1 AND is_team = 0 AND user_id IS NOT NULL AND ${onlyTeam("?1")} = 0) who`,
       )
       .bind(r.id, id, t),
     ...images.map((u) => db.prepare("UPDATE uploads SET comment_id = ?, request_id = ? WHERE id = ?").bind(id, r.id, u)),

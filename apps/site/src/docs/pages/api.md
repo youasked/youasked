@@ -150,7 +150,7 @@ No test mode applies here. The [MCP server](/mcp) and the CLI use these routes t
 | `allowedOrigins` | string[] or null | Up to 20 exact origins like `https://acme.app`. `null` allows any website. An empty array blocks every browser origin. |
 | `moderation` | `"off"` or `"approve"` | Hold new requests as `pending` until you approve them. |
 | `slug`, `publicBoard`, `description` | string, boolean, string | The [public board](/docs/public-board). Slugs are 3 to 40 of `a-z 0-9 -`. Errors: `bad_slug`, `slug_reserved`, `slug_required`, `409 slug_taken`. |
-| `privateMode` | boolean | [Private mode](/docs/private-mode). |
+| `privateMode` | boolean | [Who can read what people write](/docs/private-mode): `true` for only you, `false` for everyone. What people wrote while it was `true` never becomes public. |
 | `watermark` | boolean | The "YouAsked" line. Turning it off needs Pro or Studio (`402 upgrade_required`). |
 | `nudge` | object or null | [Nudge settings](/docs/theming#nudge). |
 | `persona` | object or null | `{ name, role, avatar, intro }`, see [your message](/docs/theming#message). |

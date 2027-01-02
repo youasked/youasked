@@ -119,7 +119,8 @@ export function RequestRow({
   const say = useSay();
   return (
     <li className={compact ? "ya-row ya-row-sm" : "ya-row"}>
-      <VoteButton client={client} request={request} compact={compact} />
+      {/* Nobody else can see a private one, so there's nothing to vote on. */}
+      {!request.private && <VoteButton client={client} request={request} compact={compact} />}
       <button type="button" className="ya-row-main" onClick={onOpen}>
         <span className="ya-row-title">{request.title}</span>
         {(request.status !== "open" || request.comments > 0 || request.mine) && (

@@ -123,7 +123,7 @@ export function Conversations({ app, selectedId }: { app: WorkspaceApp; selected
         <div className="cv-list-head">
           <div className="cv-title">
             <h1>Inbox</h1>
-            <span className="cv-private" title="Private mode is on: each person only sees their own conversations.">
+            <span className="cv-private" title="Only you: each person sees only their own conversations with you.">
               <Icon name="lock" size={13} /> Private
             </span>
           </div>
@@ -398,6 +398,12 @@ function ThreadPane({
           )}
           {shippedLine}
         </ol>
+        {r.stuck && r.status !== "shipped" && (
+          <div className="shipped-note stuck">
+            <Icon name="warn" size={16} />
+            <div><b>Still stuck after your fix</b><p>{first} says so in the conversation above. Mark it shipped again once it's really fixed, and they're asked again.</p></div>
+          </div>
+        )}
 
         <div className={`cv-composer${images.over ? " reply-over" : ""}`} {...images.dropProps}>
           {group && (

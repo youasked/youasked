@@ -12,7 +12,7 @@ npx youasked init --yes
 npx youasked doctor --send
 ```
 
-The first makes a free test app (no account, email or card), saves its keys and adds the widget in the colour of the main button: a provider around a React or Next.js app (which also recognises people signed in with Supabase, Clerk, Better Auth or Auth.js), a call in the starting file of other JavaScript apps, one script tag in the page the others are built from, or the Swift package and a few lines in the `App` file of a SwiftUI app. In Kotlin projects, and Xcode projects it can't be sure about, it prints the steps with the key filled in. It sends us the app's name, the kind of project and which tool ran it, and nothing about the code. The test app answers on localhost and in development builds only, so no visitor sees anything until the developer claims it. `--dry-run` shows all of it without doing it, and `--keys-only` leaves the code alone. The second sends a test request and removes it again. Then give the developer the claim link `init` printed: they open it and sign in, and the app is live for free.
+The first makes a free test app (no account, email or card), saves its keys and adds the widget in the colour of the main button: a provider around a React or Next.js app (which also recognises people signed in with Supabase, Clerk, Better Auth or Auth.js), a call in the starting file of other JavaScript apps, one script tag in the page the others are built from, or the Swift package and a few lines in the `App` file of a SwiftUI app. In Kotlin projects, and Xcode projects it can't be sure about, it prints the steps with the key filled in. It sends us the app's name, who can read what people write, the kind of project and which tool ran it, and nothing about the code. Ask the developer who should be able to read what people write and pass `--readers only-you` (the default: each person has their own conversation with them) or `--readers everyone` (a shared list people can read and vote on). If you can't ask, tell them it's only them. The test app answers on localhost and in development builds only, so no visitor sees anything until the developer claims it. `--dry-run` shows all of it without doing it, and `--keys-only` leaves the code alone. The second sends a test request and removes it again. Then give the developer the claim link `init` printed: they open it and sign in, and the app is live for free.
 
 No terminal (ChatGPT, Claude on the web or a phone)? Connect the hosted MCP server, https://api.youasked.dev/mcp, or its entry in Claude's or ChatGPT's directory (links below). `create_app` makes the app in the person's own account and returns its publishable key with the code to paste, and `check_setup` says whether it's working.
 
@@ -55,7 +55,7 @@ Each page covers setup, where the button goes, signing people in, and the questi
 - [Webhooks](https://youasked.dev/docs/webhooks): signed `reply.created` and `request.shipped` events, verification in Node, Python, Go and Workers, retries.
 - [Ship from GitHub](https://youasked.dev/docs/github): "closes YA-12" in a commit or merged pull request; hand requests to Copilot or Claude.
 - [In-app feedback in Expo](https://youasked.dev/guides/expo-in-app-feedback): a form to copy, sent to a Supabase table, Expo Observe, Sentry or YouAsked, with the limits of each.
-- [Telegram, Slack, Discord](https://youasked.dev/docs/integrations), [public board](https://youasked.dev/docs/public-board), [private mode](https://youasked.dev/docs/private-mode)
+- [Telegram, Slack, Discord](https://youasked.dev/docs/integrations), [public board](https://youasked.dev/docs/public-board), [who can read what people write](https://youasked.dev/docs/private-mode)
 - [REST API](https://youasked.dev/docs/api), [CLI](https://youasked.dev/docs/cli), [troubleshooting](https://youasked.dev/docs/troubleshooting), [self-hosting](https://youasked.dev/docs/self-host)
 - [MCP server](https://youasked.dev/mcp): hosted at https://api.youasked.dev/mcp, or `npx -y @youasked/mcp`.
 - [Feedback form for a Lovable app](https://youasked.dev/guides/lovable-feedback-form): the prompt, the React component, the SQL, and the row level security rule that leaks messages.
@@ -68,7 +68,7 @@ Each page covers setup, where the button goes, signing people in, and the questi
 
 ## What it does
 - Entry points: `<AskBar />`, `<FeatureCard />`, `<RequestButton variant="pill|icon|row" />`, a floating launcher (`trigger="floating"`), `<FeatureBoard />` for a whole page, and `useYouAsked().open({ view: "new", draft })` from any button.
-- A chat-style sheet: users type a request, see similar ones to vote on instead, and get a reply bubble when it's posted. People can vote and comment on any request on the board, and the team answers in the same conversation.
+- A chat-style sheet: users write a request or a problem and get the answer in the same conversation. The developer chooses who can read it. Only them (new apps start here): each person sees only their own conversations. Everyone: people also see similar requests to vote on instead, and can vote and comment on any request on the board.
 - The team gets each request in Telegram (with buttons), Slack or Discord, and replies reach the requester in the app.
 - Requests have numbers (YA-12). "closes YA-12" in a commit or merged pull request marks it shipped and tells everyone who asked.
 - Agents can set an app up, and list, read, reply to and ship its requests, through the MCP server.
@@ -86,6 +86,6 @@ Each page covers setup, where the button goes, signing people in, and the questi
 ## Who it is not for, and limits
 - The free plan covers one live app and one team member. More apps, removing the "Feedback by YouAsked" line, AI-written build prompts and the email inbox need a paid plan (14-day money-back guarantee).
 - Plain upvotes only: no revenue weighting, no prioritisation scoring.
-- People can report problems as well as ideas, and web, Expo and React Native apps can ask them "Is it working now?" after a fix. It doesn't collect crashes, error logs or analytics. Private mode turns the widget into private conversations with the team, but there is no ticketing, SLA or knowledge base.
+- People can report problems as well as ideas, and web, Expo and React Native apps can ask them "Is it working now?" after a fix. It doesn't collect crashes, error logs or analytics. There is no ticketing, SLA or knowledge base.
 - The message from you (your name, photo and intro) is on the web SDKs only. The occasional prompt to ask is on web, iOS and Android, not React Native. Every SDK has the same requests, voting, comments, replies and ship notices.
 - The server is source-available (FSL-1.1-MIT), not OSI open source. Self-hosting is for your own apps, not a competing hosted service.

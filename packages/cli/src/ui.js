@@ -96,6 +96,24 @@ export function makePrompter({ yes }) {
       return a.startsWith("y");
     },
     /**
+     * Pick one. Answer with its number; Enter keeps the default. `chosen` is false when nobody was there to answer.
+     * @template {string} K
+     * @param {string} q
+     * @param {{ key: K, label: string, hint?: string }[]} options
+     * @param {K} def
+     * @returns {Promise<{ key: K, chosen: boolean }>}
+     */
+    async one(q, options, def) {
+      if (yes) return { key: def, chosen: false };
+      say(`  ${q}`);
+      options.forEach((o, i) => say(`    ${o.key === def ? green("●") : dim("○")} ${i + 1}. ${o.label}${o.hint ? dim(`  ${o.hint}`) : ""}`));
+      const a = await raw(`  Pick a number ${dim("(Enter for the ● one)")} `);
+      const picked = options[Number(a) - 1]?.key ?? options.find((o) => a && o.label.toLowerCase().startsWith(a.toLowerCase()))?.key;
+      if (a && !picked) say(`  ${yellow("!")} "${a}" isn't one of the numbers, so this takes the ${green("●")} one: ${options.find((o) => o.key === def)?.label.toLowerCase()}.`);
+      // Enter in a terminal is an answer. Nothing on a pipe means nobody saw the question.
+      return { key: picked ?? def, chosen: Boolean(picked) || Boolean(process.stdin.isTTY) };
+    },
+    /**
      * Numbered multi-select. Answer with numbers like "1,3"; Enter keeps the defaults.
      * @template {string} K
      * @param {string} q

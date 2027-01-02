@@ -251,14 +251,14 @@ auth.get("/providers", (c) => {
  */
 auth.get("/claim", async (c) => {
   c.header("cache-control", "no-store");
-  const app = await c.env.DB.prepare("SELECT id, name, workspace_id FROM apps WHERE claim_token = ?").bind(c.req.query("token") ?? "").first<{ id: string; name: string; workspace_id: string | null }>();
+  const app = await c.env.DB.prepare("SELECT id, name, workspace_id, private_mode FROM apps WHERE claim_token = ?").bind(c.req.query("token") ?? "").first<{ id: string; name: string; workspace_id: string | null; private_mode: number }>();
   if (!app) fail(404, "not_found");
   if (app.workspace_id) {
     const account = await accountFromCookie(c);
     const mine = account && (await c.env.DB.prepare("SELECT 1 AS x FROM members WHERE workspace_id = ? AND account_id = ?").bind(app.workspace_id, account.id).first());
     fail(409, "already_claimed", mine ? { app: { id: app.id, name: app.name } } : undefined);
   }
-  return c.json({ app: { name: app.name }, setup: await setupOf(c.env.DB, app.id) });
+  return c.json({ app: { name: app.name, privateMode: Boolean(app.private_mode) }, setup: await setupOf(c.env.DB, app.id) });
 });
 
 /** Back to the sign-in page with the reason, keeping where they were headed so that a second try still gets them there. */

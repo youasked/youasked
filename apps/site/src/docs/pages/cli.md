@@ -51,6 +51,7 @@ It only runs while your computer is awake. Messages that arrive in between wait 
 | `--dry-run` | Show what it would send and change, line by line, and stop. Nothing is sent or written. |
 | `--keys-only` | Create the app and save its keys, in any folder. Doesn't install anything or touch your code. It prints what to add yourself, and the colour that makes the widget match. |
 | `--name "My App"` | The app's name, which your users see. The default is what your site calls itself, or the name of the project or its folder. |
+| `--readers only-you` or `--readers everyone` | [Who can read what people write](/docs/private-mode). `only-you` when you leave it out: each person has their own conversation with you. `everyone` makes a shared list people can read and vote on. |
 | `--no-install` | Don't install the package; print the command instead. |
 | `--key ya_pub_…` | Use an app you already have, instead of creating one. When the rest is done your browser opens once: tap **Connect** and its secret key is saved too, so nobody copies it anywhere. |
 | `--secret ya_sec_…` | Its secret key, if you'd rather pass it yourself. |
@@ -58,7 +59,7 @@ It only runs while your computer is awake. Messages that arrive in between wait 
 
 ## What init sends to YouAsked {#sends}
 
-One request, to `POST https://api.youasked.dev/v1/signup`, with three things: the app's name, the kind of project it found (`next-app`, `django`, `expo`…) and which tool ran it (`claude-code`, `codex`, `person`…). Nothing about your code, your files or you, and it needs no account, email or card. Like any website, we see the network address the request came from. We use it to limit how many apps one address can make in a day, then delete it.
+One request, to `POST https://api.youasked.dev/v1/signup`, with four things: the app's name, who can read what people write, the kind of project it found (`next-app`, `django`, `expo`…) and which tool ran it (`claude-code`, `codex`, `person`…). Nothing about your code, your files or you, and it needs no account, email or card. Like any website, we see the network address the request came from. We use it to limit how many apps one address can make in a day, then delete it.
 
 What comes back is a **test app**: a publishable key, a secret key and a claim link. It costs nothing and answers on `localhost` and in development builds only. Whoever opens the claim link and signs in owns it, and that turns it on for the people who use the app. An app nobody claims just stays a test app.
 

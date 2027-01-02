@@ -33,7 +33,7 @@ Then open the claim link it prints and sign in. Your first app is live for free.
 | `youasked doctor` | Checks the keys, that the widget is in your code, and that the API accepts the keys. Works in all of the projects above. `--send` also sends a test request, reads it back and removes it. |
 | `youasked open` | Prints your dashboard URL. |
 
-Options for `init`: `--yes` (take every default, no questions), `--dry-run` (show what it would do, and stop), `--keys-only` (make the app and save the keys, leave the code alone), `--name "My App"`, `--no-install`, `--key ya_pub_…` (use an app you already have; your browser opens once for its secret key), `--api <url>`.
+Options for `init`: `--readers only-you|everyone` (who can read what people write; only you unless you say so), `--yes` (take every default, no questions), `--dry-run` (show what it would do, and stop), `--keys-only` (make the app and save the keys, leave the code alone), `--name "My App"`, `--no-install`, `--key ya_pub_…` (use an app you already have; your browser opens once for its secret key), `--api <url>`.
 
 Running `init` again is safe: it reuses the keys it finds and skips edits that are already made.
 

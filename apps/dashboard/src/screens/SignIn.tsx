@@ -74,7 +74,7 @@ export function SignIn({ next, onSignedIn, error }: { next: string; onSignedIn: 
         ) : (
           <>
             <h1>{claiming ? `Turn on YouAsked in ${claiming}` : starting ? "Create your free account" : plan ? "Create an account or sign in" : connecting ? "Sign in to connect your assistant" : "Sign in to YouAsked"}</h1>
-            <p className="sub">{claiming ? "It's in your project, ready for your users to ask for features and vote. Sign in, and what they ask for comes to you. Free for one app, no card." : starting ? "One live app with unlimited users. No card." : plan ? `Then check the ${PLANS[plan].name} plan and pay. You can also start free and upgrade later.` : connecting ? "Use the account your apps are in. Next you'll see what it can and can't do." : "Feature requests that tell people when you ship."}</p>
+            <p className="sub">{claiming ? "It's in your project, ready for your users to write to you. Sign in, and what they write comes to you. Free for one app, no card." : starting ? "One live app with unlimited users. No card." : plan ? `Then check the ${PLANS[plan].name} plan and pay. You can also start free and upgrade later.` : connecting ? "Use the account your apps are in. Next you'll see what it can and can't do." : "Feature requests that tell people when you ship."}</p>
             {error && <p className="inline-error" role="alert"><Icon name="warn" size={16} /> {LOGIN_ERRORS[error] ?? "Sign-in didn't work. Try again."}</p>}
             {providers.loading && !p && <Spinner />}
             {providers.error != null && <ErrorState error={providers.error} retry={providers.retry} />}

@@ -17,7 +17,7 @@ build.use("/integrations/github-token", requireApp);
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
 
-type Comment = { body: string; is_team: number };
+type Comment = { body: string; is_team: number; private: number };
 
 /** What the developer's agent already worked out about this request, or anything filed under it. */
 async function foundBug(db: D1Database, r: RequestRow): Promise<{ cause: string; files: string[] } | null> {
@@ -35,7 +35,7 @@ async function foundBug(db: D1Database, r: RequestRow): Promise<{ cause: string;
 async function gather(env: Env, app: AppRow, r: RequestRow, origin: string) {
   const db = env.DB;
   const [{ results: comments }, { results: files }, { results: merged }, { results: others }, voters] = await Promise.all([
-    db.prepare("SELECT body, is_team FROM comments WHERE request_id = ? ORDER BY created_at LIMIT 30").bind(r.id).all<Comment>(),
+    db.prepare("SELECT body, is_team, private FROM comments WHERE request_id = ? ORDER BY created_at LIMIT 30").bind(r.id).all<Comment>(),
     db.prepare("SELECT id FROM uploads WHERE request_id = ? ORDER BY created_at").bind(r.id).all<{ id: string }>(),
     // Duplicates folded in, and private conversations filed under it: each is someone asking for this.
     db.prepare("SELECT * FROM requests WHERE merged_into = ?1 OR linked_to = ?1 ORDER BY vote_count DESC, created_at LIMIT 10").bind(r.id).all<RequestRow>(),
@@ -102,6 +102,7 @@ export async function composeBuildPrompt(env: Env, app: AppRow, r: RequestRow, o
   if (forGithub) {
     g.merged = g.merged.filter((m) => !m.private);
     g.related = g.related.filter((o) => !o.private);
+    g.comments = g.comments.filter((m) => !m.private);
   }
   // The brief is for building something new. A bug has its cause instead.
   const ai = bug ? null : await refine(env, app, r, g);

@@ -127,9 +127,10 @@ async function emit(w: Waiter, appId: string, type: EventType, people: { userId:
 export async function emitReply(w: Waiter, r: RequestRow, comment: { id: string; body: string; images: string[] }) {
   const { results } = await w.env.DB.prepare(
     `SELECT DISTINCT u.external_id FROM users u
-     WHERE u.id = ?1 OR u.id IN (SELECT user_id FROM comments WHERE request_id = ?2 AND is_team = 0 AND user_id IS NOT NULL)`,
+     WHERE u.id = ?1 OR (u.id IN (SELECT user_id FROM comments WHERE request_id = ?2 AND is_team = 0 AND user_id IS NOT NULL)
+       AND NOT EXISTS (SELECT 1 FROM comments p WHERE p.id = ?3 AND p.private = 1))`,
   )
-    .bind(r.author_id, r.id)
+    .bind(r.author_id, r.id, comment.id)
     .all<{ external_id: string | null }>();
   const reply = { id: comment.id, body: comment.body, images: comment.images.map((id) => `${apiOrigin(w.env)}/v1/uploads/${id}`) };
   const people = [...new Set(results.map((x) => appUserId(x.external_id)).filter((x): x is string => !!x))];

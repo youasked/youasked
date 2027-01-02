@@ -34,6 +34,33 @@ import { addToXcode, alsoOn, isUIKit, packageSteps, sharedStart, startInApp, xco
 const posix = (/** @type {string} */ p) => p.split(path.sep).join("/");
 
 /**
+ * Who can read what people write? Only you, unless they pick everyone. `chosen` is false when nobody was there to ask.
+ * @param {Record<string, string | boolean>} flags
+ * @param {ReturnType<typeof makePrompter>} ask
+ */
+async function whoReads(flags, ask) {
+  if (flags.readers !== undefined) {
+    const r = String(flags.readers).toLowerCase();
+    if (r !== "only-you" && r !== "everyone") throw new Error("Pass --readers only-you or --readers everyone.");
+    return { onlyYou: r === "only-you", chosen: true };
+  }
+  const picked = await ask.one(
+    "Who can read what people write?",
+    [
+      { key: "only-you", label: "Only you", hint: "each person has their own conversation with you" },
+      { key: "everyone", label: "Everyone", hint: "a shared list people can read, vote on and join in" },
+    ],
+    "only-you",
+  );
+  return { onlyYou: picked.key === "only-you", chosen: picked.chosen };
+}
+
+/** Said whenever nobody was asked, so whoever runs this can pass it on. */
+function sayReaders(/** @type {boolean} */ onlyYou, /** @type {boolean} */ chosen) {
+  say(`  Who can read what people write: ${bold(onlyYou ? "only you" : "everyone")}.${chosen ? "" : ` Nobody was asked, so this is the safe one. For a shared list people can vote on, add ${cyan("--readers everyone")}, or change it when you turn YouAsked on.`}`);
+}
+
+/**
  * @param {{ flags: Record<string, string | boolean>, cwd: string }} o
  */
 export async function init({ flags, cwd }) {
@@ -44,7 +71,7 @@ export async function init({ flags, cwd }) {
   const customApi = api !== DEFAULT_API;
   const ask = makePrompter({ yes });
 
-  say(`\n${bold("YouAsked")} ${dim("· feature requests your users can vote on")}`);
+  say(`\n${bold("YouAsked")} ${dim("· your users write to you from inside your app")}`);
 
   const found = detect(cwd);
   if (isFlutter(cwd) && !keysOnly) {
@@ -111,19 +138,22 @@ export async function init({ flags, cwd }) {
     } else {
       if (flags.name === true) throw new Error('Pass --name with a value, like --name "Plantpal".');
       const name = typeof flags.name === "string" ? flags.name : await ask.text("App name?", nameOf(project));
+      const { onlyYou, chosen } = await whoReads(flags, ask);
       if (dry) {
-        say(`  Would create a free test app called ${bold(name)}. YouAsked gets that name, "${project.site?.id ?? project.kind}" and "${runBy()}", and nothing about your code.`);
+        say(`  Would create a free test app called ${bold(name)}. YouAsked gets that name, your answer above, "${project.site?.id ?? project.kind}" and "${runBy()}", and nothing about your code.`);
         say(`  ${dim("No account, email or card. It answers on localhost only until somebody claims it.")}`);
+        sayReaders(onlyYou, chosen);
         publicKey = "ya_pub_new";
         secretKey = "ya_sec_new";
       } else {
-        const made = await signup(api, name, { kind: project.site?.id ?? project.kind });
+        const made = await signup(api, name, { kind: project.site?.id ?? project.kind, onlyYou });
         publicKey = made.publicKey;
         secretKey = made.secretKey;
         dashboardUrl = made.dashboardUrl || dashboardUrl;
         claimUrl = made.claimUrl || "";
         ok(`Created ${bold(name)}`);
         if (yes && flags.name === undefined) say(`  ${dim("Your users see that name. You can change it in the dashboard.")}`);
+        sayReaders(onlyYou, chosen);
       }
     }
 
@@ -281,7 +311,7 @@ export async function init({ flags, cwd }) {
           { key: "floating", label: "Floating launcher", hint: "a round button in the corner, above your tabs if you have them" },
           { key: "settings", label: "Settings row", hint: "a row in your settings or profile screen" },
           { key: "icon", label: "Header button", hint: "a round icon in a screen header" },
-          { key: "card", label: "Feature card", hint: "top requests with vote buttons, for a home screen" },
+          { key: "card", label: "Feature card", hint: "top requests with vote buttons (their own messages when only you can read), for a home screen" },
           { key: "askbar", label: "Ask bar", hint: "chat-style input for a home screen" },
         ],
         ["floating"],
@@ -316,7 +346,7 @@ export async function init({ flags, cwd }) {
         [
           { key: "floating", label: "Floating launcher", hint: "a chat bubble in the corner" },
           { key: "askbar", label: "Ask bar", hint: "chat-style input for a home screen" },
-          { key: "card", label: "Feature card", hint: "top requests with vote buttons" },
+          { key: "card", label: "Feature card", hint: "top requests with vote buttons, or their own messages when only you can read" },
           { key: "settings", label: "Settings row", hint: "a row in your menu or settings" },
           { key: "page", label: "Embedded page", hint: "a /feedback page" },
         ],
@@ -334,7 +364,9 @@ export async function init({ flags, cwd }) {
       } else if (nextish) {
         identity = await ask.confirm("Do your users sign in? (lets us know who is asking, and stops anyone voting as someone else)", false);
       } else {
-        say(`  ${dim("Signed-in users need a server endpoint; see the README. Everyone is anonymous for now.")}`);
+        // Without this, "only you can read" isn't the whole truth on a shared phone.
+        say(`  ${dim("Everyone is anonymous for now, and messages stay with the phone or browser. If your app has sign-in, connect it:")}`);
+        say(`  ${dim("until then, two people who share a phone see each other's messages there. https://youasked.dev/docs/identity")}`);
       }
 
       next("Code");

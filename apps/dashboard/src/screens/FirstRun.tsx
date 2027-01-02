@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError, explain, type NewApp, type Setup } from "../api";
 import { PRICES } from "../../../api/src/plans";
+import { ReadersChoice } from "../components";
 import { Link, navigate, useRoute } from "../router";
 import { appUrl, useSession } from "../session";
 import { Button, Empty, ErrorState, Icon, Skeleton, useFail, useLoad, useToast } from "../ui";
@@ -26,6 +27,7 @@ export const secretStore = {
 export function CreateApp() {
   const { wid, ws, reloadWs } = useSession();
   const [name, setName] = useState("");
+  const [onlyYou, setOnlyYou] = useState(true);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ text: string; upgrade: boolean }>();
   const first = ws!.apps.length === 0;
@@ -36,7 +38,7 @@ export function CreateApp() {
     setBusy(true);
     setProblem(undefined);
     try {
-      const { app } = await api<{ app: NewApp }>(`/v1/dash/workspaces/${wid}/apps`, { method: "POST", body: { name: name.trim() } });
+      const { app } = await api<{ app: NewApp }>(`/v1/dash/workspaces/${wid}/apps`, { method: "POST", body: { name: name.trim(), privateMode: onlyYou } });
       secretStore.set(app.id, app.secretKey);
       await reloadWs();
       navigate(appUrl(app.id, "/install"));
@@ -56,10 +58,11 @@ export function CreateApp() {
   return (
     <div className="focus">
       <h1>{first ? "Let's set up your first app" : "New app"}</h1>
-      <p className="sub">{first ? "What's the app people will ask for features in? You can rename it later." : "Each app has its own requests, board and keys."}</p>
+      <p className="sub">{first ? "What's the app people will write to you from? You can rename it later." : "Each app has its own requests, board and keys."}</p>
       <form onSubmit={submit} className="stack">
         <label htmlFor="appname" className="sr-only">App name</label>
         <input id="appname" className="input input-lg" autoFocus placeholder="App name, for example Acme" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+        <ReadersChoice onlyYou={onlyYou} onPick={setOnlyYou} disabled={busy} later />
         <div className="row">
           <Button kind="primary" type="submit" busy={busy} disabled={!name.trim()}>Create app</Button>
           {!first && <Link to="/" className="btn btn-quiet">Cancel</Link>}
@@ -77,29 +80,35 @@ export function CreateApp() {
   );
 }
 
-type Claimable = { app: { name: string }; setup: Setup };
+type Claimable = { app: { name: string; privateMode?: boolean }; setup: Setup };
 
 /**
  * What the app's users will see: the real widget on made-up requests. Someone whose coding agent picked YouAsked may
  * never have seen it before this page. It's a picture, so nothing in it can be tapped.
  */
-function Look({ name }: { name: string }) {
+function Look({ name, onlyYou }: { name: string; onlyYou: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
+  const [up, setUp] = useState(false);
   useEffect(() => {
     const on = (e: MessageEvent) => {
       if (e.origin !== location.origin || e.data?.type !== "ya-preview-ready") return;
-      const draft = { appName: name, persona: {}, message: null, place: "bottom", popup: false, view: "board", replay: 0 };
-      frame.current?.contentWindow?.postMessage({ type: "ya-preview", draft }, location.origin);
+      setUp(true);
       setTimeout(() => setReady(true), 500);
     };
     addEventListener("message", on);
     return () => removeEventListener("message", on);
-  }, [name]);
+  }, []);
+  // The picture follows the choice next to it.
+  useEffect(() => {
+    if (!up) return;
+    const draft = { appName: name, persona: {}, message: null, place: "bottom", popup: false, view: onlyYou ? "private" : "board", replay: 0 };
+    frame.current?.contentWindow?.postMessage({ type: "ya-preview", draft }, location.origin);
+  }, [up, name, onlyYou]);
   return (
     <figure className="look" data-ready={ready || undefined}>
-      <div className="look-phone"><iframe ref={frame} src="/preview.html" title={`What people see in ${name}`} tabIndex={-1} inert /></div>
-      <figcaption>What people see when they open it in {name}</figcaption>
+      <div className="look-phone"><iframe ref={frame} src="/preview.html" title={`An example of what people see in ${name}`} tabIndex={-1} inert /></div>
+      <figcaption>An example of what people see in {name}</figcaption>
     </figure>
   );
 }
@@ -110,6 +119,8 @@ export function Claim() {
   const token = query.get("token") ?? "";
   const { me, wid, setWid, reloadWs } = useSession();
   const [pick, setPick] = useState(wid);
+  /** Nothing tapped yet: what the app was made with, which is only you unless somebody said otherwise. */
+  const [chosen, setChosen] = useState<boolean>();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   /** An app made here that nothing ever happened in, taking up the plan's room. */
@@ -151,11 +162,12 @@ export function Claim() {
   if (!found.data) return <div className="focus"><Skeleton rows={2} /></div>;
   const name = found.data.app.name;
   const paid = me.workspaces.find((w) => w.id === pick)?.live;
+  const onlyYou = chosen ?? found.data.app.privateMode ?? true;
 
   const claim = async (replace?: string) => {
     setBusy(true);
     try {
-      const { app } = await api<{ app: { id: string; name: string; live?: boolean } }>("/v1/dash/claim", { method: "POST", body: { claimToken: token, workspaceId: pick, replace } });
+      const { app } = await api<{ app: { id: string; name: string; live?: boolean } }>("/v1/dash/claim", { method: "POST", body: { claimToken: token, workspaceId: pick, replace, privateMode: onlyYou } });
       setDone(true);
       setWid(pick);
       await reloadWs();
@@ -202,7 +214,7 @@ export function Claim() {
     <div className="focus claim">
       <div>
         <h1>Turn on YouAsked in {name}</h1>
-        <p className="sub">So far it only works on your own computer. Once it's on, your users can ask for features and vote, as soon as your app is out with YouAsked in it. This doesn't publish your app or change your code.</p>
+        <p className="sub">So far it only works on your own computer. Once it's on, your users can write to you, as soon as your app is out with YouAsked in it. This doesn't publish your app or change your code.</p>
         {several && (
           <div className="radio-list" role="radiogroup" aria-label="Where it should live">
             {me.workspaces.map((w) => (
@@ -216,12 +228,13 @@ export function Claim() {
             ))}
           </div>
         )}
+        <ReadersChoice onlyYou={onlyYou} onPick={setChosen} disabled={busy || done} later />
         <div className="row">
           <Button kind="primary" onClick={() => claim()} busy={busy} disabled={!pick || busy || done}>Turn on YouAsked</Button>
         </div>
         <p className="hint">Free for one app with unlimited users, and it shows a small “Feedback by YouAsked” line. You're signed in as {me.account.email}.</p>
       </div>
-      <Look name={name} />
+      <Look name={name} onlyYou={onlyYou} />
     </div>
   );
 }

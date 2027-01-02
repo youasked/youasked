@@ -56,6 +56,8 @@ curl -X POST https://feedback-api.example.com/v1/apps \
   -d '{"name": "Acme"}'
 ```
 
+Everyone can read what people write in an app made this way. Add `"privateMode": true` for [only you](/docs/private-mode).
+
 The answer has the app's `id`, `publicKey` and `secretKey`. New apps start in [test mode](/docs/test-mode), like on the hosted service. On your own server, mark the app live directly in D1:
 
 ```bash

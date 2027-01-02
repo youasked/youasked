@@ -21,7 +21,7 @@ A SwiftUI app? The same command, in the folder with your Xcode project: see [iOS
 Paste this into Claude Code, Codex or Cursor. The agent reads the [install guide](/install), proposes where the entry points go, and waits for your OK before changing anything.
 
 ```text
-Add YouAsked to this app so people can ask for features, tell me what's broken, vote, and hear when it's live.
+Add YouAsked to this app so people can ask for features, tell me what's broken, and hear when it's live.
 
 Read https://youasked.dev/install and follow it from start to finish.
 ```
@@ -31,6 +31,7 @@ Read https://youasked.dev/install and follow it from start to finish.
 - **Two keys.** The publishable key (`ya_pub_…`) goes in your app. The secret key (`ya_sec_…`) stays on your server, where it signs users and calls the [admin API](/docs/api#admin-api).
 - **People.** Visitors are anonymous by default, one id per device. If your app has sign-in, [sign each user's id](/docs/identity) so their requests and votes follow them.
 - **Requests.** Each one gets a number like `YA-12`, votes, comments and a status: open, planned, in progress, shipped or declined.
+- **Who can read them.** You choose when you set the app up. **Only you**: each person has their own conversation with you. **Everyone**: a shared list people can read, vote on and join in. See [who can read it](/docs/private-mode).
 - **Shipping.** Mark a request shipped in the dashboard, from Telegram, through the API, or by writing [closes YA-12](/docs/github) in a commit. Everyone who asked or voted is told in your app, by email if you signed their email, and through your [webhook](/docs/webhooks).
 - **Fixing something.** When you mark it shipped, choose **It was broken**. Your web app (or React Native app, from 0.4.5) then asks the people who told you "Is it working now?". A no opens the request again, with what they see. Apps on iOS and Android only say it's live for now.
 - **Free plan and test mode.** Your first app is live free. An unclaimed app, or one beyond your plan, answers only on localhost and in development builds for its first 25 people. See [test mode](/docs/test-mode).
@@ -54,5 +55,5 @@ To try the web or React Native widget without any setup, add `<YouAsked>` and le
 - One live app is free for good, with unlimited users. Paid plans add more apps, teammates and no badge, with a 14-day money-back guarantee. See [pricing](/pricing).
 - YouAsked is new: out since October 2026, and already running in live apps, starting with our own. In the 30 days to 24 December 2026 the API answered about 54,000 requests without a server error. If it can't be reached, your app carries on as normal.
 - Your data is yours: export every request from the dashboard at any time, or [run the server yourself](/docs/self-host).
-- People can tell you what's broken too, and you answer them in your app. Others can see it on the board unless you turn on [Private mode](/docs/private-mode).
+- People can tell you what's broken too, and you answer them in your app. In a new app only you can read it, unless you choose [Everyone](/docs/private-mode).
 - It isn't a help desk with tickets, and it doesn't collect crashes, error logs or analytics.

@@ -28,8 +28,11 @@ export type DemoClient = Client & {
   onNotice: (fn: (n: Notice) => void) => () => void;
 };
 
-/** `quiet`: no sample "what's new" on load, for previews of the corner message. */
-export function createDemoClient(appName = "this app", { quiet = false }: { quiet?: boolean } = {}): DemoClient {
+/**
+ * `quiet`: no sample "what's new" on load, for previews of the corner message.
+ * `onlyYou`: an app where each person only has their own conversations with the team.
+ */
+export function createDemoClient(appName = "this app", { quiet = false, onlyYou = false }: { quiet?: boolean; onlyYou?: boolean } = {}): DemoClient {
   // Set by the first call that reads the samples, never while rendering: Next.js Cache Components refuses a page whose
   // render reads the clock.
   let t0 = 0;
@@ -113,7 +116,9 @@ export function createDemoClient(appName = "this app", { quiet = false }: { quie
   };
   const notify = (n: Notice) => listeners.forEach((fn) => fn(n));
 
-  const teamReplies = [
+  const teamReplies = onlyYou
+    ? ["Thanks for telling us. We're looking at it now.", "Good to know. Can you tell us what you do today instead?"]
+    : [
     "Thanks, this is useful. We've added it to the board. Roughly how often would you use it?",
     "Love this one. Can you tell us what you do today instead?",
     "Noted! The more votes it gets, the sooner it moves up.",
@@ -135,7 +140,8 @@ export function createDemoClient(appName = "this app", { quiet = false }: { quie
       app: { name: appName },
       watermark: false,
       identified: true,
-      canCredit: true,
+      canCredit: !onlyYou,
+      private: onlyYou,
       unseen: [],
       whatsNew: quiet
         ? null
@@ -256,7 +262,12 @@ export function createDemoClient(appName = "this app", { quiet = false }: { quie
     },
     async mine() {
       await wait();
-      return store().filter((r) => r.mine || r.voted).map(view);
+      if (!onlyYou) return store().filter((r) => r.mine || r.voted).map(view);
+      const own = store().filter((r) => r.mine).map((r) => {
+        const c = r.comments_[r.comments_.length - 1];
+        return { ...view(r), private: true, last: c ? { body: c.body, team: c.team, at: c.createdAt } : { body: r.body || r.title, team: false, at: r.createdAt } };
+      });
+      return own.sort((a, b) => b.last.at - a.last.at);
     },
     async seen() {
       return { ok: true as const };

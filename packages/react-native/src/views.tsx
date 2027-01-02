@@ -9,12 +9,14 @@ import {
   AppAvatar,
   BigVote,
   Button,
+  ConversationRow,
   Empty,
   FadeIn,
   GreenDot,
   Header,
   LinkButton,
   Linked,
+  LockNote,
   RequestRow,
   Section,
   Skeleton,
@@ -35,14 +37,14 @@ type NavProps = { route: Route; setRoute: (r: Route) => void; onClose?: () => vo
 
 /** Renders the current screen. Shared by the sheet and the embedded board. */
 export function Navigator({ route, setRoute, onClose }: NavProps) {
-  const { styles: s, keyless } = useInternal();
+  const { styles: s, keyless, config } = useInternal();
   const key = route.view === "home" ? `home${route.draft ?? ""}${route.focus ? "f" : ""}${route.topic ?? ""}` : route.view === "detail" ? `d${route.id}` : route.view;
   return (
     <>
       <FadeIn key={key}>
         {route.view === "home" ? (
           <Home route={route} setRoute={setRoute} onClose={onClose} />
-        ) : route.view === "board" ? (
+        ) : route.view === "board" && !config?.private ? (
           <Board initialTab={route.tab} setRoute={setRoute} onClose={onClose} />
         ) : route.view === "detail" ? (
           <Detail id={route.id} from={route.from} setRoute={setRoute} onClose={onClose} />
@@ -187,8 +189,11 @@ const MAX_SHOTS = 3;
 
 function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, { view: "home" }> }) {
   const { client, config, appName, appIcon, greeting, markSeen, answered, askLater, whatsNew, dismissWhatsNew, captureScreenshot, styles: s, theme } = useInternal();
-  const top = useLoad(() => client.list("top", "active"), [client]);
-  const shipped = useLoad(() => client.list("new", "shipped"), [client]);
+  // Only the team reads what people write: their own conversations take the place of everyone's requests.
+  const only = Boolean(config?.private);
+  const top = useLoad(() => (only ? Promise.resolve([]) : client.list("top", "active")), [client, only]);
+  const shipped = useLoad(() => (only ? Promise.resolve([]) : client.list("new", "shipped")), [client, only]);
+  const own = useLoad(() => (only ? client.mine() : Promise.resolve([])), [client, only]);
   const [text, setText] = useState(route.draft ?? "");
   const [thread, setThread] = useState<ThreadItem[]>([]);
   const [similar, setSimilar] = useState<FeatureRequest[]>([]);
@@ -239,7 +244,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
 
   useEffect(() => {
     const q = text.trim();
-    if (q.length < 4) {
+    if (q.length < 4 || only) {
       setSimilar([]);
       return;
     }
@@ -254,7 +259,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
       alive = false;
       clearTimeout(t);
     };
-  }, [client, text]);
+  }, [client, text, only]);
 
   const addShot = async () => {
     setShotError(null);
@@ -304,7 +309,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
   const chatting = thread.length > 0;
   const openRequest = (id: string) => setRoute({ view: "detail", id, from: "home" });
   const asking = route.topic && route.placeholder ? route.topic : null;
-  const placeholder = route.placeholder ?? "An idea, or what's not working…";
+  const placeholder = route.placeholder ?? (only ? "Message the team…" : "An idea, or what's not working…");
   const yours = news?.items.find((i) => i.mine);
   // Shipped notices for things already listed in the "what's new" bubble would just say it twice.
   const listed = new Set(news?.items.map((i) => i.id));
@@ -316,7 +321,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
       <Header
         leading={<AppAvatar icon={appIcon} />}
         title={appName}
-        subtitle="Ideas, problems and what's new"
+        subtitle={only ? "Messages to the team" : "Ideas, problems and what's new"}
         onClose={onClose}
       />
       <ScrollView
@@ -329,7 +334,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
       >
         <Bubble>
           <T style={s.bubbleText}>
-            {asking ? `Let's talk about ${asking}. What's missing, or what bugs you?` : (greeting ?? `Hey! Got an idea for ${appName}, or something not working? Tell us here.`)}
+            {asking ? `Let's talk about ${asking}. What's missing, or what bugs you?` : (greeting ?? (only ? `Hi! Questions, ideas, something not working? Tell us here. Only the ${appName} team sees what you send.` : `Hey! Got an idea for ${appName}, or something not working? Tell us here.`))}
           </T>
         </Bubble>
         {news && (
@@ -384,7 +389,23 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
           ),
         )}
 
-        {!chatting && (
+        {!chatting && only && (
+          <>
+            {own.data && own.data.length > 0 && (
+              <Section title="Your conversations" action={own.data.length > 4 ? "See all" : undefined} onAction={() => setRoute({ view: "mine" })}>
+                <View>
+                  {own.data.slice(0, 4).map((r, i, arr) => (
+                    <ConversationRow key={r.id} request={r} onOpen={() => openRequest(r.id)} last={i === arr.length - 1} />
+                  ))}
+                </View>
+              </Section>
+            )}
+            {own.error && <T style={s.note}>{errorText(own.error)}</T>}
+            <LockNote />
+          </>
+        )}
+
+        {!chatting && !only && (
           <>
             <Section title="Popular right now" action="See all" onAction={() => setRoute({ view: "board" })}>
               {top.error ? (
@@ -439,10 +460,16 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
           ) : t.kind === "posted" ? (
             <Bubble key={i}>
               <T style={s.bubbleText}>
-                Got it. <T style={s.bold}>{t.request.title}</T> is on the board, where others can see it too. We'll tell you right here when there's news.
+                {only ? (
+                  `Sent. Only the ${appName} team can see it, and they'll reply right here.`
+                ) : (
+                  <>
+                    Got it. <T style={s.bold}>{t.request.title}</T> is on the board, where others can see it too. We'll tell you right here when there's news.
+                  </>
+                )}
               </T>
               <Tap onPress={() => openRequest(t.request.id)}>
-                <T style={s.bubbleLink}>View request</T>
+                <T style={s.bubbleLink}>{only ? "Open conversation" : "View request"}</T>
               </Tap>
             </Bubble>
           ) : (
@@ -453,7 +480,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
             </Bubble>
           ),
         )}
-        {chatting && !sending && (
+        {chatting && !sending && !only && (
           <Tap onPress={() => setRoute({ view: "board" })} style={s.chip}>
             <T style={s.chipText}>See what others asked for</T>
           </Tap>
@@ -500,7 +527,7 @@ function Home({ route, setRoute, onClose }: NavProps & { route: Extract<Route, {
             onContentSizeChange={(e) => setInputH(e.nativeEvent.contentSize.height)}
             placeholder={placeholder}
             placeholderTextColor={theme.muted}
-            accessibilityLabel={asking ? placeholder : "Tell us an idea or a problem"}
+            accessibilityLabel={asking ? placeholder : only ? "Message the team" : "Tell us an idea or a problem"}
             maxLength={2000}
             textAlignVertical="center"
             selectionColor={theme.accent}
@@ -626,6 +653,7 @@ function Board({
 
 function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "board" | "mine"; setRoute: (r: Route) => void; onClose?: () => void }) {
   const { client, config, markSeen, appName, appIcon, pickImage, styles: s, theme } = useInternal();
+  const only = Boolean(config?.private);
   const { data, error, setData } = useLoad(() => client.get(id), [client, id]);
 
   // Opening a request someone was told about counts as seeing it. A question waits for its answer.
@@ -763,7 +791,7 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
                 accessibilityLabel="Screenshot attached to this request"
               />
             ))}
-            <BigVote client={client} request={request} onChange={setVoted} />
+            {only ? <LockNote /> : <BigVote client={client} request={request} onChange={setVoted} />}
             {(request.status === "planned" || request.status === "in_progress") && (voted ?? request.voted) && (
               <Tap
                 accessibilityRole="switch"
@@ -782,7 +810,8 @@ function Detail({ id, from, setRoute, onClose }: { id: string; from?: "home" | "
                 <Toggle on={early} />
               </Tap>
             )}
-            {request.mine && request.status !== "shipped" && (
+            {/* What people write to the team can be a question or a complaint, so it isn't called something they asked for. */}
+            {request.mine && !only && request.status !== "shipped" && (
               <T style={s.note}>You asked for this. We'll tell you here when it ships.</T>
             )}
             {data?.canDelete &&
@@ -929,13 +958,14 @@ function Message({ comment, appName, appIcon }: { comment: RequestComment; appNa
 // ---------------------------------------------------------------- yours
 
 function Mine({ setRoute, onClose }: { setRoute: (r: Route) => void; onClose?: () => void }) {
-  const { client, styles: s, theme } = useInternal();
+  const { client, config, appName, styles: s, theme } = useInternal();
+  const only = Boolean(config?.private);
   const { data, error, refresh, refreshing } = useLoad(() => client.mine(), [client]);
   return (
     <>
-      <Header title="Your requests" onBack={() => setRoute({ view: "board" })} onClose={onClose} />
+      <Header title={only ? "Your conversations" : "Your requests"} onBack={() => setRoute({ view: only ? "home" : "board" })} onClose={onClose} />
       {error ? (
-        <Empty title="Couldn't load your requests">{errorText(error)}</Empty>
+        <Empty title={only ? "Couldn't load your conversations" : "Couldn't load your requests"}>{errorText(error)}</Empty>
       ) : !data ? (
         <View style={s.bodyContent}>
           <Skeleton />
@@ -946,14 +976,17 @@ function Mine({ setRoute, onClose }: { setRoute: (r: Route) => void; onClose?: (
           contentContainerStyle={[s.bodyContent, s.list, data.length === 0 && { flexGrow: 1 }]}
           data={data}
           keyExtractor={(r) => r.id}
-          renderItem={({ item }) => <RequestRow client={client} request={item} onOpen={() => setRoute({ view: "detail", id: item.id, from: "mine" })} />}
+          renderItem={({ item }) => {
+            const onOpen = () => setRoute({ view: "detail", id: item.id, from: "mine" });
+            return only ? <ConversationRow request={item} onOpen={onOpen} /> : <RequestRow client={client} request={item} onOpen={onOpen} />;
+          }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.muted} />}
           showsVerticalScrollIndicator={false}
-          ListEmptyComponent={<Empty title="Nothing yet">Requests you post or vote on show up here, with their status.</Empty>}
+          ListEmptyComponent={<Empty title="Nothing yet">{only ? `Messages you send to the ${appName} team show up here, with their replies.` : "Requests you post or vote on show up here, with their status."}</Empty>}
         />
       )}
       <View style={s.foot}>
-        <Button label="Request a feature" icon={<IconPlus color={theme.accentFg} />} onPress={() => setRoute({ view: "home", focus: true })} />
+        <Button label={only ? "New message" : "Request a feature"} icon={<IconPlus color={theme.accentFg} />} onPress={() => setRoute({ view: "home", focus: true })} />
       </View>
     </>
   );

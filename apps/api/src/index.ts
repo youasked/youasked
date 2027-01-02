@@ -4,8 +4,11 @@ import { EVENT_TYPES, listDeliveries, newSecret, resend, sendTest, sweepDeliveri
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import {
+  COUNT_COMMENT,
   LAST_MESSAGE_SQL,
   addTeamComment,
+  lastMessageSql,
+  onlyTeam,
   recount,
   lastMessage,
   linkRequests,
@@ -173,7 +176,8 @@ function publicRequest(r: RequestRow & { voted?: number; author_name?: string | 
     body: r.body,
     status: r.status,
     votes: r.vote_count,
-    comments: r.comment_count,
+    // Somebody else's count leaves out what only the team can read.
+    comments: team || (me && r.author_id === me.id) ? r.comment_count : r.comment_count - (r.private_comments ?? 0),
     shipNote: r.ship_note,
     shippedAt: r.shipped_at,
     context: team ? parseContext(r.context) : publicContext(r.context),
@@ -404,7 +408,7 @@ app.route("/v1", cli);
 app.post("/v1/apps", async (c) => {
   const token = c.req.header("authorization")?.replace(/^Bearer /, "");
   if (!safeEqual(token, c.env.ADMIN_TOKEN)) fail(401, "unauthorized");
-  const body = await c.req.json<{ name?: string }>().catch(() => ({}) as { name?: string });
+  const body = await c.req.json<{ name?: string; privateMode?: boolean }>().catch(() => ({}) as { name?: string; privateMode?: boolean });
   const name = cleanText(body.name, 80);
   if (!name) fail(400, "name_required");
   const row = {
@@ -413,9 +417,9 @@ app.post("/v1/apps", async (c) => {
     secret_key: newId("ya_sec", 32),
   };
   await c.env.DB.prepare(
-    "INSERT INTO apps (id, name, public_key, secret_key, created_at) VALUES (?, ?, ?, ?, ?)",
+    "INSERT INTO apps (id, name, public_key, secret_key, created_at, private_mode) VALUES (?, ?, ?, ?, ?, ?)",
   )
-    .bind(row.id, name, row.public_key, row.secret_key, now())
+    .bind(row.id, name, row.public_key, row.secret_key, now(), body.privateMode === true ? 1 : 0)
     .run();
   return c.json({ id: row.id, name, publicKey: row.public_key, secretKey: row.secret_key });
 });
@@ -1352,9 +1356,10 @@ pub.get("/requests/:id", async (c) => {
   if (r.status === "merged" && r.merged_into) return c.json({ redirect: r.merged_into });
   const { results } = await c.env.DB.prepare(
     `SELECT c.id, c.body, c.is_team, c.created_at, c.user_id, u.name FROM comments c
-     LEFT JOIN users u ON u.id = c.user_id WHERE c.request_id = ? ORDER BY c.created_at LIMIT 200`,
+     LEFT JOIN users u ON u.id = c.user_id WHERE c.request_id = ?1 AND (c.private = 0 OR ?2 = 1) ORDER BY c.created_at LIMIT 200`,
   )
-    .bind(r.id)
+    // Written while only the team could read the app: it stays between them and the person, whoever can see the request now.
+    .bind(r.id, me && r.author_id === me.id ? 1 : 0)
     .all<{ id: string; body: string; is_team: number; created_at: number; user_id: string | null; name: string | null }>();
   const origin = new URL(c.req.url).origin;
   const files = await attachmentsFor(c.env.DB, [r.id], origin);
@@ -1492,7 +1497,7 @@ pub.post("/requests/:id/comments", async (c) => {
     ...ids.map((u) =>
       c.env.DB.prepare("UPDATE uploads SET comment_id = ?, request_id = ? WHERE id = ? AND user_id = ? AND app_id = ? AND request_id IS NULL AND comment_id IS NULL").bind(id, r.id, u, me.id, c.get("app").id),
     ),
-    c.env.DB.prepare("INSERT INTO comments (id, request_id, user_id, is_team, body, created_at) VALUES (?, ?, ?, 0, ?, ?)").bind(
+    c.env.DB.prepare(`INSERT INTO comments (id, request_id, user_id, is_team, body, created_at, private) VALUES (?1, ?2, ?3, 0, ?4, ?5, ${onlyTeam("?2")})`).bind(
       id,
       r.id,
       me.id,
@@ -1500,7 +1505,7 @@ pub.post("/requests/:id/comments", async (c) => {
       t,
     ),
     // Writing again reopens a conversation the team had marked done.
-    c.env.DB.prepare("UPDATE requests SET comment_count = comment_count + 1, updated_at = ?, closed_at = NULL WHERE id = ?").bind(t, r.id),
+    c.env.DB.prepare(`UPDATE requests SET ${COUNT_COMMENT}, updated_at = ?1, closed_at = NULL WHERE id = ?2`).bind(t, r.id),
     // Answering a reply means they've read it.
     c.env.DB.prepare("UPDATE notifications SET seen_at = ?1 WHERE user_id = ?2 AND request_id = ?3 AND kind = 'reply' AND seen_at IS NULL").bind(t, me.id, r.id),
   ]);
@@ -1577,7 +1582,7 @@ pub.get("/me/requests", async (c) => {
   // In private mode this is the person's list of conversations: only what they wrote, newest
   // activity first, with the last message and whether the team's reply is still unread.
   const { results } = await c.env.DB.prepare(
-    `SELECT r.*, au.name AS author_name, (v.user_id IS NOT NULL) AS voted, ${LAST_MESSAGE_SQL},
+    `SELECT r.*, au.name AS author_name, (v.user_id IS NOT NULL) AS voted, ${lastMessageSql("AND (private = 0 OR r.author_id = ?1)")},
             (SELECT COUNT(*) FROM notifications n WHERE n.request_id = r.id AND n.user_id = ?1 AND n.seen_at IS NULL) AS unread
      FROM requests r
      LEFT JOIN votes v ON v.request_id = r.id AND v.user_id = ?1

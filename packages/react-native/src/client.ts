@@ -23,6 +23,11 @@ export type FeatureRequest = {
   createdAt: number;
   voted: boolean;
   mine: boolean;
+  /** Only the person who wrote it and the team can read it. */
+  private?: boolean;
+  /** From mine(): the last message in it, and whether the team's reply is still unread. */
+  last?: { body: string; team: boolean; at: number };
+  unread?: boolean;
 };
 
 export type Attachment = { id: string; url: string };
@@ -66,6 +71,8 @@ export type Config = {
   identified: boolean;
   /** Identified with a name, so "Credit me when it ships" makes sense. */
   canCredit: boolean;
+  /** Only the team reads what people write: each person sees their own conversations and nobody else's requests. */
+  private?: boolean;
   unseen: Notice[];
   whatsNew: WhatsNew | null;
 };
