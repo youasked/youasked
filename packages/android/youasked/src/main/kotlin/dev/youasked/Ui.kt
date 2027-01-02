@@ -90,6 +90,10 @@ internal class Ui(
     val capture: (suspend () -> ByteArray?)?,
 ) {
     val client: Client get() = ctl.client
+
+    /** Only the team reads what people write. */
+    val only: Boolean get() = ctl.config?.isPrivate == true
+    val words: Words get() = words(only, appName)
 }
 
 internal val LocalUi = compositionLocalOf<Ui?> { null }
@@ -377,7 +381,12 @@ internal fun RequestRow(client: Client, request: FeatureRequest, onOpen: () -> U
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 12.dp),
     ) {
-        VoteButton(client, request, compact)
+        // Nobody else can see a private one, so there is nothing to vote on.
+        if (request.isPrivate) {
+            Box(Modifier.width(if (compact) 40.dp else 46.dp).semantics { contentDescription = "Private" }, contentAlignment = Alignment.Center) { IconLock(t.muted, 16.dp) }
+        } else {
+            VoteButton(client, request, compact)
+        }
         Column(
             Modifier.weight(1f).tap(onOpen, scale = false).padding(vertical = 2.dp).semantics(mergeDescendants = true) {},
         ) {
@@ -578,7 +587,7 @@ internal fun Section(title: String, action: String? = null, onAction: (() -> Uni
     }
 }
 
-internal enum class Tone { In, Out, Win, Error }
+internal enum class Tone { In, Out, Win, Error, Ask }
 
 /** A chat bubble. Springs in when it first shows. */
 @Composable
@@ -597,7 +606,7 @@ internal fun Bubble(
         topStart = 20.dp, topEnd = 20.dp,
         bottomStart = if (out) 20.dp else 6.dp, bottomEnd = if (out) 6.dp else 20.dp,
     )
-    val bg = when (tone) { Tone.Out -> t.accent; Tone.Win -> t.greenTint; Tone.Error -> t.redTint; Tone.In -> t.surface }
+    val bg = when (tone) { Tone.Out -> t.accent; Tone.Win -> t.greenTint; Tone.Error -> t.redTint; Tone.In -> t.surface; Tone.Ask -> t.bg }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         Column(
             modifier
@@ -610,7 +619,8 @@ internal fun Bubble(
                 }
                 .clip(shape)
                 .background(bg)
-                .padding(vertical = 10.dp, horizontal = 14.dp),
+                .then(if (tone == Tone.Ask) Modifier.border(1.dp, t.border, shape) else Modifier)
+                .padding(vertical = if (tone == Tone.Ask) 14.dp else 10.dp, horizontal = 14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
             content = content,
         )

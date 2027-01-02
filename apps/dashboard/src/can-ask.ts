@@ -1,14 +1,21 @@
 import type { Req } from "./api";
 
-/** The web widget asks "Is it working now?", and React Native from 0.4.5. True when they wrote from an app that can't. */
-export function appCantAsk(r: Pick<Req, "context">) {
+/** The first version of each phone package that asks "Is it working now?". The web always does. */
+const ASKS: Record<string, number[]> = { "react-native": [0, 4, 5], android: [0, 4, 3] };
+
+type From = Pick<Req, "context">;
+const sdk = (r: From) => r.context?.client?.sdk?.split("/")[0] ?? "";
+
+/** True when they wrote from an app that can't ask. */
+export function appCantAsk(r: From) {
   const from = r.context?.client;
-  if (isReactNative(r)) return !atLeast(from?.sdk, [0, 4, 5]);
+  const since = ASKS[sdk(r)];
+  if (since) return !atLeast(from?.sdk, since);
   return Boolean(from?.platform && from.platform !== "web");
 }
 
 /** On a phone the fix only reaches them with the app's next update. */
-export const isReactNative = (r: Pick<Req, "context">) => Boolean(r.context?.client?.sdk?.startsWith("react-native"));
+export const isPhoneApp = (r: From) => Boolean(ASKS[sdk(r)]);
 
 /** Whether "react-native/0.4.10" is at least 0.4.5. */
 export function atLeast(sdk: string | undefined, min: number[]) {

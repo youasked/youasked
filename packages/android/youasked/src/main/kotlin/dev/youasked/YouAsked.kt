@@ -135,6 +135,19 @@ internal class Controller(
         scope.launch { runCatching { client.seen(ids) } }
     }
 
+    /** They answered "Is it working now?" (or closed it), so nothing else about that request is news. */
+    fun answered(n: Notice) {
+        val ids = aboutSame(config?.unseen.orEmpty(), n)
+        quiet += ids
+        markSeen(ids)
+    }
+
+    /** "I haven't updated yet": nothing is sent, and the question is back when the app starts again. */
+    fun askLater(n: Notice) {
+        quiet += n.id
+        config = config?.let { c -> c.copy(unseen = c.unseen.filterNot { it.id == n.id }) }
+    }
+
     private val whatsNewKey get() = "whats-new:$appKey:${user?.id ?: "anon"}"
 
     fun dismissWhatsNew() {
@@ -148,15 +161,11 @@ internal class Controller(
     suspend fun loadConfig() {
         try {
             lastLoad = System.currentTimeMillis()
-            val c = client.config()
-            val seenAt = if (demo) 0L else prefs.getLong(whatsNewKey, 0L)
-            val items = c.whatsNew?.items?.filter { it.shippedAt > seenAt }.orEmpty()
-            val news = if (c.whatsNew != null && items.isNotEmpty()) c.whatsNew.copy(items = items) else null
+            val now = sortNews(client.config(), if (demo) 0L else prefs.getLong(whatsNewKey, 0L), quiet)
             disabled = false
-            config = c
-            whatsNew = news
-            // A toast on first load, unless a notice that isn't already part of the list is waiting.
-            whatsNewToast = news != null && c.unseen.none { !coveredBy(news, it) }
+            config = now.config
+            whatsNew = now.whatsNew
+            whatsNewToast = now.toast
         } catch (e: YouAskedException) {
             if (e.code == "test_mode") {
                 disabled = true
@@ -171,8 +180,11 @@ internal class Controller(
     companion object {
         private var warnedTestMode = false
 
-        fun coveredBy(news: WhatsNew?, n: Notice): Boolean =
-            n.kind == "shipped" && news?.items?.any { it.id == n.requestId } == true
+        /**
+         * Questions answered, or put off with "I haven't updated yet". Forgotten when the app starts again, which is
+         * when an update is in.
+         */
+        private val quiet = mutableSetOf<String>()
     }
 }
 

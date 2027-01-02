@@ -30,7 +30,15 @@ public data class FeatureRequest(
     val createdAt: Long,
     val voted: Boolean,
     val mine: Boolean,
+    /** Only the person who wrote it and the team can read it. */
+    val isPrivate: Boolean = false,
+    /** In the person's own list: the last message in it, and whether the team's reply is still unread. */
+    val last: LastMessage? = null,
+    val unread: Boolean = false,
 )
+
+/** The last word in a conversation. [team] is true when the team said it. */
+public data class LastMessage(val body: String, val team: Boolean, val at: Long)
 
 public data class Attachment(val id: String, val url: String)
 
@@ -62,6 +70,8 @@ public data class Notice(
     val title: String,
     val shipNote: String?,
     val reply: String?,
+    /** They reported a problem, so ask whether the fix worked. */
+    val ask: Boolean = false,
 )
 
 /** The server's settings for the occasional "Got an idea?" prompt. */
@@ -84,6 +94,8 @@ public data class Config(
     val unseen: List<Notice>,
     val whatsNew: WhatsNew?,
     val nudge: NudgeSettings?,
+    /** Only the team reads what people write: each person sees their own conversations and nobody else's requests. */
+    val isPrivate: Boolean = false,
 )
 
 public data class NewRequest(

@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -45,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -146,9 +149,7 @@ private fun BoxScope2.Overlays(
     val route = ctl.route
     val unseen = ctl.config?.unseen.orEmpty()
     val whatsNew = ctl.whatsNew
-    // "It's live" notices for things already in the what's-new list wait for that list instead of saying it twice.
-    val standing = unseen.filterNot { Controller.coveredBy(whatsNew, it) }
-    val notice = standing.firstOrNull { it.kind == "shipped" } ?: standing.firstOrNull { it.kind == "reply" }
+    val notice = firstNotice(unseen, whatsNew)
 
     val settings = resolveNudge(ctl.config?.nudge, nudge)
     val context = ctl.context
@@ -162,6 +163,7 @@ private fun BoxScope2.Overlays(
     }
     if (route == null && cards) {
         when {
+            notice?.ask == true -> key(notice.id) { AskToast(ui, notice, position, trigger, offset) }
             notice != null -> ShippedToast(ui, notice, position, trigger, offset)
             ctl.whatsNewToast && whatsNew != null -> WhatsNewToast(ui, whatsNew, position, trigger, offset)
             nudgeState.show && settings != null -> NudgeToast(ui, settings, nudgeState, position, trigger, offset)
@@ -201,13 +203,7 @@ private fun SheetHost(ui: Ui) {
     val corner = t.radius + 10.dp
 
     // Back steps out of a screen before it closes the sheet.
-    BackHandler(enabled = route !is Route.Home) {
-        ctl.route = when (route) {
-            is Route.Detail -> when (route.from) { Route.From.Home -> Route.Home(); Route.From.Mine -> Route.Mine; else -> Route.Board() }
-            is Route.Mine -> Route.Board()
-            else -> Route.Home()
-        }
-    }
+    BackHandler(enabled = route !is Route.Home) { ctl.route = backFrom(route, ui.only) }
 
     ModalBottomSheet(
         onDismissRequest = { ctl.route = null },
@@ -261,7 +257,7 @@ private fun BoxScope2.Launcher(ui: Ui, position: LauncherPosition, label: String
                 .shadow(8.dp, CircleShape)
                 .clip(CircleShape)
                 .background(t.accent)
-                .tap(ui.ctl::openDefault, label = label ?: "Feature requests")
+                .tap(ui.ctl::openDefault, label = label ?: ui.words.launcher)
                 .then(if (label != null) Modifier.padding(start = 16.dp, end = 20.dp) else Modifier.size(56.dp)),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -293,6 +289,34 @@ private fun BoxScope2.ToastShell(
 ) {
     val t = ui.theme
     val lift = if (trigger == LauncherTrigger.Floating) 68.dp else 0.dp
+    val place = Modifier
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + if (top) WindowInsetsSides.Top else WindowInsetsSides.Bottom))
+        .padding(start = 16.dp, end = 16.dp, top = if (top) 16.dp else 0.dp, bottom = if (top) 0.dp else offset + lift)
+    ToastFrame(ui, place, position, top) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            T(kicker, size = 12.5f, weight = SemiBold, color = t.muted)
+            Box(Modifier.padding(4.dp).tap(onDismiss, label = "Dismiss")) { IconClose(t.muted, 18.dp) }
+        }
+        content()
+    }
+}
+
+/** "Is it working now?" on its own card. It rides up on the keyboard when they write what they see. */
+@Composable
+private fun BoxScope2.AskToast(ui: Ui, notice: Notice, position: LauncherPosition, trigger: LauncherTrigger, offset: Dp) {
+    val lift = if (trigger == LauncherTrigger.Floating) 68.dp else 0.dp
+    val resting = WindowInsets.systemBars.union(WindowInsets.displayCutout).add(WindowInsets(bottom = offset + lift))
+    val typing = WindowInsets.ime.add(WindowInsets(bottom = 12.dp))
+    val place = Modifier
+        .windowInsetsPadding(resting.union(typing).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+        .padding(horizontal = 16.dp)
+    ToastFrame(ui, place, position) { DidItWork(notice) }
+}
+
+/** The card itself: where it sits, how it slides in, and its edge. */
+@Composable
+private fun BoxScope2.ToastFrame(ui: Ui, place: Modifier, position: LauncherPosition, top: Boolean = false, content: @Composable () -> Unit) {
+    val t = ui.theme
     val visible = remember { MutableTransitionState(false).apply { targetState = true } }
     Box(
         Modifier
@@ -303,8 +327,7 @@ private fun BoxScope2.ToastShell(
                     else -> Alignment.BottomCenter
                 },
             )
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + if (top) WindowInsetsSides.Top else WindowInsetsSides.Bottom))
-            .padding(start = 16.dp, end = 16.dp, top = if (top) 16.dp else 0.dp, bottom = if (top) 0.dp else offset + lift),
+            .then(place),
     ) {
         AnimatedVisibility(
             visibleState = visible,
@@ -323,10 +346,6 @@ private fun BoxScope2.ToastShell(
                     .semantics { liveRegion = LiveRegionMode.Polite }
                     .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 14.dp),
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    T(kicker, size = 12.5f, weight = SemiBold, color = t.muted)
-                    Box(Modifier.padding(4.dp).tap(onDismiss, label = "Dismiss")) { IconClose(t.muted, 18.dp) }
-                }
                 content()
             }
         }
@@ -389,18 +408,18 @@ private fun BoxScope2.WhatsNewToast(ui: Ui, news: WhatsNew, position: LauncherPo
 private fun BoxScope2.NudgeToast(ui: Ui, settings: NudgeSettings, state: NudgeState, position: LauncherPosition, trigger: LauncherTrigger, offset: Dp) {
     val t = ui.theme
     val ctl = ui.ctl
-    ToastShell(ui, "Help shape ${ui.appName}", { state.dismiss() }, position, trigger, offset, top = settings.position == NudgePosition.Top) {
+    ToastShell(ui, ui.words.nudgeKicker, { state.dismiss() }, position, trigger, offset, top = settings.position == NudgePosition.Top) {
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
             Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(t.tint), contentAlignment = Alignment.Center) {
                 IconIdea(t.accent, t.bg, 20.dp)
             }
             Column(Modifier.weight(1f)) {
-                T(settings.message ?: "Got an idea for ${ui.appName}?", size = 17f, weight = FontWeightExtraBold, letterSpacing = -0.2f, lineHeight = 22f)
-                T("Ask for a feature or vote on what others want.", size = 13.5f, color = t.muted, lineHeight = 19f, modifier = Modifier.padding(top = 6.dp))
+                T(settings.message ?: ui.words.nudgeTitle, size = 17f, weight = FontWeightExtraBold, letterSpacing = -0.2f, lineHeight = 22f)
+                T(ui.words.nudgeText, size = 13.5f, color = t.muted, lineHeight = 19f, modifier = Modifier.padding(top = 6.dp))
             }
         }
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button("Share an idea", { ctl.open(OpenOptions(view = OpenView.New)) }, small = true)
+            Button(ui.words.nudgeButton, { ctl.open(OpenOptions(view = OpenView.New)) }, small = true)
             Button("Not now", { state.dismiss() }, small = true, ghost = true)
         }
     }

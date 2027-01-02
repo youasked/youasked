@@ -9,6 +9,7 @@ Site: https://youasked.dev
 - A Material 3 bottom sheet you can drag down to close, with a composer that sits on the keyboard (edge-to-edge safe), system insets and the back button.
 - A chat-style home: greeting, "you asked, it's live" notices, popular requests, recently shipped, and an "already asked?" tray that suggests existing requests before someone posts a duplicate.
 - A board with Top, New and Shipped, pull to refresh, request detail with the team's replies, and a Yours list.
+- Set the app to "Only you" and there is no board and no voting: each person sees only their own conversations with your team.
 - Light and dark from the system setting, themable with one parameter.
 - Kotlin and Jetpack Compose only. The library uses `HttpURLConnection` and `org.json`: no OkHttp, no Retrofit, no image loader.
 - minSdk 24, compileSdk 36. Tested on Android 16 (API 36) on one phone size so far.
@@ -182,7 +183,7 @@ Anything you leave out is derived from the accent, background and foreground, an
 
 ## When something ships
 
-When a request someone asked for or voted on ships, they get a card the next time the app opens ("You asked for this. It's live."), with a haptic, and a "what's new" bubble at the top of the sheet. A team reply shows as a card too. Ship from a commit: `closes YA-12` on your default branch marks request YA-12 shipped and tells everyone who asked.
+When a request someone asked for or voted on ships, they get a card the next time the app opens ("You asked for this. It's live."), with a haptic, and a "what's new" bubble at the top of the sheet. If they had reported a problem, the card asks "Is it working now?" instead. A team reply shows as a card too. Ship from a commit: `closes YA-12` on your default branch marks request YA-12 shipped and tells everyone who asked.
 
 ## The nudge
 

@@ -1,4 +1,4 @@
-import { appCantAsk, isReactNative } from "./can-ask";
+import { appCantAsk, isPhoneApp } from "./can-ask";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { appApi, uploadReplyImage, type Attachment, type ClientInfo, type Req, type Status } from "./api";
@@ -124,7 +124,7 @@ export function ShipDialog({ appId, request, onClose, onDone }: { appId: string;
   return (
     <Dialog title={`Mark YA-${request.number} as shipped`} onClose={onClose}>
       <p className="muted">{request.votes > 1 ? `The ${request.votes} people behind` : "Whoever wrote"} “{request.title}” {request.votes > 1 ? "hear" : "hears"} about it in the app.</p>
-      <KindChoice value={kind} guess={guess} missing={missing} cantAsk={cantAsk} phone={isReactNative(request)} onPick={(k) => { setKind(k); setMissing(false); }} />
+      <KindChoice value={kind} guess={guess} missing={missing} cantAsk={cantAsk} phone={isPhoneApp(request)} onPick={(k) => { setKind(k); setMissing(false); }} />
       <textarea className="input" rows={2} maxLength={500} aria-label="A line for them" placeholder={kind === "broken" ? "Add a line (optional). For example: reload the page, then try again." : "Add a line (optional). For example: it's in Settings, under Appearance."} value={note} onChange={(e) => setNote(e.target.value)} />
       <div className="dialog-actions">
         <Button kind="quiet" onClick={onClose}>Cancel</Button>

@@ -47,6 +47,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,6 +83,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
@@ -93,7 +95,8 @@ import kotlin.math.sin
 
 /** Renders the current screen. Shared by the sheet and the embedded board. */
 @Composable
-internal fun Navigator(route: Route, setRoute: (Route) -> Unit, onClose: (() -> Unit)?) {
+internal fun Navigator(asked: Route, setRoute: (Route) -> Unit, onClose: (() -> Unit)?) {
+    val route = shown(asked, ui().only)
     val key: Any = when (route) {
         is Route.Home -> "home${route.draft.orEmpty()}${route.focus}${route.topic.orEmpty()}"
         is Route.Board -> "board"
@@ -268,6 +271,9 @@ private fun Typing() {
 
 private const val MAX_SHOTS = 3
 
+/** Conversations on the home screen before "See all". */
+private const val MAX_CONVERSATIONS = 4
+
 @Composable
 private fun Shot(bytes: ByteArray, label: String, onRemove: () -> Unit) {
     val t = ui().theme
@@ -295,8 +301,12 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
-    val top = rememberLoad(client) { client.list("top", "active") }
-    val shipped = rememberLoad(client) { client.list("new", "shipped") }
+    // Only the team reads what people write: their own conversations take the place of everyone's requests.
+    val only = ui.only
+    val words = ui.words
+    val top = rememberLoad(client to only) { if (only) emptyList() else client.list("top", "active") }
+    val shipped = rememberLoad(client to only) { if (only) emptyList() else client.list("new", "shipped") }
+    val own = rememberLoad(client to only) { if (only) client.mine() else emptyList() }
     var text by rememberSaveable { mutableStateOf(route.draft.orEmpty()) }
     val thread = remember { mutableStateListOf<ThreadItem>() }
     var similar by remember { mutableStateOf<List<FeatureRequest>>(emptyList()) }
@@ -311,7 +321,7 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
     val scroll = rememberScrollState()
     val sending = thread.any { it is ThreadItem.Typing }
 
-    LaunchedEffect(Unit) { if (notices.isNotEmpty()) ctl.markSeen(notices.map { it.id }) }
+    LaunchedEffect(Unit) { ctl.markSeen(told(notices)) }
     LaunchedEffect(Unit) {
         if (news != null) ctl.dismissWhatsNew()
         if (news?.items?.any { it.mine } == true) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -339,19 +349,18 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
         if (thread.isNotEmpty()) { delay(60); scroll.animateScrollTo(scroll.maxValue) }
     }
 
-    LaunchedEffect(client, text) {
+    LaunchedEffect(client, text, only) {
         val q = text.trim()
-        if (q.length < 4) { similar = emptyList(); return@LaunchedEffect }
+        if (q.length < 4 || only) { similar = emptyList(); return@LaunchedEffect }
         delay(350)
         similar = runCatching { client.similar(q).take(3) }.getOrDefault(emptyList())
     }
 
     val openRequest = { id: String -> setRoute(Route.Detail(id, Route.From.Home)) }
     val asking = if (route.topic != null && route.placeholder != null) route.topic else null
-    val placeholder = route.placeholder ?: "Ask for a feature…"
+    val placeholder = route.placeholder ?: words.placeholder
     val yours = news?.items?.firstOrNull { it.mine }
-    val listed = news?.items?.map { it.id }?.toSet().orEmpty()
-    val shownNotices = notices.filterNot { it.kind == "shipped" && it.requestId in listed }
+    val shownNotices = onHome(notices, config?.unseen.orEmpty(), news)
     val canSend = text.trim().length >= 3 && !sending
     val chatting = thread.isNotEmpty()
 
@@ -392,7 +401,7 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
     Column(Modifier.fillMaxSize()) {
         Header(
             title = appName,
-            subtitle = "Ideas, votes and what's new",
+            subtitle = words.subtitle,
             leading = { AppAvatar(ui.appIcon) },
             onClose = onClose,
         )
@@ -403,7 +412,7 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
             Bubble {
                 T(
                     if (asking != null) "Let's talk about $asking. What's missing, or what bugs you?"
-                    else ui.greeting ?: "Hey! What would make $appName better for you?",
+                    else ui.greeting ?: words.greeting,
                     lineHeight = 21f,
                 )
             }
@@ -438,6 +447,7 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
             }
             shownNotices.forEach { n ->
                 if (n.kind == "reply") ReplyBubble(n, appName) { openRequest(n.requestId) }
+                else if (n.ask) key(n.id) { Bubble(tone = Tone.Ask, stretch = true) { DidItWork(n) } }
                 else Bubble(tone = Tone.Win) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         GreenDot(18.dp)
@@ -448,7 +458,17 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
                 }
             }
 
-            if (!chatting) {
+            if (!chatting && only) {
+                val mine = own.data.orEmpty()
+                if (mine.isNotEmpty()) {
+                    Section(words.mine, if (mine.size > MAX_CONVERSATIONS) "See all" else null, { setRoute(Route.Mine) }) {
+                        Conversations(mine.take(MAX_CONVERSATIONS)) { openRequest(it.id) }
+                    }
+                }
+                if (own.error != null) T(errorText(own.error), size = 13.5f, color = t.muted, lineHeight = 19f, modifier = Modifier.padding(top = 10.dp))
+                LockNote()
+            }
+            if (!chatting && !only) {
                 Section("Popular right now", "See all", { setRoute(Route.Board()) }) {
                     val d = top.data
                     when {
@@ -493,15 +513,15 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
                     ThreadItem.Typing -> Typing()
                     is ThreadItem.Reply -> ReplyBubble(item.notice, appName) { openRequest(item.notice.requestId) }
                     is ThreadItem.Posted -> Bubble {
-                        T(rich("Got it. " to false, item.request.title to true, " is on the board, and we'll tell you right here when it ships." to false), lineHeight = 21f)
-                        Box(Modifier.tap({ openRequest(item.request.id) }).padding(vertical = 2.dp)) { T("View request", size = 14f, weight = Bold, color = t.accentText) }
+                        T(words.posted(item.request.title), lineHeight = 21f)
+                        Box(Modifier.tap({ openRequest(item.request.id) }).padding(vertical = 2.dp)) { T(words.postedLink, size = 14f, weight = Bold, color = t.accentText) }
                     }
                     is ThreadItem.Error -> Bubble(tone = Tone.Error) {
                         T(item.text, lineHeight = 21f, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
                     }
                 }
             }
-            if (chatting && !sending) {
+            if (chatting && !sending && !only) {
                 Box(
                     Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp)
                         .clip(RoundedCornerShape(t.buttonRadius ?: 999.dp)).background(t.tint)
@@ -534,7 +554,7 @@ private fun Home(route: Route.Home, setRoute: (Route) -> Unit, onClose: (() -> U
                 value = text,
                 onValueChange = { text = it },
                 placeholder = placeholder,
-                label = if (asking != null) placeholder else "Ask for a feature",
+                label = if (asking != null) placeholder else words.composer,
                 maxLength = 2000,
                 canSend = canSend,
                 sendLabel = "Send",
@@ -689,8 +709,9 @@ private fun RequestList(
     from: Route.From,
     setRoute: (Route) -> Unit,
     modifier: Modifier,
+    gap: Dp = 8.dp,
+    row: @Composable (FeatureRequest, () -> Unit) -> Unit = { r, open -> RequestRow(ui().client, r, open) },
 ) {
-    val client = ui().client
     val data = load.data
     Box(modifier.fillMaxWidth()) {
         when {
@@ -700,10 +721,10 @@ private fun RequestList(
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(gap),
                 ) {
                     if (data.isEmpty()) item { Empty(emptyTitle, emptyText) }
-                    items(data, key = { it.id }) { r -> RequestRow(client, r, { setRoute(Route.Detail(r.id, from)) }) }
+                    items(data, key = { it.id }) { r -> row(r) { setRoute(Route.Detail(r.id, from)) } }
                 }
             }
         }
@@ -723,8 +744,8 @@ private fun Detail(id: String, from: Route.From?, setRoute: (Route) -> Unit, onC
     val load = rememberLoad(client to id) { client.get(id) }
     val data = load.data
 
-    // Opening a request someone was told about counts as seeing it.
-    val unseenHere = ctl.config?.unseen.orEmpty().filter { it.requestId == id }.joinToString(",") { it.id }
+    // Opening a request someone was told about counts as seeing it. A question waits for its answer.
+    val unseenHere = told(ctl.config?.unseen.orEmpty().filter { it.requestId == id }).joinToString(",")
     LaunchedEffect(unseenHere) {
         if (unseenHere.isEmpty()) return@LaunchedEffect
         ctl.markSeen(unseenHere.split(","))
@@ -792,9 +813,7 @@ private fun Detail(id: String, from: Route.From?, setRoute: (Route) -> Unit, onC
     }
 
     Column(Modifier.fillMaxSize()) {
-        Header("", onBack = { setRoute(
-            when (from ?: Route.From.Board) { Route.From.Home -> Route.Home(); Route.From.Board -> Route.Board(); Route.From.Mine -> Route.Mine },
-        ) }, onClose = onClose)
+        Header("", onBack = { setRoute(backFrom(Route.Detail(id, from), ui.only)) }, onClose = onClose)
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 18.dp),
         ) {
@@ -818,7 +837,8 @@ private fun Detail(id: String, from: Route.From?, setRoute: (Route) -> Unit, onC
                             bmp?.let { Image(it, "Screenshot attached to this request", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                         }
                     }
-                    BigVote(client, request) { voted = it }
+                    val private = ui.only || request.isPrivate
+                    if (private) LockNote() else BigVote(client, request) { voted = it }
                     if ((request.status == Status.Planned || request.status == Status.InProgress) && (voted ?: request.voted)) {
                         Row(
                             Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(t.radius)).background(t.surface)
@@ -839,7 +859,8 @@ private fun Detail(id: String, from: Route.From?, setRoute: (Route) -> Unit, onC
                             Toggle(early)
                         }
                     }
-                    if (request.mine && request.status != Status.Shipped) {
+                    // What people write here can be a question or a complaint, so it isn't called something they asked for.
+                    if (request.mine && !ui.only && request.status != Status.Shipped) {
                         T("You asked for this. We'll tell you here when it ships.", size = 13.5f, color = t.muted, lineHeight = 19f, modifier = Modifier.padding(top = 10.dp))
                     }
                     if (data.canDelete) {
@@ -941,18 +962,21 @@ private fun Mine(setRoute: (Route) -> Unit, onClose: (() -> Unit)?) {
     val ui = ui()
     val t = ui.theme
     val client = ui.client
+    val words = ui.words
     val load = rememberLoad(client) { client.mine() }
     Column(Modifier.fillMaxSize()) {
-        Header("Your requests", onBack = { setRoute(Route.Board()) }, onClose = onClose)
+        Header(words.mine, onBack = { setRoute(backFrom(Route.Mine, ui.only)) }, onClose = onClose)
         RequestList(
             load = load,
             emptyTitle = "Nothing yet",
-            emptyText = "Requests you post or vote on show up here, with their status.",
-            errorTitle = "Couldn't load your requests",
+            emptyText = words.mineEmpty,
+            errorTitle = words.mineError,
             from = Route.From.Mine,
             setRoute = setRoute,
             modifier = Modifier.weight(1f),
+            gap = if (ui.only) 0.dp else 8.dp,
+            row = { r, open -> if (ui.only) ConversationRow(r, open, line = r.id != load.data?.lastOrNull()?.id) else RequestRow(client, r, open) },
         )
-        Foot { Button("Request a feature", { setRoute(Route.Home(focus = true)) }, Modifier.fillMaxWidth(), icon = { IconPlus(t.accentFg) }) }
+        Foot { Button(words.mineButton, { setRoute(Route.Home(focus = true)) }, Modifier.fillMaxWidth(), icon = { IconPlus(t.accentFg) }) }
     }
 }

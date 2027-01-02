@@ -167,6 +167,7 @@ internal class DemoClient(
     }
 
     override suspend fun earlyAccess(id: String): Boolean { wait(200); val r = find(id)!!; r.early = !r.early; return r.early }
+    override suspend fun outcome(id: String, working: Boolean, note: String?) { wait(300) }
     override suspend fun mine(): List<FeatureRequest> { wait(); return store.filter { it.req.mine || it.req.voted }.map(::view) }
     override suspend fun seen(ids: List<String>) {}
     override suspend fun whatsNewSeen() {}

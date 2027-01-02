@@ -187,6 +187,48 @@ class ClientTest {
     }
 
     @Test
+    fun outcomeSendsTheAnswerAndWhatTheySee() = runBlocking {
+        val log = mutableListOf<Recorded>()
+        val c = client(log = log, reply = { 200 to """{"ok":true}""" })
+        c.outcome("a/b", working = true)
+        c.outcome("r1", working = false, note = "Still empty")
+        assertEquals("POST https://api.example.com/v1/requests/a%2Fb/outcome", log[0].method + " " + log[0].url)
+        assertEquals("""{"working":true}""", log[0].body)
+        val stuck = JSONObject(log[1].body!!)
+        assertFalse(stuck.getBoolean("working"))
+        assertEquals("Still empty", stuck.getString("note"))
+    }
+
+    @Test
+    fun aNoticeCanCarryTheQuestion() = runBlocking {
+        val c = client(reply = {
+            200 to """{"app":{"name":"Acme"},"unseen":[
+              {"id":"n1","kind":"shipped","requestId":"r1","title":"T","shipNote":null,"reply":null,"ask":true},
+              {"id":"n2","kind":"shipped","requestId":"r2","title":"U","shipNote":null,"reply":null}]}"""
+        }).config()
+        assertTrue(c.unseen[0].ask)
+        assertFalse(c.unseen[1].ask)
+        // A server that says nothing about it means everyone can see requests, as before.
+        assertFalse(c.isPrivate)
+    }
+
+    @Test
+    fun privateAppsAndConversationsSaySo() = runBlocking {
+        assertTrue(client(reply = { 200 to """{"app":{"name":"Acme"},"private":true}""" }).config().isPrivate)
+        val mine = client(reply = {
+            200 to """{"requests":[
+              {"id":"r1","title":"T","status":"open","private":true,"last":{"body":"Which phone?","team":true,"at":9},"unread":true},
+              {"id":"r2","title":"U","status":"open"}]}"""
+        }).mine()
+        assertTrue(mine[0].isPrivate)
+        assertTrue(mine[0].unread)
+        assertEquals(LastMessage("Which phone?", team = true, at = 9), mine[0].last)
+        assertFalse(mine[1].isPrivate)
+        assertFalse(mine[1].unread)
+        assertNull(mine[1].last)
+    }
+
+    @Test
     fun clientInfoHeaderNamesAppAndDevice() {
         val h = clientInfoHeader("1.5.3", 109, "15", "Google", "Pixel 8")
         assertEquals("platform=android&app=1.5.3&build=109&os=Android%2015&device=Google%20Pixel%208&sdk=android%2F$SDK_VERSION", h)
