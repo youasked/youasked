@@ -222,6 +222,16 @@ export const DOCS: DocPage[] = [
     lede: "Each person sees only their own conversations with your team, like a support chat inside your app.",
   },
   {
+    slug: "guides/testflight-feedback-api",
+    nav: "TestFlight feedback",
+    group: "Guides",
+    title: "Export TestFlight feedback with the API",
+    seoTitle: "TestFlight feedback API: export it all with one script",
+    description:
+      "Apple's API now gives you TestFlight screenshots, comments and crash logs. A free Node script saves them as files for you, Claude Code or Codex.",
+    lede: "One free script saves every screenshot, comment and crash report your testers send, as files you or your coding agent can read.",
+  },
+  {
     slug: "guides/close-the-loop-with-commits",
     nav: "Close the loop",
     group: "Guides",
@@ -232,6 +242,16 @@ export const DOCS: DocPage[] = [
     lede: "Write closes YA-12 in a commit, and everyone who asked for it hears it shipped, without you keeping a list.",
   },
   {
+    slug: "guides/expo-in-app-feedback",
+    nav: "Feedback in Expo",
+    group: "Guides",
+    title: "In-app feedback in Expo and React Native",
+    seoTitle: "In-app feedback in Expo: one form, four places to send it",
+    description:
+      "A feedback form for Expo and React Native you can copy, and how to send it to your own table, Expo Observe, Sentry or YouAsked. With prices and limits.",
+    lede: "A form you can copy, four places to send what people write, and what each one costs.",
+  },
+  {
     slug: "guides/feature-requests-for-vibe-coded-apps",
     nav: "Vibe-coded apps",
     group: "Guides",
@@ -240,6 +260,16 @@ export const DOCS: DocPage[] = [
     description:
       "Add in-app feature requests to an app built with a coding agent: one prompt to install, an MCP server so the agent reads what users ask for, and closes YA-12 to tell them it shipped.",
     lede: "Your agent installs it, reads what people ask for, builds it, and the commit tells everyone who asked.",
+  },
+  {
+    slug: "guides/lovable-feedback-form",
+    nav: "Feedback in Lovable",
+    group: "Guides",
+    title: "Add a feedback form to your Lovable app",
+    seoTitle: "Lovable feedback form: the prompt, the SQL and one trap",
+    description:
+      "A prompt that adds a feedback button to your Lovable app, the code and SQL behind it, and the access rule that can show every message to any user.",
+    lede: "A prompt to paste, the code it should come to, and the rule to check before strangers use your app.",
   },
   {
     slug: "api",

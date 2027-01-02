@@ -106,6 +106,7 @@ The screen, yes: a list with a vote button is quick to make in React Native. Wha
 
 ## Next steps {#next}
 
+- [Other ways to collect feedback in Expo](/guides/expo-in-app-feedback): your own table, Expo Observe or Sentry, with the code
 - [Theme it](/docs/theming)
 - [Webhooks](/docs/webhooks), to send a push notification when you reply
 - [Example app](https://github.com/youasked/youasked/tree/master/packages/react-native/example) with every component in demo mode

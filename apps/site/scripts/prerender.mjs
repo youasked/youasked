@@ -119,6 +119,7 @@ try {
   if (res.ok) {
     const { apps } = await res.json();
     for (const a of apps) {
+      if (a.slug === "acme") continue; // our made-up demo board: too thin for a searcher
       const lastmod = new Date(a.updatedAt).toISOString().slice(0, 10);
       // Only each board's main page: its roadmap and changelog repeat the same requests.
       entries.push({ loc: `${SITE}/${a.slug}`, lastmod, priority: 0.6 });

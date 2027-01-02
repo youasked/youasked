@@ -83,8 +83,11 @@ function inline(tokens: Token[] | undefined, key = ""): ReactNode {
           </a>
         );
       }
-      case "image":
-        return <img key={k} src={t.href} alt={t.text} loading="lazy" />;
+      case "image": {
+        // ![alt](/shots/a.webp "1560x585") keeps the image's place while it loads.
+        const [, width, height] = /^(\d+)x(\d+)$/.exec(t.title ?? "") ?? [];
+        return <img key={k} src={t.href} alt={t.text} width={width} height={height} loading="lazy" />;
+      }
       default:
         return <Fragment key={k}>{"text" in t ? String(t.text) : ""}</Fragment>;
     }

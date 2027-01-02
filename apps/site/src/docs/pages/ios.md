@@ -193,6 +193,10 @@ It sends what people write, an id (a random one per install, or yours if you [si
 
 Yes. In your app's settings, turn on **Approve requests before they're public**. Spam is turned away and text that looks off waits for you, even with that switched off. In [private mode](/docs/private-mode) people only ever see their own requests.
 
+### My app is still in TestFlight. Do I need this yet? {#testflight}
+
+Not for your testers: TestFlight already takes their screenshots and comments. [This free script](/guides/testflight-feedback-api) saves them as files your coding agent can read. YouAsked is for everyone who has the app after that.
+
 ### What does it cost? {#cost}
 
 One live app is free for good, with unlimited users, requests and votes. It shows a small "Feedback by YouAsked" line, and you're the only one in the dashboard. [Paid plans](/pricing) take the line away and add more apps and teammates.
